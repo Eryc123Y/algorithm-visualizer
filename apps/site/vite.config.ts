@@ -43,8 +43,8 @@ const securityHeaders = (): Plugin => ({
 const buildPages = (): Plugin => ({
   name: 'algomotion:build-pages',
   apply: 'build',
-  closeBundle() {
-    if (this.environment.name !== 'client') return;
+  closeBundle(error?: Error) {
+    if (error !== undefined || this.environment.name !== 'client') return;
     const outDir = resolve(
       this.environment.config.root,
       this.environment.config.build.outDir,

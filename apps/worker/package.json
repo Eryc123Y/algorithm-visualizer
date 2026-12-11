@@ -5,7 +5,7 @@
   "description": "The algomotion MCP server as a Cloudflare Worker: Streamable HTTP, stateless and rate-limited.",
   "type": "module",
   "scripts": {
-    "build": "npm run build:app -w @algomotion/mcp && vite build",
+    "build": "vite build",
     "dev": "cf dev",
     "deploy": "cf deploy",
     "test:worker": "npm run build && vitest run --config vitest.worker.config.ts"

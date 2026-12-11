@@ -4,7 +4,6 @@
  * files' text, so the bundle needs no file system.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
@@ -16,15 +15,32 @@ import {
   mcpRoot,
 } from '../../packages/mcp/scripts/embed.ts';
 
-/** Builds the MCP player HTML before bundling if it has not been built yet. */
+/** Rebuilds the MCP player HTML before bundling so it never goes stale. */
 const ensurePlayer = (): Plugin => ({
   name: 'algomotion-ensure-player',
   buildStart() {
-    if (existsSync(join(mcpRoot, 'ui', 'player.html'))) return;
-    execFileSync('npm', ['run', 'build:app', '-w', '@algomotion/mcp'], {
-      cwd: join(mcpRoot, '..', '..'),
-      stdio: 'inherit',
-    });
+    if (this.environment.name !== 'ssr') return;
+    const repoRoot = join(mcpRoot, '..', '..');
+    const npmExecPath = process.env['npm_execpath'];
+    const isJsCli =
+      npmExecPath !== undefined && /\.[cm]?js$/i.test(npmExecPath);
+    if (isJsCli) {
+      execFileSync(
+        process.execPath,
+        [npmExecPath, 'run', 'build:app', '-w', '@algomotion/mcp'],
+        { cwd: repoRoot, stdio: 'inherit' },
+      );
+      return;
+    }
+    execFileSync(
+      process.platform === 'win32' ? 'npm.cmd' : 'npm',
+      ['run', 'build:app', '-w', '@algomotion/mcp'],
+      {
+        cwd: repoRoot,
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+      },
+    );
   },
 });
 

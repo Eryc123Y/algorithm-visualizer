@@ -4,8 +4,8 @@
  * binding simulated. The SDK's own client lists and calls the tools over
  * Streamable HTTP. Nothing is deployed and no Cloudflare account is used.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -16,14 +16,65 @@ import { Miniflare, type MiniflareOptions } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 type WorkerConfig = MiniflareOptions['workers'][number]['config'];
+type ManifestModules = NonNullable<
+  NonNullable<WorkerConfig['manifest']>['modules']
+>;
+type ModuleType = ManifestModules[string]['type'];
 
 interface BuiltWorkerConfig extends Omit<WorkerConfig, 'manifest'> {
-  readonly manifest: { readonly mainModule: string };
+  readonly manifest: {
+    readonly mainModule: string;
+    readonly modules?: Record<string, { readonly type: ModuleType }>;
+  };
 }
 
 const WORKER_OUTPUT = fileURLToPath(
   new URL('../../.cloudflare/output/v1/workers/default', import.meta.url),
 );
+
+function inferModuleType(filePath: string): ModuleType {
+  switch (extname(filePath).toLowerCase()) {
+    case '.cjs':
+      return 'cjs';
+    case '.wasm':
+      return 'wasm';
+    case '.json':
+      return 'json';
+    case '.txt':
+      return 'text';
+    case '.js':
+    case '.mjs':
+      return 'esm';
+    default:
+      return 'data';
+  }
+}
+
+function collectBundleModules(
+  bundleDir: string,
+  manifestModules: Record<string, { readonly type: ModuleType }> = {},
+  relDir = '',
+): ManifestModules {
+  const modules: ManifestModules = {};
+  const dir = relDir === '' ? bundleDir : join(bundleDir, relDir);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const relPath = relDir === '' ? entry.name : posix.join(relDir, entry.name);
+    if (entry.isDirectory()) {
+      Object.assign(
+        modules,
+        collectBundleModules(bundleDir, manifestModules, relPath),
+      );
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const type = manifestModules[relPath]?.type ?? inferModuleType(entry.name);
+    modules[relPath] = {
+      type,
+      contents: readFileSync(join(bundleDir, relPath)),
+    };
+  }
+  return modules;
+}
 
 function startBuiltWorker(
   extraEnv?: Record<string, { type: 'text'; value: string }>,
@@ -32,7 +83,8 @@ function startBuiltWorker(
     readFileSync(join(WORKER_OUTPUT, 'worker.config.json'), 'utf8'),
   ) as BuiltWorkerConfig;
   const { mainModule } = built.manifest;
-  const contents = readFileSync(join(WORKER_OUTPUT, 'bundle', mainModule));
+  const bundleDir = join(WORKER_OUTPUT, 'bundle');
+  const modules = collectBundleModules(bundleDir, built.manifest.modules);
   return new Miniflare({
     host: '127.0.0.1',
     port: 0,
@@ -43,9 +95,7 @@ function startBuiltWorker(
           env: { ...built.env, ...extraEnv },
           manifest: {
             mainModule,
-            modules: {
-              [mainModule]: { type: 'esm', contents },
-            },
+            modules,
           },
         },
       },
