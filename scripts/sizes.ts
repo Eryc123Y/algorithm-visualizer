@@ -118,7 +118,7 @@ const ext =
 function rows(): Row[] {
   const cdn = at('packages/elements/dist/cdn');
   const typst = at('packages/typst/package');
-  const site = at('apps/site/dist');
+  const site = at('apps/site/.cloudflare/output/v1/workers/default/assets');
   const exe = platform() === 'win32' ? 'algomotion.exe' : 'algomotion';
   return [
     {
@@ -167,9 +167,11 @@ function rows(): Row[] {
       size: measure(at('packages/latex/package')),
     },
     {
-      name: 'Worker `worker.js`',
+      name: 'Worker `index.js`',
       note: 'the MCP server with the guide and player page (ADR 0039)',
-      size: measure(at('apps/worker/dist/worker.js')),
+      size: measure(
+        at('apps/worker/.cloudflare/output/v1/workers/default/bundle/index.js'),
+      ),
     },
     {
       name: `Standalone \`${exe}\``,
@@ -178,17 +180,17 @@ function rows(): Row[] {
     },
     {
       name: 'Site scripts and styles',
-      note: '`.js` and `.css` under `apps/site/dist/`',
+      note: '`.js` and `.css` under `apps/site/.cloudflare/output/v1/workers/default/assets/`',
       size: measure(site, ext('.js', '.css')),
     },
     {
       name: 'Site pages',
-      note: '`.html` under `apps/site/dist/`',
+      note: '`.html` under `apps/site/.cloudflare/output/v1/workers/default/assets/`',
       size: measure(site, ext('.html')),
     },
     {
       name: 'Site, everything',
-      note: 'all of `apps/site/dist/`, fonts and images included',
+      note: 'all built site assets, fonts and images included',
       size: measure(site),
     },
   ];

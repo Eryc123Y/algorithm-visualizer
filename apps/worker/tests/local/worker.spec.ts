@@ -1,34 +1,114 @@
 /**
- * The built Worker (`dist/worker.js`) in wrangler's local runtime, workerd
- * from npm, with the configuration's rate limit binding simulated. The
- * SDK's own client lists and calls the tools over Streamable HTTP. Nothing
- * is deployed and no Cloudflare account is used.
+ * The built Worker (`.cloudflare/output/v1/workers/default/bundle/index.js`)
+ * in Miniflare's local workerd runtime, with the Build Output's rate limit
+ * binding simulated. The SDK's own client lists and calls the tools over
+ * Streamable HTTP. Nothing is deployed and no Cloudflare account is used.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
   Client,
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client';
-import { unstable_startWorker } from 'wrangler';
+import { Miniflare, type MiniflareOptions } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-let worker: Awaited<ReturnType<typeof unstable_startWorker>>;
+type WorkerConfig = MiniflareOptions['workers'][number]['config'];
+type ManifestModules = NonNullable<
+  NonNullable<WorkerConfig['manifest']>['modules']
+>;
+type ModuleType = ManifestModules[string]['type'];
+
+interface BuiltWorkerConfig extends Omit<WorkerConfig, 'manifest'> {
+  readonly manifest: {
+    readonly mainModule: string;
+    readonly modules?: Record<string, { readonly type: ModuleType }>;
+  };
+}
+
+const WORKER_OUTPUT = fileURLToPath(
+  new URL('../../.cloudflare/output/v1/workers/default', import.meta.url),
+);
+
+function inferModuleType(filePath: string): ModuleType {
+  switch (extname(filePath).toLowerCase()) {
+    case '.cjs':
+      return 'cjs';
+    case '.wasm':
+      return 'wasm';
+    case '.json':
+      return 'json';
+    case '.txt':
+      return 'text';
+    case '.js':
+    case '.mjs':
+      return 'esm';
+    default:
+      return 'data';
+  }
+}
+
+function collectBundleModules(
+  bundleDir: string,
+  manifestModules: Record<string, { readonly type: ModuleType }> = {},
+  relDir = '',
+): ManifestModules {
+  const modules: ManifestModules = {};
+  const dir = relDir === '' ? bundleDir : join(bundleDir, relDir);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const relPath = relDir === '' ? entry.name : posix.join(relDir, entry.name);
+    if (entry.isDirectory()) {
+      Object.assign(
+        modules,
+        collectBundleModules(bundleDir, manifestModules, relPath),
+      );
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const type = manifestModules[relPath]?.type ?? inferModuleType(entry.name);
+    modules[relPath] = {
+      type,
+      contents: readFileSync(join(bundleDir, relPath)),
+    };
+  }
+  return modules;
+}
+
+function startBuiltWorker(
+  extraEnv?: Record<string, { type: 'text'; value: string }>,
+): Miniflare {
+  const built = JSON.parse(
+    readFileSync(join(WORKER_OUTPUT, 'worker.config.json'), 'utf8'),
+  ) as BuiltWorkerConfig;
+  const { mainModule } = built.manifest;
+  const bundleDir = join(WORKER_OUTPUT, 'bundle');
+  const modules = collectBundleModules(bundleDir, built.manifest.modules);
+  return new Miniflare({
+    host: '127.0.0.1',
+    port: 0,
+    workers: [
+      {
+        config: {
+          ...built,
+          env: { ...built.env, ...extraEnv },
+          manifest: {
+            mainModule,
+            modules,
+          },
+        },
+      },
+    ],
+  });
+}
+
+let worker: Miniflare;
 let base: URL;
 
 beforeAll(async () => {
-  worker = await unstable_startWorker({
-    config: fileURLToPath(new URL('../../wrangler.jsonc', import.meta.url)),
-    build: { bundle: false },
-    dev: {
-      server: { hostname: '127.0.0.1', port: 0 },
-      inspector: false,
-      remote: false,
-      watch: false,
-    },
-  });
-  await worker.ready;
-  base = await worker.url;
+  worker = startBuiltWorker();
+  base = await worker.ready;
 });
 afterAll(async () => {
   await worker?.dispose();
@@ -126,25 +206,16 @@ describe('the Worker in workerd', () => {
 });
 
 describe('share links in workerd (ADR 0040)', () => {
-  let shared: Awaited<ReturnType<typeof unstable_startWorker>>;
+  let shared: Miniflare;
+  let sharedUrl: URL;
   beforeAll(async () => {
-    shared = await unstable_startWorker({
-      config: fileURLToPath(new URL('../../wrangler.jsonc', import.meta.url)),
-      build: { bundle: false },
-      bindings: {
-        ALGOMOTION_SHARE_URL: {
-          type: 'plain_text',
-          value: 'https://example.org/play/',
-        },
-      },
-      dev: {
-        server: { hostname: '127.0.0.1', port: 0 },
-        inspector: false,
-        remote: false,
-        watch: false,
+    shared = startBuiltWorker({
+      ALGOMOTION_SHARE_URL: {
+        type: 'text',
+        value: 'https://example.org/play/',
       },
     });
-    await shared.ready;
+    sharedUrl = await shared.ready;
   });
   afterAll(async () => {
     await shared?.dispose();
@@ -153,7 +224,7 @@ describe('share links in workerd (ADR 0040)', () => {
   it('links a recipe and a compressed document', async () => {
     const client = new Client({ name: 'local-test', version: '0' });
     await client.connect(
-      new StreamableHTTPClientTransport(new URL('/mcp', await shared.url)),
+      new StreamableHTTPClientTransport(new URL('/mcp', sharedUrl)),
     );
     const texts = (r: Awaited<ReturnType<Client['callTool']>>) =>
       (r.content as { text: string }[]).map((c) => c.text);

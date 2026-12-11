@@ -4,7 +4,7 @@ The algomotion MCP server as a Cloudflare Worker: the same tools as `algomotion-
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Eryc123Y/algorithm-visualizer/tree/main/apps/worker)
 
-The button needs a Cloudflare account, and deploys the Worker to your `workers.dev` subdomain. The Worker builds from this monorepo, so the deploy must check out the whole repository, not only this folder; if it does not, deploy by hand as below. The project's own domain is only in the `production` environment of `wrangler.jsonc`, so a copy never tries to claim it.
+The button needs a Cloudflare account, and deploys the Worker to your `workers.dev` subdomain. The Worker builds from this monorepo using `cloudflare.config.ts` and `@cloudflare/vite-plugin`, so the deploy must check out the whole repository, not only this folder; if the button does not support `cloudflare.config.ts` or monorepo builds cleanly, deploy by hand as below. The project's own domain is only in the `custom-domain` mode of `cloudflare.config.ts`, so a default deploy never tries to claim it.
 
 ## What it does
 
@@ -18,7 +18,7 @@ The guide and the player page are built into the Worker, which needs no other bi
 
 ### Share links
 
-Set the variable `ALGOMOTION_SHARE_URL` to the address of a share page you serve (the site's `play/` page, built by `apps/site`), such as `https://example.org/play/`, and `algomotion_show` and `algomotion_run_recipe` also return a share link that opens the visualization in any browser ([ADR 0040](../../docs/adr/0040-share-links.md)). `vars` in `wrangler.jsonc` sets it to this project's site; a copy on another account changes it there or in the Cloudflare dashboard. Without it the tools make no links. An address that is not an absolute `http:` or `https:` URL makes every request fail with 500 and the reason in the Worker's logs.
+Set the variable `ALGOMOTION_SHARE_URL` to the address of a share page you serve (the site's `play/` page, built by `apps/site`), such as `https://example.org/play/`, and `algomotion_show` and `algomotion_run_recipe` also return a share link that opens the visualization in any browser ([ADR 0040](../../docs/adr/0040-share-links.md)). `env.ALGOMOTION_SHARE_URL` in `cloudflare.config.ts` sets it to this project's site; a copy on another account changes it there or in the Cloudflare dashboard. Without it the tools make no links. An address that is not an absolute `http:` or `https:` URL makes every request fail with 500 and the reason in the Worker's logs.
 
 ## Connecting clients
 
@@ -50,25 +50,25 @@ Replace `YOUR-SUBDOMAIN` with the account's `workers.dev` subdomain, or the whol
 
 From the repository root, with a Cloudflare account:
 
-1. The Worker is named `algomotion-mcp` in `wrangler.jsonc`, so its address is `https://algomotion-mcp.YOUR-SUBDOMAIN.workers.dev`. Change the name there to deploy it under another.
-2. Optionally adjust the rate limit in `wrangler.jsonc` (`ratelimits`: `limit` requests per `period` seconds, 10 or 60; `namespace_id` is any integer unique in the account).
+1. The Worker is named `algomotion-mcp` in `cloudflare.config.ts`, so its address is `https://algomotion-mcp.YOUR-SUBDOMAIN.workers.dev`. Change the name there to deploy it under another.
+2. Optionally adjust the rate limit in `cloudflare.config.ts` (`env.RATE_LIMITER`: `limit` requests per `period` seconds, 10 or 60; `namespace` is any integer string unique in the account).
 3. Install, sign in and deploy:
 
    ```sh
    npm ci
-   npx wrangler login
-   cd apps/worker && npx wrangler deploy
+   npx cf auth login
+   cd apps/worker && npx cf deploy
    ```
 
-   `wrangler deploy` runs the configured build, `npm run build`: it builds the player page, then bundles the Worker with the guide and the page into `dist/worker.js`: 2.1 MB, 0.6 MB compressed, within the free plan's 3 MB.
+   `cf deploy` delegates to `vite build` with `@cloudflare/vite-plugin`: it builds the player page if needed, then bundles the Worker with the guide and the page into `.cloudflare/output/v1/workers/default/bundle/index.js`: about 1.9 MB, 0.6 MB compressed, within the free plan's 3 MB.
 
-   This project's own Worker deploys with `npx wrangler deploy --env production`, which adds its domain, `algomotion-mcp.turing2234.com`. Give a copy its own domain the same way, or in the Cloudflare dashboard.
+   This project's own Worker deploys with `npx cf deploy --mode custom-domain`, which adds its domain, `algomotion-mcp.turing2234.com` (the separate mode avoids colliding with Vite's default `production` build mode). Give a copy its own domain the same way, or in the Cloudflare dashboard.
 
 ## Developing
 
 ```sh
-npm run dev -w @algomotion/worker      # wrangler dev: builds, then serves on http://localhost:8787
-npm run test:worker                    # build, then test the Worker in workerd with the MCP SDK's client
+npm run dev -w @algomotion/worker      # cf dev (via Vite + @cloudflare/vite-plugin)
+npm run test:worker                    # build, then test the Worker in workerd via Miniflare with the MCP SDK's client
 ```
 
 Both run locally with workerd from npm; neither needs a Cloudflare account. The rate limit is simulated locally. `npm run check` runs the Worker's own unit tests in Node.

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createHttpHandler } from '@algomotion/mcp';
 
+import cloudflareConfig from '../../cloudflare.config.ts';
 import {
   createWorker,
   RETRY_AFTER_SECONDS,
@@ -160,5 +161,36 @@ describe('share links (ADR 0040)', () => {
       expect.stringContaining('ALGOMOTION_SHARE_URL'),
     );
     error.mockRestore();
+  });
+});
+
+describe('cloudflare.config.ts', () => {
+  it('omits custom domains by default and under Vite production mode', () => {
+    for (const mode of [undefined, 'production']) {
+      const resolved = cloudflareConfig({ isPreview: false, mode });
+      expect(resolved.worker.name).toBe('algomotion-mcp');
+      expect('domains' in resolved.worker).toBe(false);
+      expect(resolved.worker.env.RATE_LIMITER).toMatchObject({
+        type: 'rate-limit',
+        namespace: '1001',
+        simple: { limit: 60, period: 60 },
+      });
+      expect(resolved.worker.env.ALGOMOTION_SHARE_URL).toEqual({
+        type: 'text',
+        value: 'https://algomotion.turing2234.com/play/',
+      });
+    }
+  });
+
+  it('adds the project custom domain only in custom-domain mode', () => {
+    const resolved = cloudflareConfig({
+      isPreview: false,
+      mode: 'custom-domain',
+    });
+    expect(resolved.worker.domains).toEqual(['algomotion-mcp.turing2234.com']);
+    expect(resolved.worker.env.RATE_LIMITER).toMatchObject({
+      type: 'rate-limit',
+      namespace: '1001',
+    });
   });
 });

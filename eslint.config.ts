@@ -15,6 +15,7 @@ export default defineConfigWithVueTs(
 
   globalIgnores([
     '**/dist/**',
+    '**/.cloudflare/**',
     '**/coverage/**',
     '**/playwright-report/**',
     '**/test-results/**',

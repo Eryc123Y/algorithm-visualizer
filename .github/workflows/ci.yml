@@ -6,8 +6,9 @@ name: CI
 # it, and a newer push cancels a running check.
 #
 # The checks run as parallel jobs: the static checks, the unit tests in two
-# shards, and each app's end-to-end tests. Coverage is measured by the
-# Coverage workflow, by hand or weekly, since no pull request reads it.
+# shards, the Cloudflare Worker and Build Output checks, and each app's
+# end-to-end tests. Coverage is measured by the Coverage workflow, by hand or
+# weekly, since no pull request reads it.
 on:
   pull_request:
     paths-ignore:
@@ -65,3 +66,20 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -w @algomotion/${{ matrix.app }}
+
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:worker
+      - run: npx cf deploy --dry-run
+        working-directory: apps/worker
+      - run: npx cf deploy --dry-run --mode custom-domain
+        working-directory: apps/worker
+      - run: npx cf deploy --dry-run
+        working-directory: apps/site

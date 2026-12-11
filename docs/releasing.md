@@ -80,13 +80,13 @@ The tag also starts the **Typst Universe** workflow (`.github/workflows/typst-un
 
 ## 5. Deploy
 
-Deploy from a checkout of the tag, with `npx wrangler login` done once:
+Deploy from a checkout of the tag, with `npx cf auth login` done once:
 
 ```sh
-npm run build -w @algomotion/site && (cd apps/site && npx wrangler deploy)
-(cd apps/worker && npx wrangler deploy --env production)
+(cd apps/site && npx cf deploy)
+(cd apps/worker && npx cf deploy --mode custom-domain)
 ```
 
-The Worker's `production` environment carries this project's domain. Its top level deploys anywhere, as the Deploy to Cloudflare button does.
+The Worker's `custom-domain` mode adds this project's domain (`algomotion-mcp.turing2234.com`). Because Vite's default build mode is `production`, the default `npx cf deploy` deploys to `workers.dev` without claiming the custom domain, as the Deploy to Cloudflare button does.
 
 Then check the live site's footer version and a share link, and connect the hosted MCP server once, for example with `claude mcp add --transport http algomotion https://algomotion-mcp.turing2234.com/mcp`.

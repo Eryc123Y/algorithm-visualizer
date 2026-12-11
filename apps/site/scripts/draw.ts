@@ -28,7 +28,14 @@ import {
 import { shortInput } from '../src/docs/short-input.ts';
 import type { FigureLayout } from '../src/docs/why.ts';
 
-export const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
+export const DIST =
+  process.argv[2] ??
+  fileURLToPath(
+    new URL(
+      '../.cloudflare/output/v1/workers/default/assets/',
+      import.meta.url,
+    ),
+  );
 
 /** Writes `content` to `path` under dist/, making its folders. */
 export function write(path: string, content: string): void {

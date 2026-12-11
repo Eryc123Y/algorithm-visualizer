@@ -1,4 +1,5 @@
 dist
+.cloudflare
 coverage
 playwright-report
 test-results
