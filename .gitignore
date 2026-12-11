@@ -62,7 +62,8 @@ packages/mcp/standalone/target/
 .claude/
 .delta/
 
-# wrangler local state
+# Cloudflare / wrangler local state
+.cloudflare/
 .wrangler/
 .dev.vars
 /release

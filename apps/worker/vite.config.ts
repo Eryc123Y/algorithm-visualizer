@@ -1,39 +1,53 @@
 /**
- * Bundles the Worker into one ES module, `dist/worker.js`, with the guide
- * and the player page embedded (ADR 0039): the server's two file reads
- * become the files' text, so the bundle needs no file system. wrangler
- * deploys that file as it is.
+ * Bundles the Worker with @cloudflare/vite-plugin, with the guide and the
+ * player page embedded (ADR 0039): the server's two file reads become the
+ * files' text, so the bundle needs no file system.
  */
-import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { defineConfig } from 'vite';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import { defineConfig, type Plugin } from 'vite';
 
 import {
   embeddedGuide,
   embeddedPlayer,
+  mcpRoot,
 } from '../../packages/mcp/scripts/embed.ts';
 
-export default defineConfig({
-  resolve: {
-    conditions: [
-      '@algomotion/source',
-      'workerd',
-      'worker',
-      'browser',
-      'module',
-      'import',
-      'default',
-    ],
+/** Builds the MCP player HTML before bundling if it has not been built yet. */
+const ensurePlayer = (): Plugin => ({
+  name: 'algomotion-ensure-player',
+  buildStart() {
+    if (existsSync(join(mcpRoot, 'ui', 'player.html'))) return;
+    execFileSync('npm', ['run', 'build:app', '-w', '@algomotion/mcp'], {
+      cwd: join(mcpRoot, '..', '..'),
+      stdio: 'inherit',
+    });
   },
-  plugins: [embeddedGuide(), embeddedPlayer()],
+});
+
+export default defineConfig({
+  environments: {
+    ssr: {
+      resolve: {
+        conditions: [
+          '@algomotion/source',
+          'workerd',
+          'worker',
+          'browser',
+          'module',
+          'import',
+          'default',
+        ],
+      },
+    },
+  },
+  plugins: [cloudflare(), ensurePlayer(), embeddedGuide(), embeddedPlayer()],
   build: {
     target: 'es2023',
     minify: true,
     reportCompressedSize: false,
-    lib: {
-      entry: fileURLToPath(new URL('src/worker.ts', import.meta.url)),
-      formats: ['es'],
-      fileName: () => 'worker.js',
-    },
   },
 });

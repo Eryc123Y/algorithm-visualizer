@@ -355,5 +355,5 @@ if (missing.length > 0)
   );
 
 process.stdout.write(
-  `Wrote ${entries.length + 5 + GUIDES.length + PROJECT.length} English pages and ${entries.length + 5 + GUIDES_ZH.length + PROJECT.length} Chinese pages, with their figures, to dist/\n`,
+  `Wrote ${entries.length + 5 + GUIDES.length + PROJECT.length} English pages and ${entries.length + 5 + GUIDES_ZH.length + PROJECT.length} Chinese pages, with their figures, to ${DIST}\n`,
 );

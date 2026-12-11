@@ -22,11 +22,11 @@ Every page's footer names the repository's version, from the root `package.json`
 ## Building
 
 ```sh
-npm run build -w @algomotion/site     # writes apps/site/dist/
+npm run build -w @algomotion/site     # writes apps/site/.cloudflare/output/v1/workers/default/assets/
 npm run preview -w @algomotion/site   # serves it at http://localhost:4173
 ```
 
-`vite build` builds the share page and the documentation's script and styles. Then `scripts/build-pages.ts` writes the pages from the registry, with the asset names from Vite's manifest, and draws the themes' figures with `@algomotion/svg`. Each snippet's input is the shortest form that runs to the example's document (`src/docs/short-input.ts`); the unit tests check every snippet of every module against the registry.
+`vite build` (with `@cloudflare/vite-plugin`) builds the share page and the documentation's script and styles, then runs `scripts/build-pages.ts` to write the pages from the registry, with the asset names from Vite's manifest, and draw the themes' figures with `@algomotion/svg`. Each snippet's input is the shortest form that runs to the example's document (`src/docs/short-input.ts`); the unit tests check every snippet of every module against the registry.
 
 Code blocks are coloured at build time by a small tokenizer per language the site shows (`src/docs/highlight.ts`: HTML, Typst, LaTeX, shell, JSON and an MCP call), written as `tok-*` spans; the playground rebuilds the same spans with DOM calls (`highlight-dom.ts`). Every page preloads the two faces its first screen sets, so the text does not move when they arrive.
 
@@ -50,14 +50,13 @@ It needs Typst 0.15 with Noto Serif CJK SC, TeX Live with `latexmk`, XeLaTeX and
 
 ## Deploying to Cloudflare
 
-The site is deployed as static assets on Cloudflare Workers, at <https://algomotion.turing2234.com>; `wrangler.jsonc` in this folder names the Worker and its folder of assets. To deploy:
+The site is deployed as static assets on Cloudflare Workers, at <https://algomotion.turing2234.com>; `cloudflare.config.ts` in this folder names the Worker and its domain, and `@cloudflare/vite-plugin` emits the Cloudflare Build Output. To deploy:
 
 ```sh
-npm run build -w @algomotion/site
-cd apps/site && npx wrangler deploy
+cd apps/site && npx cf deploy
 ```
 
-Cloudflare reads `_headers` from the assets, so the security headers are sent as on Cloudflare Pages. A copy on another account or host changes the name in `wrangler.jsonc`, or serves `dist/` from any static host.
+Cloudflare reads `_headers` from the built assets, so the security headers are sent as on Cloudflare Pages. A copy on another account or host changes the name and domain in `cloudflare.config.ts`, or serves `.cloudflare/output/v1/workers/default/assets/` from any static host.
 
 The site must have an origin of its own, not a path on a shared one (ADR 0041). Then point the MCP server's `ALGOMOTION_SHARE_URL` at its `play/` page.
 

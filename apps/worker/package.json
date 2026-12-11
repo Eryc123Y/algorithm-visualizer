@@ -6,14 +6,18 @@
   "type": "module",
   "scripts": {
     "build": "npm run build:app -w @algomotion/mcp && vite build",
-    "dev": "wrangler dev",
+    "dev": "cf dev",
+    "deploy": "cf deploy",
     "test:worker": "npm run build && vitest run --config vitest.worker.config.ts"
   },
   "dependencies": {
     "@algomotion/mcp": "1.0.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@modelcontextprotocol/client": "^2.3.1",
-    "wrangler": "4.154.0"
+    "cf": "^1.1.0",
+    "miniflare": "^5.20261208.1",
+    "vite": "^8.4.2"
   }
 }

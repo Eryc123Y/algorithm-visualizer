@@ -117,7 +117,7 @@ export function languageOf(code: string): Language | undefined {
   if (/^[[{]/.test(first)) return 'json';
   if (/^[a-z]+_[a-z_]+\s+[[{]/.test(first)) return 'mcp';
   if (
-    /^(algomotion|npm|npx|node|typst|latexmk|pdflatex|lualatex|cd|git|curl|wrangler|claude|codex)\b/.test(
+    /^(algomotion|npm|npx|node|typst|latexmk|pdflatex|lualatex|cd|git|curl|cf|wrangler|claude|codex)\b/.test(
       first,
     )
   )

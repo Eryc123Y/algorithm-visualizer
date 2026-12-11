@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * The built Worker in wrangler's local runtime (workerd, from npm), spoken
+ * The built Worker in Miniflare's local runtime (workerd, from npm), spoken
  * to by the SDK's client over HTTP. Run after `npm run build`, as
  * `npm run test:worker` does. Nothing is deployed.
  */
