@@ -159,6 +159,7 @@ export interface StructureDef<S, From, K extends StructureKindName> {
   auxiliary?(
     from: From,
     calls: readonly Call[],
+    locale?: Locale,
   ): Readonly<Record<string, StructureDeclInput>>;
   readonly operations: readonly Operation<S, From, K>[];
 }
@@ -251,10 +252,9 @@ function runCalls<S, From, K extends StructureKindName>(
     def.heading === undefined ? {} : { heading: def.heading },
   ) as Handle<K>;
   const sides: Sides = Object.fromEntries(
-    Object.entries(def.auxiliary?.(from, calls) ?? {}).map(([name, decl]) => [
-      name,
-      trace.add(name, decl),
-    ]),
+    Object.entries(def.auxiliary?.(from, calls, trace.locale) ?? {}).map(
+      ([name, decl]) => [name, trace.add(name, decl)],
+    ),
   );
   const results = resolved.map(({ op, args, title, listing }, k) => {
     // Each operation is a section (ADR 0020).

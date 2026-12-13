@@ -88,12 +88,14 @@ import { linkedList } from './structures/elementary/linked-list.ts';
 import { queue } from './structures/elementary/queue.ts';
 import { stack } from './structures/elementary/stack.ts';
 import { binomialHeap } from './structures/binomial-heap/index.ts';
+import { fenwickTree } from './structures/fenwick-tree/index.ts';
 import { fibonacciHeap } from './structures/fibonacci-heap/index.ts';
 import { maxHeap, minHeap } from './structures/heap/index.ts';
 import { pairingHeap } from './structures/pairing-heap/index.ts';
 import { intervalTree } from './structures/red-black/interval-tree.ts';
 import { orderStatisticTree } from './structures/red-black/order-statistic-tree.ts';
 import { redBlackTree } from './structures/red-black/red-black-tree.ts';
+import { segmentTree } from './structures/segment-tree/index.ts';
 import { splayTree } from './structures/splay-tree/index.ts';
 import { treap } from './structures/treap/index.ts';
 import { trie } from './structures/trie/index.ts';
@@ -127,6 +129,8 @@ export const algorithms: readonly Algorithm[] = [
   ...bTree.modules,
   ...treap.modules,
   ...splayTree.modules,
+  ...segmentTree.modules,
+  ...fenwickTree.modules,
   inorderTreeWalk,
   preorderTreeWalk,
   postorderTreeWalk,

@@ -145,6 +145,8 @@ const examples = [
   'avl',
   'treap',
   'splay-tree',
+  'segment-tree',
+  'fenwick-tree',
 ];
 
 describe('text clear of edges in the registry examples', () => {

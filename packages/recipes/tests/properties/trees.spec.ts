@@ -11,8 +11,13 @@
 import fc from 'fast-check';
 import { expect } from 'vitest';
 
+import { fenwickProblems, RefFenwickTree } from '../fenwick-tree-reference.ts';
 import { runOk, stateOf } from '../helpers.ts';
 import { recipe } from '../recipe-properties.ts';
+import {
+  RefSegmentTree,
+  segmentTreeProblems,
+} from '../segment-tree-reference.ts';
 import {
   valuesOf,
   heights,
@@ -195,5 +200,126 @@ recipe(
       if (!parent.has(n.id))
         expect(below.get(n.id)!).toBeGreaterThanOrEqual(2 ** rank(n.id));
     }
+  },
+);
+
+recipe(
+  'segment-tree',
+  fc
+    .tuple(
+      fc.array(fc.integer({ min: -20, max: 20 }), {
+        minLength: 1,
+        maxLength: 12,
+      }),
+      fc.array(
+        fc.oneof(
+          fc.record({
+            op: fc.constant('query' as const),
+            a: fc.nat(11),
+            b: fc.nat(11),
+          }),
+          fc.record({
+            op: fc.constant('update' as const),
+            i: fc.nat(11),
+            value: fc.integer({ min: -20, max: 20 }),
+          }),
+        ),
+        { minLength: 1, maxLength: 6 },
+      ),
+    )
+    .map(([from, raw]) => {
+      const n = from.length;
+      const ops = raw.map((c) => {
+        if (c.op === 'query') {
+          const i1 = c.a % n;
+          const i2 = c.b % n;
+          return {
+            op: 'query' as const,
+            l: Math.min(i1, i2),
+            r: Math.max(i1, i2),
+          };
+        }
+        return { op: 'update' as const, index: c.i % n, value: c.value };
+      });
+      return { from, ops };
+    }),
+  (input, locale) => runOk('segment-tree', input, locale).document,
+  (trace, { from, ops }) => {
+    const ref = new RefSegmentTree(from);
+    for (const o of ops) {
+      if (o.op === 'update') ref.update(o.index, o.value);
+    }
+    expect(
+      segmentTreeProblems(stateOf(trace, 'tree', 'tree'), ref.values),
+    ).toEqual([]);
+    expect(stateOf(trace, 'A', 'array').data.map((e) => e.value)).toEqual(
+      ref.values,
+    );
+    expect(stateOf(trace, 'tree', 'tree').marks.pointers).toEqual({});
+  },
+);
+
+recipe(
+  'fenwick-tree',
+  fc
+    .tuple(
+      fc.array(fc.integer({ min: -20, max: 20 }), {
+        minLength: 1,
+        maxLength: 12,
+      }),
+      fc.array(
+        fc.oneof(
+          fc.record({
+            op: fc.constant('prefix-sum' as const),
+            i: fc.nat(11),
+          }),
+          fc.record({
+            op: fc.constant('update' as const),
+            i: fc.nat(11),
+            delta: fc.integer({ min: -20, max: 20 }),
+          }),
+          fc.record({
+            op: fc.constant('range-sum' as const),
+            a: fc.nat(11),
+            b: fc.nat(11),
+          }),
+        ),
+        { minLength: 1, maxLength: 6 },
+      ),
+    )
+    .map(([from, raw]) => {
+      const n = from.length;
+      const ops = raw.map((c) => {
+        if (c.op === 'prefix-sum')
+          return { op: 'prefix-sum' as const, index: (c.i % n) + 1 };
+        if (c.op === 'update')
+          return {
+            op: 'update' as const,
+            index: (c.i % n) + 1,
+            delta: c.delta,
+          };
+        const i1 = (c.a % n) + 1;
+        const i2 = (c.b % n) + 1;
+        return {
+          op: 'range-sum' as const,
+          l: Math.min(i1, i2),
+          r: Math.max(i1, i2),
+        };
+      });
+      return { from, ops };
+    }),
+  (input, locale) => runOk('fenwick-tree', input, locale).document,
+  (trace, { from, ops }) => {
+    const ref = new RefFenwickTree(from);
+    for (const o of ops) {
+      if (o.op === 'update') ref.update(o.index, o.delta);
+    }
+    expect(fenwickProblems(stateOf(trace, 'BIT', 'array'), ref.values)).toEqual(
+      [],
+    );
+    expect(stateOf(trace, 'A', 'array').data.map((e) => e.value)).toEqual(
+      ref.values,
+    );
+    expect(stateOf(trace, 'BIT', 'array').marks.pointers).toEqual({});
   },
 );
