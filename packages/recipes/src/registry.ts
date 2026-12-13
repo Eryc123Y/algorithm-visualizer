@@ -87,8 +87,10 @@ import { quadraticProbing } from './structures/hashing/quadratic-probing.ts';
 import { linkedList } from './structures/elementary/linked-list.ts';
 import { queue } from './structures/elementary/queue.ts';
 import { stack } from './structures/elementary/stack.ts';
+import { binomialHeap } from './structures/binomial-heap/index.ts';
 import { fibonacciHeap } from './structures/fibonacci-heap/index.ts';
 import { maxHeap, minHeap } from './structures/heap/index.ts';
+import { pairingHeap } from './structures/pairing-heap/index.ts';
 import { intervalTree } from './structures/red-black/interval-tree.ts';
 import { orderStatisticTree } from './structures/red-black/order-statistic-tree.ts';
 import { redBlackTree } from './structures/red-black/red-black-tree.ts';
@@ -133,6 +135,8 @@ export const algorithms: readonly Algorithm[] = [
   ...minHeap.modules,
   ...maxHeap.modules,
   ...fibonacciHeap.modules,
+  ...binomialHeap.modules,
+  ...pairingHeap.modules,
   ...hashChaining.modules,
   ...linearProbing.modules,
   ...quadraticProbing.modules,

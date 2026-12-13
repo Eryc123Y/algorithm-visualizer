@@ -140,6 +140,8 @@ const examples = [
   'heapsort',
   'min-heap',
   'max-heap',
+  'binomial-heap',
+  'pairing-heap',
   'avl',
   'treap',
   'splay-tree',
