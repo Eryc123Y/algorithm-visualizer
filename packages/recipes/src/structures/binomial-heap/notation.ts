@@ -6,6 +6,7 @@
  */
 import { NotationError, quoted } from '../../notation/error.ts';
 import { numberAt } from '../../notation/list.ts';
+import { MAX_SIZE } from '../../structure.ts';
 import type { Entry } from './model.ts';
 
 export const FOREST_FORM =
@@ -13,10 +14,14 @@ export const FOREST_FORM =
 
 const SEPARATOR = /[\s,]/;
 const KEY_END = /[\s,()]/;
+const MAX_TEXT = 4096;
 
 /** Parses a forest notation string; throws a NotationError at a bad token. */
 export function parseForest(text: string): Entry[] {
+  if (text.length > MAX_TEXT)
+    throw new NotationError(`A heap holds at most ${MAX_SIZE} keys`, MAX_TEXT);
   let at = 0;
+  let count = 0;
   const skip = () => {
     while (at < text.length && SEPARATOR.test(text[at]!)) at++;
   };
@@ -38,13 +43,16 @@ export function parseForest(text: string): Entry[] {
     }
   };
   const tree = (): Entry => {
+    if (++count > MAX_SIZE)
+      throw new NotationError(`A heap holds at most ${MAX_SIZE} keys`, at);
     const start = at;
     while (at < text.length && !KEY_END.test(text[at]!)) at++;
     if (at === start)
       throw new NotationError(`Expected a key, not ${quoted(text[at]!)}`, at);
     const key = numberAt(text.slice(start, at), start, 'a key');
     if (text[at] !== '(') return { key };
-    if (++depth > 32) throw new NotationError('Brackets nest too deep', at);
+    if (++depth >= MAX_SIZE)
+      throw new NotationError('Brackets nest too deep', at);
     at++;
     const children = forest(true);
     depth--;

@@ -311,6 +311,84 @@ describe('pairing-heap', () => {
     });
   });
 
+  it('rejects deeply nested JSON trees, oversized Proxy arrays in O(1), and oversized forest strings', () => {
+    // Deeply nested JSON tree (3000 levels): must return structured diagnostic without stack overflow.
+    let deepTree: Record<string, unknown> = { key: 1 };
+    for (let i = 0; i < 3000; i++) deepTree = { key: 1, children: [deepTree] };
+    expect(
+      runError('pairing-heap.extract-min', { from: [deepTree] }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('pairing-heap.union', { from: [1], with: [deepTree] }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('pairing-heap', {
+        from: [1],
+        ops: [{ op: 'union', with: [deepTree] }],
+      }).message,
+    ).toMatch(/at most 32/);
+
+    // Proxy element-access checks: oversized arrays must reject without scanning 3000 elements.
+    const makeProxy = <T>(items: T[]) => {
+      let reads = 0;
+      const proxy = new Proxy(items, {
+        get(target, prop, receiver) {
+          if (typeof prop === 'string' && /^\d+$/.test(prop)) reads++;
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+      return { proxy, reads: () => reads };
+    };
+
+    const pFrom = makeProxy(Array<number>(3000).fill(1));
+    expect(
+      runError('pairing-heap.extract-min', { from: pFrom.proxy }).message,
+    ).toMatch(/at most 32/);
+    expect(pFrom.reads()).toBe(0);
+
+    const pWith = makeProxy(Array<number>(3000).fill(1));
+    expect(
+      runError('pairing-heap.union', { from: [1], with: pWith.proxy }).message,
+    ).toMatch(/at most 32/);
+    expect(pWith.reads()).toBe(0);
+
+    const pSeqWith = makeProxy(Array<number>(3000).fill(1));
+    expect(
+      runError('pairing-heap', {
+        from: [1],
+        ops: [{ op: 'union', with: pSeqWith.proxy }],
+      }).message,
+    ).toMatch(/at most 32/);
+    expect(pSeqWith.reads()).toBe(0);
+
+    const pRoots = makeProxy(Array.from({ length: 3000 }, () => ({ key: 1 })));
+    expect(
+      runError('pairing-heap.extract-min', { from: pRoots.proxy }).message,
+    ).toMatch(/at most 32/);
+    expect(pRoots.reads()).toBe(0);
+
+    const pChildren = makeProxy(Array<number>(3000).fill(2));
+    expect(
+      runError('pairing-heap.extract-min', {
+        from: [{ key: 1, children: pChildren.proxy }],
+      }).message,
+    ).toMatch(/at most 32/);
+    expect(pChildren.reads()).toBe(0);
+
+    // Oversized forest strings: fail on size limit before scanning trailing invalid tokens.
+    const overWithOops = `${'1 '.repeat(33)}oops`;
+    expect(() => parseForest(overWithOops)).toThrow(/at most 32/);
+    expect(
+      runError('pairing-heap.extract-min', { from: overWithOops }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('pairing-heap.union', { from: [1], with: overWithOops }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('pairing-heap.extract-min', { from: '1 '.repeat(3000) }).message,
+    ).toMatch(/at most 32/);
+  });
+
   it('executes the Python listings cleanly and verifies prev/child/sibling pointers', () => {
     const insertPy = PAIRING_INSERT.code.python.code;
     const unionPy = PAIRING_UNION.code.python.code;
@@ -398,7 +476,18 @@ describe('pairing-heap', () => {
       'if mid2 is None or mid2.child is None or mid2.prev is None or mid2.prev.child is mid2 or mid2.sibling is None: raise RuntimeError("expected middle sibling with subtree")',
       'decrease_key(H_mid2, mid2, 5)',
       's8 = dump(H_mid2)',
-      'print(json.dumps([s1, s2, m1.key, s3, s4, s5, m2.key, s6, s7, s8]))',
+      'H7 = Heap()',
+      'r7 = Node(1)',
+      'c7 = [Node(k) for k in [12, 4, 9, 3, 7, 5, 11]]',
+      'r7.child = c7[0]; c7[0].prev = r7',
+      'for i in range(len(c7) - 1): c7[i].sibling = c7[i + 1]; c7[i + 1].prev = c7[i]',
+      'H7.root = r7',
+      'n7 = 0; p7 = H7.root.child',
+      'while p7 is not None: n7 += 1; p7 = p7.sibling',
+      'if n7 != 7: raise RuntimeError(f"expected 7 children, got {n7}")',
+      'm7 = extract_min(H7)',
+      's9 = dump(H7)',
+      'print(json.dumps([s1, s2, m1.key, s3, s4, s5, m2.key, s6, s7, s8, m7.key, s9]))',
     ].join('\n');
 
     const py = spawnSync('python3', ['-I', '-c', harness], {
@@ -410,20 +499,21 @@ describe('pairing-heap', () => {
       throw py.error;
     }
     expect(py.status, py.stderr).toBe(0);
-    const [s1, s2, m1Key, s3, s4, s5, m2Key, s6, s7, s8] = JSON.parse(
-      py.stdout,
-    ) as [
-      string,
-      string,
-      number,
-      string,
-      string,
-      string,
-      number,
-      string,
-      string,
-      string,
-    ];
+    const [s1, s2, m1Key, s3, s4, s5, m2Key, s6, s7, s8, m7Key, s9] =
+      JSON.parse(py.stdout) as [
+        string,
+        string,
+        number,
+        string,
+        string,
+        string,
+        number,
+        string,
+        string,
+        string,
+        number,
+        string,
+      ];
     const base = [8, 4, 13, 9, 22, 6, 19, 11, 15, 24, 2];
     const r1 = runOk('pairing-heap.insert', {
       from: base.slice(0, -1),
@@ -465,6 +555,11 @@ describe('pairing-heap', () => {
       to: 5,
     });
     expect(s8).toBe(r8.after);
+    const r9 = runOk('pairing-heap.extract-min', {
+      from: '1(12 4 9 3 7 5 11)',
+    });
+    expect(m7Key).toBe(r9.results[0]);
+    expect(s9).toBe(r9.after);
   });
 
   it('agrees with the independent reference on random runs, composed and chained', () => {

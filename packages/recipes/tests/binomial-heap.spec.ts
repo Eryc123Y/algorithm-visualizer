@@ -338,6 +338,86 @@ describe('binomial-heap', () => {
     });
   });
 
+  it('rejects deeply nested JSON trees, oversized Proxy arrays in O(1), and oversized forest strings', () => {
+    // Deeply nested JSON tree (3000 levels): must return structured diagnostic without stack overflow.
+    let deepTree: Record<string, unknown> = { key: 1 };
+    for (let i = 0; i < 3000; i++) deepTree = { key: 1, children: [deepTree] };
+    expect(
+      runError('binomial-heap.extract-min', { from: [deepTree] }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('binomial-heap.union', { from: [1], with: [deepTree] }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('binomial-heap', {
+        from: [1],
+        ops: [{ op: 'union', with: [deepTree] }],
+      }).message,
+    ).toMatch(/at most 32/);
+
+    // Proxy element-access checks: oversized arrays must reject without scanning 3000 elements.
+    const makeProxy = <T>(items: T[]) => {
+      let reads = 0;
+      const proxy = new Proxy(items, {
+        get(target, prop, receiver) {
+          if (typeof prop === 'string' && /^\d+$/.test(prop)) reads++;
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+      return { proxy, reads: () => reads };
+    };
+
+    const pFrom = makeProxy(Array<number>(3000).fill(1));
+    expect(
+      runError('binomial-heap.extract-min', { from: pFrom.proxy }).message,
+    ).toMatch(/at most 32/);
+    expect(pFrom.reads()).toBe(0);
+
+    const pWith = makeProxy(Array<number>(3000).fill(1));
+    expect(
+      runError('binomial-heap.union', { from: [1], with: pWith.proxy }).message,
+    ).toMatch(/at most 32/);
+    expect(pWith.reads()).toBe(0);
+
+    const pSeqWith = makeProxy(Array<number>(3000).fill(1));
+    expect(
+      runError('binomial-heap', {
+        from: [1],
+        ops: [{ op: 'union', with: pSeqWith.proxy }],
+      }).message,
+    ).toMatch(/at most 32/);
+    expect(pSeqWith.reads()).toBe(0);
+
+    const pRoots = makeProxy(Array.from({ length: 3000 }, () => ({ key: 1 })));
+    expect(
+      runError('binomial-heap.extract-min', { from: pRoots.proxy }).message,
+    ).toMatch(/at most 32/);
+    expect(pRoots.reads()).toBe(0);
+
+    const pChildren = makeProxy(Array<number>(3000).fill(2));
+    expect(
+      runError('binomial-heap.extract-min', {
+        from: [{ key: 1, children: pChildren.proxy }],
+      }).message,
+    ).toMatch(/at most 32/);
+    expect(pChildren.reads()).toBe(0);
+
+    // Oversized forest strings: fail on size limit before scanning trailing invalid tokens.
+    const overWithOops = `${'1 '.repeat(33)}oops`;
+    expect(() => parseForest(overWithOops)).toThrow(/at most 32/);
+    expect(
+      runError('binomial-heap.extract-min', { from: overWithOops }).message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('binomial-heap.union', { from: [1], with: overWithOops })
+        .message,
+    ).toMatch(/at most 32/);
+    expect(
+      runError('binomial-heap.extract-min', { from: '1 '.repeat(3000) })
+        .message,
+    ).toMatch(/at most 32/);
+  });
+
   it('executes the Python listings cleanly and matches the recipe on representative inputs', () => {
     // Combine the unique definitions from the listings verbatim.
     const insertPy = BINOMIAL_INSERT.code.python.code;
@@ -486,6 +566,81 @@ describe('binomial-heap', () => {
     expect(s4).toBe(r4.after);
     const r5 = runOk('binomial-heap.delete', { from: s4, key: 18 });
     expect(s5).toBe(r5.after);
+  });
+
+  it('executes BINOMIAL_UNION in isolation without shadowing from other listings', () => {
+    const unionPy = BINOMIAL_UNION.code.python.code;
+    const harness = [
+      'import json',
+      'class Node:',
+      '    def __init__(self, key):',
+      '        self.key = key; self.degree = 0; self.p = None; self.child = None; self.sibling = None',
+      'class Heap:',
+      '    def __init__(self): self.head = None',
+      'def merge_roots(H1, H2):',
+      '    dummy = Node(0); tail = dummy; a, b = H1.head, H2.head',
+      '    while a is not None and b is not None:',
+      '        if a.degree <= b.degree:',
+      '            tail.sibling, a = a, a.sibling',
+      '        else:',
+      '            tail.sibling, b = b, b.sibling',
+      '        tail = tail.sibling',
+      '    tail.sibling = a if a is not None else b',
+      '    return dummy.sibling',
+      unionPy,
+      'def make_b0(k): return Node(k)',
+      'def make_b1(k, c0):',
+      '    r = Node(k); a = Node(c0); a.p = r; r.child = a; r.degree = 1; return r',
+      'def make_b2(k, b1_root, c0):',
+      '    r = Node(k); a = Node(c0); b1_root.p = r; a.p = r; b1_root.sibling = a; r.child = b1_root; r.degree = 2; return r',
+      'def make_heap(roots):',
+      '    H = Heap(); H.head = roots[0] if roots else None',
+      '    for i in range(len(roots) - 1): roots[i].sibling = roots[i + 1]',
+      '    return H',
+      'def verify_tree(n, parent):',
+      '    if n.p is not parent: raise RuntimeError(f"bad parent on {n.key}")',
+      '    kids = []; c = n.child',
+      '    while c is not None:',
+      '        if c.key < n.key: raise RuntimeError("heap order violated")',
+      '        kids.append(c); c = c.sibling',
+      '    if len(kids) != n.degree: raise RuntimeError("degree mismatch")',
+      '    for i, ch in enumerate(kids):',
+      '        if verify_tree(ch, n) != n.degree - 1 - i: raise RuntimeError("binomial child degree mismatch")',
+      '    return n.degree',
+      'def dump(H):',
+      '    prev_d = -1; out = []; r = H.head',
+      '    while r is not None:',
+      '        d = verify_tree(r, None)',
+      '        if d <= prev_d: raise RuntimeError("roots not strictly increasing")',
+      '        prev_d = d',
+      '        def fmt(n):',
+      '            kids = []; c = n.child',
+      '            while c is not None: kids.append(fmt(c)); c = c.sibling',
+      '            return f"{n.key}({\' \'.join(kids)})" if kids else str(n.key)',
+      '        out.append(fmt(r)); r = r.sibling',
+      '    return " ".join(out)',
+      'H1 = make_heap([make_b0(12), make_b1(7, 25), make_b2(15, make_b1(28, 41), 33)])',
+      'H2 = make_heap([make_b0(18), make_b1(3, 37), make_b2(6, make_b1(8, 29), 10)])',
+      'union(H1, H2)',
+      'if H2.head is not None: raise RuntimeError("H2 not emptied")',
+      'print(json.dumps(dump(H1)))',
+    ].join('\n');
+
+    const py = spawnSync('python3', ['-I', '-c', harness], {
+      encoding: 'utf8',
+    });
+    if (py.error !== undefined) {
+      const code = (py.error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' && !process.env['CI']) return;
+      throw py.error;
+    }
+    expect(py.status, py.stderr).toBe(0);
+    const out = JSON.parse(py.stdout) as string;
+    const expected = runOk('binomial-heap.union', {
+      from: '12 7(25) 15(28(41) 33)',
+      with: '18 3(37) 6(8(29) 10)',
+    });
+    expect(out).toBe(expected.after);
   });
 
   it('agrees with the independent reference on random runs, composed and chained', () => {
