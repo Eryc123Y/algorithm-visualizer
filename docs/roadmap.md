@@ -248,7 +248,9 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
 ## After 1.0
 
 - More languages: C++, Java and JavaScript (ADR 0017).
-- More structures: B+ tree, skip list, binomial and pairing heaps, treap, splay tree, segment and Fenwick trees, LRU cache.
+- More structures:
+  - [x] treap (`treap`: search, insert, delete) and splay tree (`splay-tree`: search, insert, delete).
+  - [ ] B+ tree, skip list, binomial and pairing heaps, segment and Fenwick trees, LRU cache.
 - An A2UI adapter.
 - Third-party structure kinds.
 - Links between structures, such as an array entry pointing at a tree node.

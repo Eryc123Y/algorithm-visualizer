@@ -141,6 +141,8 @@ const examples = [
   'min-heap',
   'max-heap',
   'avl',
+  'treap',
+  'splay-tree',
 ];
 
 describe('text clear of edges in the registry examples', () => {

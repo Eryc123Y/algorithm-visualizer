@@ -38,6 +38,8 @@ export * from './structures/hashing/linear-probing.ts';
 export * from './structures/hashing/open-addressing.ts';
 export * from './structures/hashing/quadratic-probing.ts';
 export * from './structures/heap/index.ts';
+export * from './structures/splay-tree/index.ts';
+export * from './structures/treap/index.ts';
 export * from './structures/trie/index.ts';
 export * from './trace.ts';
 export * from './notation/index.ts';

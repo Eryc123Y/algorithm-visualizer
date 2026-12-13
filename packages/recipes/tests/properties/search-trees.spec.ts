@@ -1,5 +1,5 @@
 /**
- * Property tests of the recipes (recipe-properties.ts): Search trees: AVL, red-black, order-statistic, interval and B-trees.
+ * Property tests of the recipes (recipe-properties.ts): Search trees: AVL, red-black, order-statistic, interval, B-trees, treaps and splay trees.
  * Random inputs from each recipe's domain must give a document that loads,
  * ends with the right answer (checked against independent reference
  * implementations), lays out inside a fixed-size scene in every frame,
@@ -18,6 +18,16 @@ import {
   RefTree,
   redBlackProblems,
 } from '../red-black-reference.ts';
+import {
+  drawnSplayShape,
+  RefSplayTree,
+  splayProblems,
+} from '../splay-tree-reference.ts';
+import {
+  drawnTreapShape,
+  RefTreap,
+  treapProblems,
+} from '../treap-reference.ts';
 import {
   smallInt,
   ascending,
@@ -178,5 +188,87 @@ recipe(
       ]);
     };
     expect(walk(s.data.root)).toEqual(ascending([...keys]));
+  },
+);
+
+recipe(
+  'treap',
+  fc.record({
+    from: fc.uniqueArray(smallInt, { maxLength: 20 }),
+    ops: fc.array(
+      fc.oneof(
+        fc.record({
+          op: fc.constant('search' as const),
+          key: smallInt,
+        }),
+        fc.record({
+          op: fc.constant('insert' as const),
+          key: smallInt,
+          priority: fc.integer({ min: 1, max: 99 }),
+        }),
+        fc.record({
+          op: fc.constant('insert' as const),
+          key: smallInt,
+        }),
+        fc.record({
+          op: fc.constant('delete' as const),
+          key: smallInt,
+        }),
+      ),
+      { minLength: 1, maxLength: 8 },
+    ),
+  }),
+  (input, locale) => runOk('treap', input, locale).document,
+  (trace, { from, ops }) => {
+    const ref = new RefTreap();
+    for (const key of from) ref.insert(key);
+    for (const call of ops) {
+      if (call.op === 'insert')
+        ref.insert(call.key, 'priority' in call ? call.priority : undefined);
+      else if (call.op === 'delete') ref.delete(call.key);
+    }
+    const tree = stateOf(trace, 'treap', 'tree');
+    expect(drawnTreapShape(tree)).toEqual(ref.shape());
+    expect(treapProblems(tree)).toEqual([]);
+    for (let k = 0; k <= trace.length; k++) {
+      const at = stateOf(trace, 'treap', 'tree', k);
+      expect(at.data.roots.length, `frame ${k}`).toBeLessThanOrEqual(1);
+      const ks = inorder(at) as number[];
+      expect(ks, `frame ${k}`).toEqual(ascending(ks));
+    }
+  },
+);
+
+recipe(
+  'splay-tree',
+  fc.record({
+    from: fc.uniqueArray(smallInt, { maxLength: 20 }),
+    ops: fc.array(
+      fc.record({
+        op: fc.constantFrom('search', 'insert', 'delete'),
+        key: smallInt,
+      }),
+      { minLength: 1, maxLength: 8 },
+    ),
+  }),
+  (input, locale) => runOk('splay-tree', input, locale).document,
+  (trace, { from, ops }) => {
+    const ref = new RefSplayTree();
+    for (const key of from) ref.insert(key);
+    for (const { op, key } of ops) {
+      if (op === 'search') ref.search(key);
+      else if (op === 'insert') ref.insert(key);
+      else ref.delete(key);
+    }
+    const tree = stateOf(trace, 'splay', 'tree');
+    expect(drawnSplayShape(tree)).toEqual(ref.shape());
+    expect(splayProblems(tree)).toEqual([]);
+    // Every frame preserves strictly ascending BST order (even across [L, R] during delete split).
+    for (let k = 0; k <= trace.length; k++) {
+      const at = stateOf(trace, 'splay', 'tree', k);
+      expect(at.data.roots.length, `frame ${k}`).toBeLessThanOrEqual(2);
+      const ks = inorder(at) as number[];
+      expect(ks, `frame ${k}`).toEqual(ascending(ks));
+    }
   },
 );
