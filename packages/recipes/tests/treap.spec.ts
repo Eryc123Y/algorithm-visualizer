@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 import type { TreeState } from '@algomotion/core';
 import type { VisualizationInput } from '@algomotion/spec';
 
-import type { TreapFrom } from '../src/structures/treap/index.ts';
+import {
+  defaultPriority,
+  type TreapFrom,
+} from '../src/structures/treap/index.ts';
 import { fuzz, replay, runError, runOk, stateOf } from './helpers.ts';
 import { drawnTreapShape, RefTreap, treapProblems } from './treap-reference.ts';
 
@@ -140,6 +143,84 @@ describe('treap', () => {
     expect(treeAt(single.document).data.nodes).toEqual([]);
   });
 
+  it('breaks equal-priority child ties toward the left child (rotate-right) on delete', () => {
+    const tied: readonly (readonly [number, number])[] = [
+      [10, 10],
+      [5, 25],
+      [15, 25],
+      [3, 40],
+      [12, 40],
+    ];
+    const run = runOk('treap.delete', { from: tied, key: 10 });
+    const { ref, results } = reference(tied, [{ op: 'delete', key: 10 }]);
+    expect(run.results).toEqual(results);
+    expect(names(run.document)[0]).toBe('rotate-right');
+    expect(drawnTreapShape(treeAt(run.document))).toEqual(ref.shape());
+    expect(treapProblems(treeAt(run.document))).toEqual([]);
+    // Chaining from `after` preserves equal priorities and shape verbatim.
+    const probe = runOk('treap.search', { from: run.after, key: 15 });
+    expect(drawnTreapShape(treeAt(probe.document))).toEqual(ref.shape());
+  });
+
+  it('handles defaultPriority collisions cleanly across insert, delete, and chaining', () => {
+    expect(defaultPriority(2)).toBe(defaultPriority(9));
+    for (const order of [
+      [2, 9, 5, 1, 12],
+      [9, 2, 5, 1, 12],
+    ]) {
+      const ops: TreapCall[] = [
+        { op: 'search', key: 2 },
+        { op: 'search', key: 9 },
+        { op: 'delete', key: order[0]! },
+        { op: 'insert', key: order[0]! },
+      ];
+      const whole = runOk('treap', { from: order, ops });
+      const { ref, results } = reference(order, ops);
+      expect(whole.results).toEqual(results);
+      expect(drawnTreapShape(treeAt(whole.document))).toEqual(ref.shape());
+      expect(treapProblems(treeAt(whole.document))).toEqual([]);
+
+      let cur: unknown = order;
+      for (const call of ops)
+        cur = runOk('treap', { from: cur, ops: [call] }).after;
+      expect(cur).toEqual(whole.after);
+    }
+  });
+
+  it('leaves no dangling notes, pointers, or settled marks after node removal', () => {
+    const run = runOk('treap', {
+      from: EXPLICIT,
+      ops: [
+        { op: 'search', key: 10 },
+        { op: 'search', key: 7 },
+        { op: 'delete', key: 10 },
+        { op: 'delete', key: 7 },
+        { op: 'delete', key: 3 },
+      ],
+    });
+    const trace = replay(run.document);
+    for (let f = 0; f <= trace.length; f++) {
+      const state = stateOf(trace, 'treap', 'tree', f);
+      const live = new Set(state.data.nodes.map((n) => n.id));
+      for (const id of Object.keys(state.marks.notes))
+        expect(live.has(id), `frame ${f} dangling note ${id}`).toBe(true);
+      for (const [name, target] of Object.entries(state.marks.pointers)) {
+        const refId = typeof target === 'string' ? target : target.parent;
+        expect(live.has(refId), `frame ${f} dangling pointer ${name}`).toBe(
+          true,
+        );
+      }
+      for (const id of state.marks.settled)
+        expect(live.has(id), `frame ${f} dangling settled ${id}`).toBe(true);
+      for (const id of state.marks.highlight)
+        expect(live.has(id), `frame ${f} dangling highlight ${id}`).toBe(true);
+      if (state.marks.compare !== null)
+        for (const id of state.marks.compare)
+          expect(live.has(id), `frame ${f} dangling compare ${id}`).toBe(true);
+    }
+    expect(treapProblems(treeAt(run.document))).toEqual([]);
+  });
+
   it('preserves priorities through `after` so chained runs match composed runs', () => {
     const ops: TreapCall[] = [
       { op: 'insert', key: 6, priority: 5 },
@@ -198,6 +279,15 @@ describe('treap', () => {
       code: 'INVALID_SHAPE',
       path: '$.input.priority',
     });
+
+    // Malformed [key, priority] tuple inputs.
+    for (const badFrom of [[[1]], [[1, 2, 3]], [[1, null]], [[1, 2], 3]])
+      expect(
+        runError('treap.search', { from: badFrom, key: 1 }),
+        JSON.stringify(badFrom),
+      ).toMatchObject({
+        code: 'INVALID_SHAPE',
+      });
   });
 
   it('matches the independent reference on random operations, composed and chained', () => {

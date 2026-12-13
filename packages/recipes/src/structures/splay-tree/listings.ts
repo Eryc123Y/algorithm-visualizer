@@ -119,13 +119,17 @@ export const SPLAY_DELETE = listing('delete', {
         SPLAY(T, x)  // @found
         if x.left == NIL
             T.root = x.right  // @no-left
+            if T.root ≠ NIL
+                T.root.p = NIL
         elseif x.right == NIL
             T.root = x.left  // @no-right
+            T.root.p = NIL
         else
             L = x.left; R = x.right  // @split
+            L.p = NIL; R.p = NIL; T.root = L
             m = TREE-MAXIMUM(L)  // @max-left
-            SPLAY(L, m)
-            m.right = R; R.p = m; T.root = m  // @join
+            SPLAY(T, m)
+            m.right = R; R.p = m  // @join
         return TRUE
 ${SPLAY_PSEUDOCODE}
   `,
@@ -142,13 +146,18 @@ ${SPLAY_PSEUDOCODE}
         splay(T, x)  # @found
         if x.left is None:
             T.root = x.right  # @no-left
+            if T.root is not None:
+                T.root.p = None
         elif x.right is None:
             T.root = x.left  # @no-right
+            T.root.p = None
         else:
             L, R = x.left, x.right  # @split
+            L.p = R.p = None
+            T.root = L
             m = maximum(L)  # @max-left
-            splay(L, m)
-            m.right, R.p, T.root = R, m, m  # @join
+            splay(T, m)
+            m.right, R.p = R, m  # @join
         return True
 ${SPLAY_PYTHON}
   `,
