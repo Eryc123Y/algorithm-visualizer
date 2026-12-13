@@ -19,6 +19,7 @@ import {
   PAIRING_INSERT,
   PAIRING_UNION,
 } from '../src/structures/pairing-heap/listings.ts';
+import { buildHeap } from '../src/structures/pairing-heap/model.ts';
 import { parseForest } from '../src/structures/pairing-heap/notation.ts';
 import {
   checkOperations,
@@ -97,7 +98,7 @@ describe('pairing-heap', () => {
     expect(uniBothEmpty.after).toBe('');
   });
 
-  it('handles 1, 2, 3, 4, 5, and 6 children in two-pass extract-min', () => {
+  it('handles 1, 2, 3, 4, 5, 6, and 7 children in two-pass extract-min', () => {
     const cases = [
       { from: '1(5)', pairs: 0, merges: 0 },
       { from: '1(5 3)', pairs: 1, merges: 0 },
@@ -105,6 +106,7 @@ describe('pairing-heap', () => {
       { from: '1(8 3 6 4)', pairs: 2, merges: 1 },
       { from: SAMPLE, pairs: 2, merges: 2 },
       { from: '1(12 4 9 3 7 5)', pairs: 3, merges: 2 },
+      { from: '1(12 4 9 3 7 5 11)', pairs: 3, merges: 3 },
     ];
     for (const { from, pairs, merges } of cases) {
       const ext = runOk('pairing-heap.extract-min', { from });
@@ -164,6 +166,32 @@ describe('pairing-heap', () => {
     ref3.decreaseKey(2, -3);
     expect(rootDec.after).toBe(ref3.print());
     expect(rootDec.document.steps.map((s) => s.meta?.id)).toEqual(['decrease']);
+
+    // Middle sibling with a non-empty subtree: 9(22) sits between 6(19 11) and 4(13).
+    const midToRoot = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 9,
+      to: 1,
+    });
+    const ref4 = RefPairingHeap.parse(SAMPLE);
+    ref4.decreaseKey(9, 1);
+    expect(midToRoot.after).toBe(ref4.print());
+    expect(midToRoot.after).toContain('1(2(');
+    expect(midToRoot.after).toContain('22');
+    expect(pairingProblems(heapAt(replay(midToRoot.document)))).toEqual([]);
+    checkNoDanglingMarks(replay(midToRoot.document));
+
+    const midStaysUnder = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 9,
+      to: 5,
+    });
+    const ref5 = RefPairingHeap.parse(SAMPLE);
+    ref5.decreaseKey(9, 5);
+    expect(midStaysUnder.after).toBe(ref5.print());
+    expect(midStaysUnder.after).toMatch(/^2\(5\(22\)/);
+    expect(pairingProblems(heapAt(replay(midStaysUnder.document)))).toEqual([]);
+    checkNoDanglingMarks(replay(midStaysUnder.document));
   });
 
   it('handles equal keys with deterministic tie-breaking and multiple unions', () => {
@@ -244,11 +272,30 @@ describe('pairing-heap', () => {
     expect(msg('pairing-heap.insert', { from: deep, key: 0 })).toMatch(
       /nest too deep/,
     );
-    // Capacity limits.
+    // Capacity limits, including early O(1) rejection of oversized flat arrays and explicit trees.
     const full = Array.from({ length: 32 }, (_, i) => i);
     expect(msg('pairing-heap.insert', { from: full, key: 99 })).toMatch(
       /at most 32/,
     );
+    expect(
+      msg('pairing-heap.insert', {
+        from: Array.from({ length: 33 }, (_, i) => i),
+        key: 99,
+      }),
+    ).toMatch(/at most 32/);
+    const huge = Array<number>(3000).fill(1);
+    expect(() => buildHeap(huge)).toThrow(/at most 32/);
+    expect(msg('pairing-heap.extract-min', { from: huge })).toMatch(
+      /at most 32/,
+    );
+    expect(msg('pairing-heap.union', { from: [1], with: huge })).toMatch(
+      /at most 32/,
+    );
+    expect(
+      msg('pairing-heap.extract-min', {
+        from: [{ key: 1, children: Array<number>(3000).fill(2) }],
+      }),
+    ).toMatch(/at most 32/);
     expect(
       msg('pairing-heap.union', {
         from: Array.from({ length: 20 }, (_, i) => i),
@@ -332,54 +379,92 @@ describe('pairing-heap', () => {
       's5 = dump(H)',
       'm2 = extract_min(H)',
       's6 = dump(H)',
-      'print(json.dumps([s1, s2, m1.key, s3, s4, s5, m2.key, s6]))',
+      'def build_sample():',
+      '    r = Node(2)',
+      '    c1 = Node(15); c1a = Node(24); c1.child = c1a; c1a.prev = c1',
+      '    c2 = Node(6); c2a = Node(19); c2b = Node(11); c2.child = c2a; c2a.prev = c2; c2a.sibling = c2b; c2b.prev = c2a',
+      '    c3 = Node(9); c3a = Node(22); c3.child = c3a; c3a.prev = c3',
+      '    c4 = Node(4); c4a = Node(13); c4.child = c4a; c4a.prev = c4',
+      '    c5 = Node(8)',
+      '    r.child = c1; c1.prev = r; c1.sibling = c2; c2.prev = c1; c2.sibling = c3; c3.prev = c2; c3.sibling = c4; c4.prev = c3; c4.sibling = c5; c5.prev = c4',
+      '    hs = Heap(); hs.root = r; return hs',
+      'H_mid1 = build_sample()',
+      'mid1 = find(H_mid1.root, 9)',
+      'if mid1 is None or mid1.child is None or mid1.prev is None or mid1.prev.child is mid1 or mid1.sibling is None: raise RuntimeError("expected middle sibling with subtree")',
+      'decrease_key(H_mid1, mid1, 1)',
+      's7 = dump(H_mid1)',
+      'H_mid2 = build_sample()',
+      'mid2 = find(H_mid2.root, 9)',
+      'if mid2 is None or mid2.child is None or mid2.prev is None or mid2.prev.child is mid2 or mid2.sibling is None: raise RuntimeError("expected middle sibling with subtree")',
+      'decrease_key(H_mid2, mid2, 5)',
+      's8 = dump(H_mid2)',
+      'print(json.dumps([s1, s2, m1.key, s3, s4, s5, m2.key, s6, s7, s8]))',
     ].join('\n');
 
     const py = spawnSync('python3', ['-I', '-c', harness], {
       encoding: 'utf8',
     });
-    if (py.error === undefined) {
-      expect(py.status, py.stderr).toBe(0);
-      const [s1, s2, m1Key, s3, s4, s5, m2Key, s6] = JSON.parse(py.stdout) as [
-        string,
-        string,
-        number,
-        string,
-        string,
-        string,
-        number,
-        string,
-      ];
-      const base = [8, 4, 13, 9, 22, 6, 19, 11, 15, 24, 2];
-      const r1 = runOk('pairing-heap.insert', {
-        from: base.slice(0, -1),
-        key: base.at(-1)!,
-      });
-      expect(s1).toBe(r1.after);
-      const r2 = runOk('pairing-heap.union', {
-        from: s1,
-        with: [5, 14, 8, 21],
-      });
-      expect(s2).toBe(r2.after);
-      const r3 = runOk('pairing-heap.extract-min', { from: s2 });
-      expect(m1Key).toBe(r3.results[0]);
-      expect(s3).toBe(r3.after);
-      const r4 = runOk('pairing-heap.decrease-key', {
-        from: s3,
-        key: 24,
-        to: 1,
-      });
-      expect(s4).toBe(r4.after);
-      const r5 = runOk('pairing-heap.decrease-key', {
-        from: s4,
-        key: 19,
-        to: 3,
-      });
-      expect(s5).toBe(r5.after);
-      const r6 = runOk('pairing-heap.extract-min', { from: s5 });
-      expect(m2Key).toBe(r6.results[0]);
-      expect(s6).toBe(r6.after);
+    if (py.error !== undefined) {
+      const code = (py.error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' && !process.env['CI']) return;
+      throw py.error;
     }
+    expect(py.status, py.stderr).toBe(0);
+    const [s1, s2, m1Key, s3, s4, s5, m2Key, s6, s7, s8] = JSON.parse(
+      py.stdout,
+    ) as [
+      string,
+      string,
+      number,
+      string,
+      string,
+      string,
+      number,
+      string,
+      string,
+      string,
+    ];
+    const base = [8, 4, 13, 9, 22, 6, 19, 11, 15, 24, 2];
+    const r1 = runOk('pairing-heap.insert', {
+      from: base.slice(0, -1),
+      key: base.at(-1)!,
+    });
+    expect(s1).toBe(r1.after);
+    const r2 = runOk('pairing-heap.union', {
+      from: s1,
+      with: [5, 14, 8, 21],
+    });
+    expect(s2).toBe(r2.after);
+    const r3 = runOk('pairing-heap.extract-min', { from: s2 });
+    expect(m1Key).toBe(r3.results[0]);
+    expect(s3).toBe(r3.after);
+    const r4 = runOk('pairing-heap.decrease-key', {
+      from: s3,
+      key: 24,
+      to: 1,
+    });
+    expect(s4).toBe(r4.after);
+    const r5 = runOk('pairing-heap.decrease-key', {
+      from: s4,
+      key: 19,
+      to: 3,
+    });
+    expect(s5).toBe(r5.after);
+    const r6 = runOk('pairing-heap.extract-min', { from: s5 });
+    expect(m2Key).toBe(r6.results[0]);
+    expect(s6).toBe(r6.after);
+    const r7 = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 9,
+      to: 1,
+    });
+    expect(s7).toBe(r7.after);
+    const r8 = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 9,
+      to: 5,
+    });
+    expect(s8).toBe(r8.after);
   });
 
   it('agrees with the independent reference on random runs, composed and chained', () => {

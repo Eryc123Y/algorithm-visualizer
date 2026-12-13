@@ -7,6 +7,8 @@
  */
 import type { Scalar } from '@algomotion/spec';
 
+import { MAX_SIZE } from '../../structure.ts';
+
 export interface PairNode {
   readonly key: number;
   readonly children: readonly string[];
@@ -76,7 +78,12 @@ export interface Entry {
 export function buildExplicitHeap(
   trees: readonly (Entry | number)[],
   prefix = 'n',
+  maxSize = MAX_SIZE,
 ): PairHeap {
+  if (trees.length > maxSize)
+    throw new RangeError(
+      `A heap holds at most ${maxSize} keys, not ${trees.length}`,
+    );
   if (trees.length > 1)
     throw new RangeError(
       `A pairing heap is a single tree, not ${trees.length} roots`,
@@ -84,6 +91,8 @@ export function buildExplicitHeap(
   const nodes = new Map<string, PairNode>();
   let next = 0;
   const add = (entry: Entry | number, parent: string | null): string => {
+    if (next >= maxSize)
+      throw new RangeError(`A heap holds at most ${maxSize} keys`);
     const e = typeof entry === 'number' ? { key: entry } : entry;
     if (!Number.isFinite(e.key))
       throw new RangeError(`Key must be a finite number, not ${String(e.key)}`);
@@ -92,8 +101,11 @@ export function buildExplicitHeap(
         `${keyText(e.key)} is below ${keyText(nodes.get(parent)!.key)}, which is larger: a heap keeps every key at least its parent's`,
       );
     const id = `${prefix}${next++}`;
+    const childEntries = e.children ?? [];
+    if (next + childEntries.length > maxSize)
+      throw new RangeError(`A heap holds at most ${maxSize} keys`);
     nodes.set(id, { key: e.key, children: [], parent });
-    const children = (e.children ?? []).map((c) => add(c, id));
+    const children = childEntries.map((c) => add(c, id));
     nodes.set(id, { ...nodes.get(id)!, children });
     return id;
   };
@@ -141,13 +153,18 @@ function insertSilent(h: PairHeap, key: number, prefix: string): PairHeap {
 export function buildHeap(
   trees: readonly (Entry | number)[],
   prefix = 'n',
+  maxSize = MAX_SIZE,
 ): PairHeap {
+  if (trees.length > maxSize)
+    throw new RangeError(
+      `A heap holds at most ${maxSize} keys, not ${trees.length}`,
+    );
   if (trees.length > 0 && trees.every((t) => typeof t === 'number')) {
     let h: PairHeap = EMPTY;
     for (const k of trees) h = insertSilent(h, k, prefix);
     return h;
   }
-  return buildExplicitHeap(trees, prefix);
+  return buildExplicitHeap(trees, prefix, maxSize);
 }
 
 /** The heap in forest/tree notation, e.g. `2(15(24) 6(19 11) 9(22) 4(13) 8)`. */

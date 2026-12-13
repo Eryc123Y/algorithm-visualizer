@@ -2,7 +2,9 @@
  * Code listings for binomial heap operations in CLRS-style pseudocode and
  * Python, written for this project with matching anchors across both
  * languages. Nodes maintain parent (`p`), leftmost child (`child`), right
- * sibling (`sibling`), and `degree` pointers; heaps wrap `H.head`.
+ * sibling (`sibling`), and `degree` pointers; heaps wrap `H.head`. The Python
+ * listings leave out the sorted root-list helper (`merge_roots`), which merges
+ * two degree-ordered root lists in non-decreasing degree order.
  */
 import { listing } from '../../snippet.ts';
 
@@ -125,22 +127,23 @@ ${UNION_BODY_PSEUDOCODE}
             return None
         prev, cur = None, H.head
         min_prev, z = None, cur
-        while cur is not None:
+        while cur is not None:  # @find-min
             if cur.key < z.key:
                 min_prev, z = prev, cur
             prev, cur = cur, cur.sibling
-        if min_prev is None:  # @find-min
+        if min_prev is None:  # @remove
             H.head = z.sibling
         else:
             min_prev.sibling = z.sibling
-        child, rev = z.child, None  # @remove
+        child, rev = z.child, None
         while child is not None:
             nxt = child.sibling
             child.p = None
             child.sibling = rev
             rev = child
             child = nxt
-        z.child = z.sibling = None
+        z.p = z.child = z.sibling = None
+        z.degree = 0
         H2 = Heap()
         H2.head = rev
         union(H, H2)

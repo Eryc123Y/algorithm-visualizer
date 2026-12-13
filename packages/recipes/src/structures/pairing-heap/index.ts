@@ -84,12 +84,12 @@ const treesOf = (from: PairingFrom) =>
 
 /** Builds and bounds-checks a pairing heap from `from`. */
 function heapOf(from: PairingFrom, prefix = 'n'): PairHeap {
-  const h = buildHeap(treesOf(from), prefix);
-  if (h.nodes.size > MAX_SIZE)
+  const trees = treesOf(from);
+  if (trees.length > MAX_SIZE)
     throw new RangeError(
-      `A heap holds at most ${MAX_SIZE} keys, not ${h.nodes.size}`,
+      `A heap holds at most ${MAX_SIZE} keys, not ${trees.length}`,
     );
-  return h;
+  return buildHeap(trees, prefix, MAX_SIZE);
 }
 
 /** Declares a pairing heap as a non-binary tree with a linked root list. */

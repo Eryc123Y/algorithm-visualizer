@@ -93,12 +93,11 @@ export function secondHeap(
   trees: readonly (Entry | number)[],
   k: number,
 ): BinHeap {
-  const h = buildHeap(trees, `m${k}-`);
-  if (h.nodes.size > MAX_SIZE)
+  if (trees.length > MAX_SIZE)
     throw new RangeError(
-      `A heap holds at most ${MAX_SIZE} keys, not ${h.nodes.size}`,
+      `A heap holds at most ${MAX_SIZE} keys, not ${trees.length}`,
     );
-  return h;
+  return buildHeap(trees, `m${k}-`, MAX_SIZE);
 }
 
 /**

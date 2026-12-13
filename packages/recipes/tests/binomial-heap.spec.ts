@@ -19,6 +19,7 @@ import {
   BINOMIAL_INSERT,
   BINOMIAL_UNION,
 } from '../src/structures/binomial-heap/listings.ts';
+import { buildHeap } from '../src/structures/binomial-heap/model.ts';
 import { parseForest } from '../src/structures/binomial-heap/notation.ts';
 import {
   binomialProblems,
@@ -298,11 +299,30 @@ describe('binomial-heap', () => {
     expect(msg('binomial-heap.insert', { from: deep, key: 0 })).toMatch(
       /nest too deep/,
     );
-    // Capacity limits.
+    // Capacity limits, including early O(1) rejection of oversized flat arrays and explicit trees.
     const full = Array.from({ length: 32 }, (_, i) => i);
     expect(msg('binomial-heap.insert', { from: full, key: 99 })).toMatch(
       /at most 32/,
     );
+    expect(
+      msg('binomial-heap.insert', {
+        from: Array.from({ length: 33 }, (_, i) => i),
+        key: 99,
+      }),
+    ).toMatch(/at most 32/);
+    const huge = Array<number>(3000).fill(1);
+    expect(() => buildHeap(huge)).toThrow(/at most 32/);
+    expect(msg('binomial-heap.extract-min', { from: huge })).toMatch(
+      /at most 32/,
+    );
+    expect(msg('binomial-heap.union', { from: [1], with: huge })).toMatch(
+      /at most 32/,
+    );
+    expect(
+      msg('binomial-heap.extract-min', {
+        from: [{ key: 1, children: Array<number>(3000).fill(2) }],
+      }),
+    ).toMatch(/at most 32/);
     expect(
       msg('binomial-heap.union', {
         from: Array.from({ length: 20 }, (_, i) => i),
@@ -328,7 +348,20 @@ describe('binomial-heap', () => {
 
     expect(unionPy).toContain('H2.head = None');
     expect(extractPy).toContain('child.p = None');
+    expect(extractPy).toContain('z.degree = 0');
     expect(decreasePy).toContain('y.key, z.key = z.key, y.key');
+
+    const extractPyLines = extractPy.split('\n');
+    expect(
+      extractPyLines[
+        BINOMIAL_EXTRACT_MIN.code.python.anchors.get('find-min')! - 1
+      ]!.trim(),
+    ).toBe('while cur is not None:');
+    expect(
+      extractPyLines[
+        BINOMIAL_EXTRACT_MIN.code.python.anchors.get('remove')! - 1
+      ]!.trim(),
+    ).toBe('if min_prev is None:');
 
     const harness = [
       'import json',
@@ -349,6 +382,7 @@ describe('binomial-heap', () => {
       '    return dummy.sibling',
       insertPy,
       extractPy,
+      unionPy,
       decreasePy,
       deletePy,
       'def find(node, key):',
@@ -397,8 +431,10 @@ describe('binomial-heap', () => {
       'union(H, H2)',
       'if H2.head is not None: raise RuntimeError("H2 not emptied")',
       's2 = dump(H)',
+      'min_before = find(H.head, 1)',
+      'if min_before is None or min_before.degree == 0: raise RuntimeError("expected min root with degree > 0")',
       'm = extract_min(H)',
-      'if m.child is not None or m.sibling is not None: raise RuntimeError("extracted node not detached")',
+      'if m.degree != 0 or m.p is not None or m.child is not None or m.sibling is not None: raise RuntimeError("extracted node not cleanly detached")',
       's3 = dump(H)',
       'x = find(H.head, 37)',
       'if x is None: raise RuntimeError("37 missing")',
@@ -414,39 +450,42 @@ describe('binomial-heap', () => {
     const py = spawnSync('python3', ['-I', '-c', harness], {
       encoding: 'utf8',
     });
-    if (py.error === undefined) {
-      expect(py.status, py.stderr).toBe(0);
-      const [s1, s2, mKey, s3, s4, s5] = JSON.parse(py.stdout) as [
-        string,
-        string,
-        number,
-        string,
-        string,
-        string,
-      ];
-      const base = [10, 7, 25, 1, 18, 37, 28];
-      const r1 = runOk('binomial-heap.insert', {
-        from: base.slice(0, -1),
-        key: base.at(-1)!,
-      });
-      expect(s1).toBe(r1.after);
-      const r2 = runOk('binomial-heap.union', {
-        from: s1,
-        with: [12, 3, 6, 8, 29, 10],
-      });
-      expect(s2).toBe(r2.after);
-      const r3 = runOk('binomial-heap.extract-min', { from: s2 });
-      expect(mKey).toBe(r3.results[0]);
-      expect(s3).toBe(r3.after);
-      const r4 = runOk('binomial-heap.decrease-key', {
-        from: s3,
-        key: 37,
-        to: 0,
-      });
-      expect(s4).toBe(r4.after);
-      const r5 = runOk('binomial-heap.delete', { from: s4, key: 18 });
-      expect(s5).toBe(r5.after);
+    if (py.error !== undefined) {
+      const code = (py.error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' && !process.env['CI']) return;
+      throw py.error;
     }
+    expect(py.status, py.stderr).toBe(0);
+    const [s1, s2, mKey, s3, s4, s5] = JSON.parse(py.stdout) as [
+      string,
+      string,
+      number,
+      string,
+      string,
+      string,
+    ];
+    const base = [10, 7, 25, 1, 18, 37, 28];
+    const r1 = runOk('binomial-heap.insert', {
+      from: base.slice(0, -1),
+      key: base.at(-1)!,
+    });
+    expect(s1).toBe(r1.after);
+    const r2 = runOk('binomial-heap.union', {
+      from: s1,
+      with: [12, 3, 6, 8, 29, 10],
+    });
+    expect(s2).toBe(r2.after);
+    const r3 = runOk('binomial-heap.extract-min', { from: s2 });
+    expect(mKey).toBe(r3.results[0]);
+    expect(s3).toBe(r3.after);
+    const r4 = runOk('binomial-heap.decrease-key', {
+      from: s3,
+      key: 37,
+      to: 0,
+    });
+    expect(s4).toBe(r4.after);
+    const r5 = runOk('binomial-heap.delete', { from: s4, key: 18 });
+    expect(s5).toBe(r5.after);
   });
 
   it('agrees with the independent reference on random runs, composed and chained', () => {

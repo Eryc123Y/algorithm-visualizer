@@ -87,12 +87,12 @@ const treesOf = (from: BinomialFrom) =>
 
 /** Builds and bounds-checks a binomial heap from `from`. */
 function heapOf(from: BinomialFrom, prefix = 'n'): BinHeap {
-  const h = buildHeap(treesOf(from), prefix);
-  if (h.nodes.size > MAX_SIZE)
+  const trees = treesOf(from);
+  if (trees.length > MAX_SIZE)
     throw new RangeError(
-      `A heap holds at most ${MAX_SIZE} keys, not ${h.nodes.size}`,
+      `A heap holds at most ${MAX_SIZE} keys, not ${trees.length}`,
     );
-  return h;
+  return buildHeap(trees, prefix, MAX_SIZE);
 }
 
 /** Declares a binomial heap as a non-binary forest with a linked root list. */
