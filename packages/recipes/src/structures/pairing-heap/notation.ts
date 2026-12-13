@@ -19,7 +19,10 @@ const MAX_TEXT = 4096;
 /** Parses a tree/forest notation string; throws a NotationError at a bad token. */
 export function parseForest(text: string): Entry[] {
   if (text.length > MAX_TEXT)
-    throw new NotationError(`A heap holds at most ${MAX_SIZE} keys`, MAX_TEXT);
+    throw new NotationError(
+      `Heap notation must be at most ${MAX_TEXT} characters`,
+      MAX_TEXT,
+    );
   let at = 0;
   let count = 0;
   const skip = () => {

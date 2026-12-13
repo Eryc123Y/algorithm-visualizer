@@ -10,8 +10,11 @@ import { spawnSync } from 'node:child_process';
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type { Trace, TreeState } from '@algomotion/core';
+
+import { findAlgorithm } from '../src/index.ts';
 
 import {
   PAIRING_DECREASE_KEY,
@@ -375,6 +378,13 @@ describe('pairing-heap', () => {
     ).toMatch(/at most 32/);
     expect(pChildren.reads()).toBe(0);
 
+    // Cyclic JSON object: must return structured diagnostic without stack overflow.
+    const cyclic: Record<string, unknown> = { key: 1, children: [] };
+    (cyclic['children'] as unknown[]).push(cyclic);
+    expect(
+      runError('pairing-heap.extract-min', { from: [cyclic] }).message,
+    ).toMatch(/at most 32/);
+
     // Oversized forest strings: fail on size limit before scanning trailing invalid tokens.
     const overWithOops = `${'1 '.repeat(33)}oops`;
     expect(() => parseForest(overWithOops)).toThrow(/at most 32/);
@@ -385,8 +395,128 @@ describe('pairing-heap', () => {
       runError('pairing-heap.union', { from: [1], with: overWithOops }).message,
     ).toMatch(/at most 32/);
     expect(
-      runError('pairing-heap.extract-min', { from: '1 '.repeat(3000) }).message,
+      runError('pairing-heap.extract-min', { from: '1 '.repeat(1000) }).message,
     ).toMatch(/at most 32/);
+
+    // Whitespace-padded valid 32-node tree exceeding 4096 characters reports text-length limit.
+    const valid32 = RefPairingHeap.fromKeys(
+      Array.from({ length: 32 }, (_, i) => i),
+    ).print();
+    const padded = `${' '.repeat(4097 - valid32.length)}${valid32}`;
+    expect(padded.length).toBe(4097);
+    const paddedErr = runError('pairing-heap.extract-min', {
+      from: padded,
+    }).message;
+    expect(paddedErr).toMatch(/at most 4096 characters/);
+    expect(paddedErr).not.toMatch(/32 keys/);
+    expect(
+      runError('pairing-heap.extract-min', { from: '1 '.repeat(3000) }).message,
+    ).toMatch(/at most 4096 characters/);
+  });
+
+  it('exports full recursive JSON Schema for from, union.with, and sequence ops with valid refs', () => {
+    const resolveRef = (
+      root: Record<string, unknown>,
+      ref: string,
+    ): Record<string, unknown> => {
+      expect(ref.startsWith('#/')).toBe(true);
+      let cur: unknown = root;
+      for (const seg of ref.slice(2).split('/')) {
+        expect(cur && typeof cur === 'object' && seg in cur, ref).toBe(true);
+        cur = (cur as Record<string, unknown>)[seg];
+      }
+      return cur as Record<string, unknown>;
+    };
+    const assertAllRefsResolve = (root: Record<string, unknown>) => {
+      const seen = new Set<unknown>();
+      const walk = (node: unknown) => {
+        if (!node || typeof node !== 'object' || seen.has(node)) return;
+        seen.add(node);
+        if (Array.isArray(node)) {
+          for (const item of node) walk(item);
+          return;
+        }
+        const rec = node as Record<string, unknown>;
+        if (typeof rec['$ref'] === 'string') resolveRef(root, rec['$ref']);
+        for (const v of Object.values(rec)) walk(v);
+      };
+      walk(root);
+    };
+    const assertHeapSchema = (
+      root: Record<string, unknown>,
+      field: Record<string, unknown>,
+    ) => {
+      const branches = field['anyOf'] as Record<string, unknown>[];
+      const arr = branches.find((b) => b['type'] === 'array')!;
+      expect(arr).toBeDefined();
+      expect(arr['maxItems']).toBe(32);
+      const items = arr['items'] as Record<string, unknown>;
+      expect(items).not.toEqual({});
+      const entry =
+        typeof items['$ref'] === 'string'
+          ? resolveRef(root, items['$ref'])
+          : items;
+      const entryBranches = entry['anyOf'] as Record<string, unknown>[];
+      expect(entryBranches.some((b) => b['type'] === 'number')).toBe(true);
+      const obj = entryBranches.find((b) => b['type'] === 'object')!;
+      expect(obj['additionalProperties']).toBe(false);
+      expect(obj['required']).toEqual(['key']);
+      const props = obj['properties'] as Record<
+        string,
+        Record<string, unknown>
+      >;
+      expect(props['key']!['type']).toBe('number');
+      expect(props['children']!['type']).toBe('array');
+      expect(props['children']!['maxItems']).toBe(32);
+      expect(props['children']!['items']).not.toEqual({});
+    };
+
+    for (const id of [
+      'pairing-heap.insert',
+      'pairing-heap.extract-min',
+      'pairing-heap.union',
+      'pairing-heap',
+    ]) {
+      const alg = findAlgorithm(id)!;
+      for (const opts of [
+        { target: 'draft-2020-12' as const, io: 'input' as const },
+        { io: 'input' as const },
+      ]) {
+        const schema = z.toJSONSchema(alg.input, opts) as Record<
+          string,
+          unknown
+        >;
+        assertAllRefsResolve(schema);
+        const props = schema['properties'] as Record<
+          string,
+          Record<string, unknown>
+        >;
+        assertHeapSchema(schema, props['from']!);
+        if (id === 'pairing-heap.union')
+          assertHeapSchema(schema, props['with']!);
+        if (id === 'pairing-heap') {
+          const opsAnyOf = props['ops']!['anyOf'] as Record<string, unknown>[];
+          const opsArr = opsAnyOf.find((b) => b['type'] === 'array')!;
+          const opsItems = opsArr['items'] as Record<string, unknown>;
+          const variants = (opsItems['oneOf'] ?? opsItems['anyOf']) as Record<
+            string,
+            unknown
+          >[];
+          const unionCall = variants.find(
+            (v) =>
+              (v['properties'] as Record<string, Record<string, unknown>>)[
+                'op'
+              ]!['const'] === 'union',
+          )!;
+          assertHeapSchema(
+            schema,
+            (
+              unionCall['properties'] as Record<string, Record<string, unknown>>
+            )['with']!,
+          );
+        }
+      }
+    }
   });
 
   it('executes the Python listings cleanly and verifies prev/child/sibling pointers', () => {

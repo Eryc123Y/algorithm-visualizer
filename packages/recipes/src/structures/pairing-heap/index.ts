@@ -45,97 +45,82 @@ import {
   type PairState,
 } from './operations.ts';
 
+/** One tree entry in JSON form: a finite key, or `{ key, children? }`. */
+const EntrySchema: z.ZodType<Entry | number> = z.lazy(
+  (): z.ZodType<Entry | number> =>
+    z.union([
+      z.number(),
+      z.strictObject({
+        key: z.number(),
+        children: z.array(EntrySchema).max(MAX_SIZE).optional(),
+      }),
+    ]) as unknown as z.ZodType<Entry | number>,
+);
+
 /**
- * Iteratively validates a JSON heap array without recursion, enforcing finite
- * keys, strict `{ key, children? }` shape, depth <= MAX_SIZE, and total node
- * count <= MAX_SIZE before inspecting oversized child arrays.
+ * Iterative pre-check run before recursive `EntrySchema` validation: rejects
+ * oversized root/child arrays in O(1) without reading past bounds, and bounds
+ * total nodes and nesting depth to `MAX_SIZE` so deep or cyclic JSON objects
+ * never overflow the call stack.
  */
-function checkHeapEntries(
-  roots: readonly unknown[],
-  ctx: z.RefinementCtx,
-): void {
-  if (roots.length > MAX_SIZE) return;
-  const stack: { val: unknown; path: PropertyKey[]; depth: number }[] = [];
-  for (let i = roots.length - 1; i >= 0; i--)
-    stack.push({ val: roots[i], path: [i], depth: 1 });
-  let seen = roots.length;
-  while (stack.length > 0) {
-    const { val, path, depth } = stack.pop()!;
-    if (typeof val === 'number') {
-      if (!Number.isFinite(val)) {
-        ctx.addIssue({
-          code: 'invalid_type',
-          expected: 'number',
-          path,
-          message: 'Invalid input: expected finite number',
-        });
-        return;
-      }
-      continue;
-    }
-    if (val === null || typeof val !== 'object' || Array.isArray(val)) {
-      ctx.addIssue({
-        code: 'invalid_type',
-        expected: 'object',
-        path,
-        message: 'Expected a finite key or { "key", "children"? } object',
+function guardBoundedArray(
+  schema: z.ZodArray<z.ZodType<Entry | number>>,
+): z.ZodArray<z.ZodType<Entry | number>> {
+  const originalRun = schema._zod.run.bind(schema._zod);
+  schema._zod.run = (payload, ctx) => {
+    const value: unknown = payload.value;
+    if (!Array.isArray(value)) return originalRun(payload, ctx);
+    if (value.length > MAX_SIZE) {
+      payload.issues.push({
+        code: 'custom',
+        input: value,
+        path: [],
+        message: `A heap holds at most ${MAX_SIZE} keys`,
       });
-      return;
+      return payload;
     }
-    const record = val as Record<string, unknown>;
-    const extra = Object.keys(record).filter(
-      (k) => k !== 'key' && k !== 'children',
-    );
-    if (extra.length > 0) {
-      ctx.addIssue({
-        code: 'unrecognized_keys',
-        keys: extra,
-        path,
-        message: `Unrecognized key(s): ${extra.join(', ')}`,
-      });
-      return;
-    }
-    if (typeof record['key'] !== 'number' || !Number.isFinite(record['key'])) {
-      ctx.addIssue({
-        code: 'invalid_type',
-        expected: 'number',
-        path: [...path, 'key'],
-        message: 'Expected a finite number for "key"',
-      });
-      return;
-    }
-    const children = record['children'];
-    if (children !== undefined) {
-      if (!Array.isArray(children)) {
-        ctx.addIssue({
-          code: 'invalid_type',
-          expected: 'array',
-          path: [...path, 'children'],
-          message: 'Expected "children" to be an array',
-        });
-        return;
-      }
-      if (children.length > 0) {
-        seen += children.length;
-        if (seen > MAX_SIZE || depth >= MAX_SIZE) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [...path, 'children'],
-            message: `A heap holds at most ${MAX_SIZE} keys`,
-          });
-          return;
-        }
-        for (let i = children.length - 1; i >= 0; i--) {
-          stack.push({
-            val: children[i],
-            path: [...path, 'children', i],
-            depth: depth + 1,
-          });
+    const stack: { val: unknown; path: PropertyKey[]; depth: number }[] = [];
+    for (let i = value.length - 1; i >= 0; i--)
+      stack.push({ val: value[i], path: [i], depth: 1 });
+    let seen = value.length;
+    while (stack.length > 0) {
+      const { val, path, depth } = stack.pop()!;
+      if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+        const children = (val as Record<string, unknown>)['children'];
+        if (Array.isArray(children) && children.length > 0) {
+          seen += children.length;
+          if (seen > MAX_SIZE || depth >= MAX_SIZE) {
+            payload.issues.push({
+              code: 'custom',
+              input: children,
+              path: [...path, 'children'],
+              message: `A heap holds at most ${MAX_SIZE} keys`,
+            });
+            return payload;
+          }
+          for (let i = children.length - 1; i >= 0; i--) {
+            stack.push({
+              val: children[i],
+              path: [...path, 'children', i],
+              depth: depth + 1,
+            });
+          }
         }
       }
     }
-  }
+    return originalRun(payload, ctx);
+  };
+  return schema;
 }
+
+const BoundedHeapArray = guardBoundedArray(
+  z
+    .array(EntrySchema)
+    .max(MAX_SIZE, `A heap holds at most ${MAX_SIZE} keys`)
+    .describe(
+      'A flat list of keys (inserted in order), or a single tree as [{ "key", "children"? }].',
+    ),
+);
 
 const HeapInput = z
   .union([
@@ -145,13 +130,7 @@ const HeapInput = z
         parseIn(s, ctx, parseForest, `Write ${FOREST_FORM}.`),
       )
       .describe(`The pairing heap tree as text: ${FOREST_FORM}.`),
-    z
-      .array(z.unknown())
-      .max(MAX_SIZE, `A heap holds at most ${MAX_SIZE} keys`)
-      .superRefine(checkHeapEntries)
-      .describe(
-        'A flat list of keys (inserted in order), or a single tree as [{ "key", "children"? }].',
-      ),
+    BoundedHeapArray,
   ])
   .describe(`A pairing heap: ${FOREST_FORM}.`) as z.ZodType<
   PairingFrom,
