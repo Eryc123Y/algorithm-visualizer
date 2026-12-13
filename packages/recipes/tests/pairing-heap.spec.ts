@@ -1,0 +1,461 @@
+/**
+ * Tests for the `pairing-heap` structure module against an independent
+ * Fredman-Sedgewick-Sleator-Tarjan reference implementation: ADR 0018
+ * invariants, odd and even child counts in two-pass merge, decrease-key on
+ * root vs non-root, equal keys and deterministic tie-breaking, edge cases,
+ * per-frame dangling-mark checks, verbatim Python listing execution, and
+ * fast-check random sequences.
+ */
+import { spawnSync } from 'node:child_process';
+
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import type { Trace, TreeState } from '@algomotion/core';
+
+import {
+  PAIRING_DECREASE_KEY,
+  PAIRING_EXTRACT_MIN,
+  PAIRING_INSERT,
+  PAIRING_UNION,
+} from '../src/structures/pairing-heap/listings.ts';
+import { parseForest } from '../src/structures/pairing-heap/notation.ts';
+import {
+  checkOperations,
+  fuzz,
+  replay,
+  runError,
+  runOk,
+  stateOf,
+} from './helpers.ts';
+import {
+  drawnPairingHeap,
+  pairingProblems,
+  RefPairingHeap,
+} from './pairing-heap-reference.ts';
+
+const SAMPLE = '2(15(24) 6(19 11) 9(22) 4(13) 8)';
+
+const heapAt = (trace: Trace, frame?: number): TreeState =>
+  stateOf(trace, 'H', 'tree', frame);
+
+function checkNoDanglingMarks(trace: Trace, structureName = 'H'): void {
+  for (let f = 0; f <= trace.length; f++) {
+    const state = stateOf(trace, structureName, 'tree', f);
+    const live = new Set(state.data.nodes.map((n) => n.id));
+    for (const id of Object.keys(state.marks.notes))
+      expect(live.has(id), `frame ${f} dangling note ${id}`).toBe(true);
+    for (const id of Object.keys(state.marks.namedNotes))
+      expect(live.has(id), `frame ${f} dangling namedNote ${id}`).toBe(true);
+    for (const [name, target] of Object.entries(state.marks.pointers)) {
+      const refId = typeof target === 'string' ? target : target.parent;
+      expect(live.has(refId), `frame ${f} dangling pointer ${name}`).toBe(true);
+    }
+    for (const id of state.marks.settled)
+      expect(live.has(id), `frame ${f} dangling settled ${id}`).toBe(true);
+    for (const id of state.marks.highlight)
+      expect(live.has(id), `frame ${f} dangling highlight ${id}`).toBe(true);
+    if (state.marks.compare !== null)
+      for (const id of state.marks.compare)
+        expect(live.has(id), `frame ${f} dangling compare ${id}`).toBe(true);
+  }
+}
+
+describe('pairing-heap', () => {
+  it('handles empty and singleton heaps across all operations', () => {
+    const insEmpty = runOk('pairing-heap.insert', { from: '', key: 12 });
+    expect(insEmpty.after).toBe('12');
+    expect(pairingProblems(heapAt(replay(insEmpty.document)))).toEqual([]);
+
+    const extSingle = runOk('pairing-heap.extract-min', { from: '12' });
+    expect(extSingle.results).toEqual([12]);
+    expect(extSingle.after).toBe('');
+    expect(heapAt(replay(extSingle.document)).data.nodes).toEqual([]);
+    checkNoDanglingMarks(replay(extSingle.document));
+
+    const decSingle = runOk('pairing-heap.decrease-key', {
+      from: '12',
+      key: 12,
+      to: 4,
+    });
+    expect(decSingle.after).toBe('4');
+    expect(decSingle.document.steps.map((s) => s.meta?.id)).toEqual([
+      'decrease',
+    ]);
+
+    const uniLeftEmpty = runOk('pairing-heap.union', {
+      from: '',
+      with: '3(7 9)',
+    });
+    expect(uniLeftEmpty.after).toBe('3(7 9)');
+    const uniRightEmpty = runOk('pairing-heap.union', {
+      from: '3(7 9)',
+      with: '',
+    });
+    expect(uniRightEmpty.after).toBe('3(7 9)');
+    const uniBothEmpty = runOk('pairing-heap.union', { from: '', with: '' });
+    expect(uniBothEmpty.after).toBe('');
+  });
+
+  it('handles 1, 2, 3, 4, 5, and 6 children in two-pass extract-min', () => {
+    const cases = [
+      { from: '1(5)', pairs: 0, merges: 0 },
+      { from: '1(5 3)', pairs: 1, merges: 0 },
+      { from: '1(8 3 6)', pairs: 1, merges: 1 },
+      { from: '1(8 3 6 4)', pairs: 2, merges: 1 },
+      { from: SAMPLE, pairs: 2, merges: 2 },
+      { from: '1(12 4 9 3 7 5)', pairs: 3, merges: 2 },
+    ];
+    for (const { from, pairs, merges } of cases) {
+      const ext = runOk('pairing-heap.extract-min', { from });
+      const ref = RefPairingHeap.parse(from);
+      expect(ext.results).toEqual([ref.extractMin()]);
+      expect(ext.after).toBe(ref.print());
+      const trace = replay(ext.document);
+      expect(drawnPairingHeap(heapAt(trace))).toBe(ref.print());
+      expect(pairingProblems(heapAt(trace))).toEqual([]);
+      const ids = ext.document.steps.map((s) => s.meta?.id);
+      expect(ids.filter((id) => id === 'pair')).toHaveLength(pairs);
+      expect(ids.filter((id) => id === 'merge')).toHaveLength(merges);
+      checkNoDanglingMarks(trace);
+    }
+  });
+
+  it('detaches decreased non-root subtrees and melds with the root', () => {
+    // Non-root decrease becoming new root.
+    const toNewRoot = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 19,
+      to: 1,
+    });
+    const ref1 = RefPairingHeap.parse(SAMPLE);
+    ref1.decreaseKey(19, 1);
+    expect(toNewRoot.after).toBe(ref1.print());
+    expect(toNewRoot.document.steps.map((s) => s.meta?.id)).toEqual([
+      'decrease',
+      'cut',
+      'meld',
+    ]);
+    expect(pairingProblems(heapAt(replay(toNewRoot.document)))).toEqual([]);
+
+    // Non-root decrease that stays >= root (still detaches and melds under root).
+    const staysUnder = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 24,
+      to: 5,
+    });
+    const ref2 = RefPairingHeap.parse(SAMPLE);
+    ref2.decreaseKey(24, 5);
+    expect(staysUnder.after).toBe(ref2.print());
+    expect(staysUnder.document.steps.map((s) => s.meta?.id)).toEqual([
+      'decrease',
+      'cut',
+      'meld',
+    ]);
+    expect(pairingProblems(heapAt(replay(staysUnder.document)))).toEqual([]);
+
+    // Root decrease: no cut, no meld.
+    const rootDec = runOk('pairing-heap.decrease-key', {
+      from: SAMPLE,
+      key: 2,
+      to: -3,
+    });
+    const ref3 = RefPairingHeap.parse(SAMPLE);
+    ref3.decreaseKey(2, -3);
+    expect(rootDec.after).toBe(ref3.print());
+    expect(rootDec.document.steps.map((s) => s.meta?.id)).toEqual(['decrease']);
+  });
+
+  it('handles equal keys with deterministic tie-breaking and multiple unions', () => {
+    const ops = [
+      { op: 'insert', key: 5 },
+      { op: 'insert', key: 5 },
+      { op: 'union', with: '5(5 8)' },
+      { op: 'union', with: '2(5)' },
+      { op: 'extract-min' },
+      { op: 'extract-min' },
+      { op: 'decrease-key', key: 8, to: 5 },
+    ] as const;
+    const from = [5, 5, 5];
+    const run = runOk('pairing-heap', { from, ops });
+    const ref = RefPairingHeap.fromKeys(from);
+    const expected: (number | null)[] = [];
+    for (const c of ops) {
+      if (c.op === 'insert') {
+        ref.insert(c.key);
+        expected.push(null);
+      } else if (c.op === 'union') {
+        ref.union(RefPairingHeap.parse(c.with));
+        expected.push(null);
+      } else if (c.op === 'extract-min') {
+        expected.push(ref.extractMin());
+      } else {
+        ref.decreaseKey(c.key, c.to);
+        expected.push(null);
+      }
+    }
+    expect(run.results).toEqual(expected);
+    expect(run.after).toBe(ref.print());
+    const trace = replay(run.document);
+    expect(pairingProblems(heapAt(trace))).toEqual([]);
+    expect(stateOf(trace, 'H2', 'tree').data.nodes).toEqual([]);
+    checkNoDanglingMarks(trace, 'H');
+    checkNoDanglingMarks(trace, 'H2');
+    checkOperations(
+      'pairing-heap',
+      from,
+      ops,
+      (tr, frame) => drawnPairingHeap(heapAt(tr, frame)),
+      RefPairingHeap.fromKeys(from).print(),
+    );
+  });
+
+  it('refuses invalid operations and malformed inputs', () => {
+    const msg = (id: string, input: object) => runError(id, input).message;
+    expect(msg('pairing-heap.extract-min', { from: '' })).toMatch(/empty/);
+    expect(
+      msg('pairing-heap.decrease-key', { from: SAMPLE, key: 19, to: 19 }),
+    ).toMatch(/smaller key/);
+    expect(
+      msg('pairing-heap.decrease-key', { from: SAMPLE, key: 19, to: 30 }),
+    ).toMatch(/smaller key/);
+    expect(
+      msg('pairing-heap.decrease-key', { from: SAMPLE, key: 99, to: 1 }),
+    ).toMatch(/does not hold 99/);
+    // Multiple roots in explicit tree notation.
+    expect(msg('pairing-heap.insert', { from: '3 5', key: 1 })).toMatch(
+      /single tree, not 2 roots/,
+    );
+    // Heap-order violation.
+    expect(msg('pairing-heap.insert', { from: '5(3)', key: 1 })).toMatch(
+      /below 5/,
+    );
+    // Syntax errors.
+    expect(msg('pairing-heap.insert', { from: '5(', key: 1 })).toMatch(
+      /not closed/,
+    );
+    expect(msg('pairing-heap.insert', { from: '5()', key: 1 })).toMatch(
+      /no children/,
+    );
+    expect(msg('pairing-heap.insert', { from: '5)', key: 1 })).toMatch(
+      /Unexpected/,
+    );
+    const deep = `${'1('.repeat(40)}2${')'.repeat(40)}`;
+    expect(msg('pairing-heap.insert', { from: deep, key: 0 })).toMatch(
+      /nest too deep/,
+    );
+    // Capacity limits.
+    const full = Array.from({ length: 32 }, (_, i) => i);
+    expect(msg('pairing-heap.insert', { from: full, key: 99 })).toMatch(
+      /at most 32/,
+    );
+    expect(
+      msg('pairing-heap.union', {
+        from: Array.from({ length: 20 }, (_, i) => i),
+        with: Array.from({ length: 13 }, (_, i) => i + 100),
+      }),
+    ).toMatch(/at most 32/);
+    expect(
+      runError('pairing-heap.insert', { from: [], key: Number.NaN }),
+    ).toMatchObject({ code: 'INVALID_SHAPE', path: '$.input.key' });
+    expect(runError('pairing-heap', { from: [], ops: [] })).toMatchObject({
+      code: 'INVALID_SHAPE',
+      path: '$.input.ops',
+    });
+  });
+
+  it('executes the Python listings cleanly and verifies prev/child/sibling pointers', () => {
+    const insertPy = PAIRING_INSERT.code.python.code;
+    const unionPy = PAIRING_UNION.code.python.code;
+    const extractPy = PAIRING_EXTRACT_MIN.code.python.code;
+    const decreasePy = PAIRING_DECREASE_KEY.code.python.code;
+
+    expect(unionPy).toContain('H2.root = None');
+    expect(decreasePy).toContain('x.prev.child is x');
+    expect(extractPy).toContain('paired.pop()');
+
+    const harness = [
+      'import json',
+      'class Node:',
+      '    def __init__(self, key):',
+      '        self.key = key; self.child = None; self.sibling = None; self.prev = None',
+      'class Heap:',
+      '    def __init__(self): self.root = None',
+      insertPy,
+      unionPy,
+      extractPy,
+      decreasePy,
+      'def find(node, key):',
+      '    cur = node',
+      '    while cur is not None:',
+      '        if cur.key == key: return cur',
+      '        sub = find(cur.child, key)',
+      '        if sub is not None: return sub',
+      '        cur = cur.sibling',
+      '    return None',
+      'def verify_node(n, expected_prev, parent_key):',
+      '    if n.prev is not expected_prev: raise RuntimeError(f"bad prev on {n.key}")',
+      '    if parent_key is not None and n.key < parent_key: raise RuntimeError("heap order violated")',
+      '    c = n.child; prev = n',
+      '    while c is not None:',
+      '        verify_node(c, prev, n.key)',
+      '        prev = c; c = c.sibling',
+      'def verify_heap(H):',
+      '    if H.root is None: return',
+      '    if H.root.sibling is not None: raise RuntimeError("root has sibling")',
+      '    verify_node(H.root, None, None)',
+      'def fmt(n):',
+      '    kids = []; c = n.child',
+      '    while c is not None:',
+      '        kids.append(fmt(c)); c = c.sibling',
+      '    return f"{n.key}({\' \'.join(kids)})" if kids else str(n.key)',
+      'def dump(H):',
+      '    verify_heap(H)',
+      '    return "" if H.root is None else fmt(H.root)',
+      'H = Heap()',
+      'for k in [8, 4, 13, 9, 22, 6, 19, 11, 15, 24, 2]: insert(H, k)',
+      's1 = dump(H)',
+      'H2 = Heap()',
+      'for k in [5, 14, 8, 21]: insert(H2, k)',
+      'union(H, H2)',
+      'if H2.root is not None: raise RuntimeError("H2 not emptied")',
+      's2 = dump(H)',
+      'm1 = extract_min(H)',
+      's3 = dump(H)',
+      'x1 = find(H.root, 24)',
+      'if x1 is None: raise RuntimeError("24 missing")',
+      'decrease_key(H, x1, 1)',
+      's4 = dump(H)',
+      'x2 = find(H.root, 19)',
+      'if x2 is None: raise RuntimeError("19 missing")',
+      'decrease_key(H, x2, 3)',
+      's5 = dump(H)',
+      'm2 = extract_min(H)',
+      's6 = dump(H)',
+      'print(json.dumps([s1, s2, m1.key, s3, s4, s5, m2.key, s6]))',
+    ].join('\n');
+
+    const py = spawnSync('python3', ['-I', '-c', harness], {
+      encoding: 'utf8',
+    });
+    if (py.error === undefined) {
+      expect(py.status, py.stderr).toBe(0);
+      const [s1, s2, m1Key, s3, s4, s5, m2Key, s6] = JSON.parse(py.stdout) as [
+        string,
+        string,
+        number,
+        string,
+        string,
+        string,
+        number,
+        string,
+      ];
+      const base = [8, 4, 13, 9, 22, 6, 19, 11, 15, 24, 2];
+      const r1 = runOk('pairing-heap.insert', {
+        from: base.slice(0, -1),
+        key: base.at(-1)!,
+      });
+      expect(s1).toBe(r1.after);
+      const r2 = runOk('pairing-heap.union', {
+        from: s1,
+        with: [5, 14, 8, 21],
+      });
+      expect(s2).toBe(r2.after);
+      const r3 = runOk('pairing-heap.extract-min', { from: s2 });
+      expect(m1Key).toBe(r3.results[0]);
+      expect(s3).toBe(r3.after);
+      const r4 = runOk('pairing-heap.decrease-key', {
+        from: s3,
+        key: 24,
+        to: 1,
+      });
+      expect(s4).toBe(r4.after);
+      const r5 = runOk('pairing-heap.decrease-key', {
+        from: s4,
+        key: 19,
+        to: 3,
+      });
+      expect(s5).toBe(r5.after);
+      const r6 = runOk('pairing-heap.extract-min', { from: s5 });
+      expect(m2Key).toBe(r6.results[0]);
+      expect(s6).toBe(r6.after);
+    }
+  });
+
+  it('agrees with the independent reference on random runs, composed and chained', () => {
+    const key = fc.integer({ min: 0, max: 30 });
+    const call = fc.oneof(
+      fc.record({ op: fc.constant('insert' as const), key }),
+      fc.record({ op: fc.constant('extract-min' as const) }),
+      fc.record({
+        op: fc.constant('decrease-key' as const),
+        key,
+        by: fc.integer({ min: 1, max: 15 }),
+      }),
+      fc.record({
+        op: fc.constant('union' as const),
+        keys: fc.array(fc.integer({ min: 0, max: 30 }), { maxLength: 6 }),
+      }),
+    );
+    fc.assert(
+      fc.property(
+        fc.array(key, { maxLength: 14 }),
+        fc.array(call, { minLength: 1, maxLength: 8 }),
+        (initKeys, raw) => {
+          const ref = RefPairingHeap.fromKeys(initKeys);
+          const fromStr = ref.print();
+          const ops: Record<string, unknown>[] = [];
+          const expected: (number | null)[] = [];
+          for (const c of raw) {
+            const held = ref.keys();
+            if (c.op === 'insert') {
+              if (held.length >= 32) continue;
+              ref.insert(c.key);
+              ops.push({ op: 'insert', key: c.key });
+              expected.push(null);
+            } else if (c.op === 'union') {
+              if (held.length + c.keys.length > 32) continue;
+              const other = RefPairingHeap.fromKeys(c.keys);
+              ops.push({ op: 'union', with: other.print() });
+              ref.union(other);
+              expected.push(null);
+            } else if (c.op === 'extract-min') {
+              if (held.length === 0) continue;
+              expected.push(ref.extractMin());
+              ops.push({ op: 'extract-min' });
+            } else {
+              if (held.length === 0) continue;
+              const k = held[Math.abs(c.key) % held.length]!;
+              const to = k - c.by;
+              ref.decreaseKey(k, to);
+              ops.push({ op: 'decrease-key', key: k, to });
+              expected.push(null);
+            }
+          }
+          if (ops.length === 0) return;
+          const fromParsed = parseForest(fromStr);
+          const { document, results, after } = runOk('pairing-heap', {
+            from: fromParsed,
+            ops,
+          });
+          expect(results).toEqual(expected);
+          expect(after).toBe(ref.print());
+          const trace = replay(document);
+          expect(drawnPairingHeap(heapAt(trace))).toBe(ref.print());
+          for (const { start } of (trace.visualization.sections ?? []).slice(1))
+            expect(pairingProblems(heapAt(trace, start))).toEqual([]);
+          expect(pairingProblems(heapAt(trace))).toEqual([]);
+          checkNoDanglingMarks(trace, 'H');
+          checkOperations(
+            'pairing-heap',
+            fromParsed,
+            ops,
+            (tr, frame) => drawnPairingHeap(heapAt(tr, frame)),
+            fromStr,
+          );
+        },
+      ),
+      fuzz,
+    );
+  });
+});

@@ -68,7 +68,7 @@ Or copy `dist/fonts/` to your site and set `AlgoPlayer.fontsUrl` to its `fonts.c
 
 ## Related packages
 
-- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes): the 140 algorithms that `algorithm` names.
+- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes): the 151 algorithms that `algorithm` names.
 - [`@algomotion/core`](https://www.npmjs.com/package/@algomotion/core) replays documents and lays out the scenes the player animates.
 - [`@algomotion/svg`](https://www.npmjs.com/package/@algomotion/svg): the same frames as static figures, and `createTheme` for the player's `customTheme` property.
 - [`@algomotion/mcp`](https://www.npmjs.com/package/@algomotion/mcp) shows this player inside AI conversations.

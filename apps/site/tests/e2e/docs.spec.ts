@@ -40,9 +40,10 @@ test('the algorithms page lists every module, and filters them', async ({
     catalog.getByRole('link', { name: 'Insertion sort' }),
   ).toBeHidden();
   await page.getByLabel('Filter').fill('extract-min');
-  await expect(
-    catalog.getByRole('link', { name: 'extract-min' }),
-  ).toBeVisible();
+  for (const heap of ['fibonacci-heap', 'binomial-heap', 'pairing-heap'])
+    await expect(
+      catalog.locator(`a[href="../${heap}/extract-min/"]`),
+    ).toBeVisible();
   await page.getByLabel('Filter').fill('no such thing');
   await expect(page.locator('.filter-status')).toHaveText(
     'Nothing matches; try fewer words.',
