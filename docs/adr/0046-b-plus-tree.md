@@ -81,7 +81,16 @@ Each new field changes what one action does with the separator; without it the a
 | `borrow`    | `relabel` | `z.literal(true)`                                                                              | the same                         |
 | `highlight` | `links`   | `z.array(NodeRef).max(LIMITS.elementsPerStructure)`: leaves whose outgoing link is highlighted | the same                         |
 
-`drop` and `relabel` are flags: `false` would be a second spelling of the 1.0 action, so the schema allows only `true`. In `packages/spec/src/kinds/btree.ts` the `actions` factory, which already takes the schema of `key`, also takes the schema of `copy`, so `BTreeActionInput` accepts `copy: true` and `BTreeAction` only an id. `btreeSpec.normalizeAction` turns `copy: true` into `copy: ctx.allocateId('k')`, as it turns a bare `insertKey` value into a key. `btreeSpec.introducedIds` adds `{ id: copy, path: ['copy'] }` to a `split` with `copy`, beside `newNode`, so a reused id is refused with `DUPLICATE_ID` like any other new id (ADR 0007).
+`drop` and `relabel` are flags: `false` would be a second spelling of the 1.0 action, so the schema allows only `true`. In `packages/spec/src/kinds/btree.ts` the `actions` factory, which already takes the schema of `key`, also takes the schema of `copy`, so `BTreeActionInput` accepts `copy: true` and `BTreeAction` only an id. `btreeSpec.normalizeAction` turns `copy: true` into `copy: ctx.allocateId('k', [input.newNode])`, as it turns a bare `insertKey` value into a key. `btreeSpec.introducedIds` adds `{ id: copy, path: ['copy'] }` to a `split` with `copy`, after `newNode`, so a reused id is refused with `DUPLICATE_ID` like any other new id (ADR 0007).
+
+#### Generated ids in `parseAction`
+
+`copy: true` is the first shorthand that generates an id in a field whose authoring value is not missing, and the first that generates one beside an id written in the same action. `parseAction` (`packages/spec/src/parse.ts`) changes in two ways, so that neither case misfires:
+
+1. **It records the ids it allocates.** The `allocateId` it hands to `normalizeAction` adds each id it returns to a set, `allocated`, kept for this one action, and the duplicate check skips an introduced id in that set: `ids.has(ref.id) && !allocated.has(ref.id) && !wasAllocated(input, ref)`. Today only `wasAllocated` decides, and it treats an id as generated only when the input holds no value at the id's path (the value is `undefined`, or a step of the path is not an object, as with a bare `insertKey` value). At `['copy']` the input has `true`, so without the set the id just reserved for the copy would be reported as a `DUPLICATE_ID` of itself. `wasAllocated` stays, so every 1.0 shorthand is checked exactly as before.
+2. **A generated id avoids the ids written in the same action.** `ActionContext.allocateId(prefix, avoid?)` (`packages/spec/src/kinds/kind.ts`) takes an optional list of ids to skip besides those already used, and `btreeSpec.normalizeAction` passes the action's `newNode`. Normalisation runs before `introducedIds` registers `newNode`, so without it `{ "newNode": "k0", "copy": true }`, in a tree that has not used `k0`, would generate `k0` for the copy too, and the `allocated` set of change 1 would hide the collision. Callers that pass no `avoid` allocate as today.
+
+An explicit `copy` is checked like any written id: one used earlier in the trace, or equal to the action's `newNode`, is refused with `DUPLICATE_ID` at `copy`.
 
 #### `split` with `copy`: a leaf split copies its separator up
 
@@ -113,6 +122,15 @@ Each new field changes what one action does with the separator; without it the a
 
 `{ "type": "highlight", "links": [leaf, …] }` highlights, for this step, the link out of each named leaf to the next one, beside any keys and nodes the same action highlights. Like `keys` and `nodes`, a later `highlight` in the same step replaces the set, and the next step clears it. A range search highlights the link it follows from one leaf to the next.
 
+**A highlighted link stays a link for the rest of the step.** Only a merge of two leaves, with or without `drop`, changes which leaves have an outgoing link: every other action keeps each leaf a leaf, and a leaf `split` only puts a new leaf after an existing one, whose link then leads to it. So a `merge` of the leaves `l` (child `index`) and `r` (child `index + 1`) prunes `marks.links`:
+
+- it removes `r`, which no longer exists;
+- it removes `l` when `l` is now the last leaf, with no link out of it. Otherwise `l` stays: its link, now to the leaf after `r`, keeps the scene key `<tree>/leaf-link/<l>`, and the mark follows the key, as a moved key's marks follow it (ADR 0035).
+
+The highlight on `r` is not handed to `l`. `handOver`, which today moves pointers and notes and drops `r` from `marks.nodes`, does this pruning too, so after every action each id in `marks.links` is a leaf that has a next leaf.
+
+**An empty set is left out.** `marks.links` is never `[]`: a `highlight` without `links` or with `links: []` leaves it out, a merge that prunes its last id leaves it out, and `beginStep` leaves it out. `beginStep` returns the state unchanged only when `keys`, `nodes` and `links` are all empty.
+
 #### Edge cases
 
 - **The root is a leaf and full.** As in a B-tree: `grow` puts a new root with no keys above it, and `split` with `copy` splits the old root into two leaves under the new root, which receives the copy. The tree has two leaves and one link.
@@ -124,6 +142,8 @@ Each new field changes what one action does with the separator; without it the a
 New errors, with the field each names. The 1.0 errors of each action are checked first and stay as they are, except two bounds the new forms replace: a split with `copy` needs 2 keys, not 3, and a merge with `drop` counts the two leaves' keys without the separator.
 
 - `split` with `copy`: `DUPLICATE_ID` at `copy` for an id already used in the trace, including `newNode`'s; `INVALID_OPERATION` at `copy` when child `index` has children ("an inner node's middle key moves up; only a leaf split copies it"), checked before its keys are counted; `INVALID_OPERATION` at `index` when the leaf has fewer than 2 keys; `LIMIT_EXCEEDED` when the tree would hold more than 1,000 elements, since the split adds two, the node and the copy.
+  - The reducer checks the id and the capacity itself, since `reduceBTree` can be called without `parseAction`, as the core's own tests and property models call it. A `copy` that names a node or key of the tree, or equals `newNode`, is `DUPLICATE_ID` at `copy`, as `newNode` is checked against the tree today.
+  - `checkCapacity` (`packages/core/src/kinds/common.ts`) refuses when `count >= limit`, so it guards one new element. Two fit only when `countElements() + 2 <= 1000`, so the split with `copy` calls `checkCapacity('B-tree', countElements() + 1)`, where the 1.0 split calls it with `countElements()`.
 - `merge` with `drop`: `INVALID_OPERATION` at `drop` when the two children have children ("inner nodes merge around their separator"); `LIMIT_EXCEEDED` at `index` when the merged leaf would hold more than 32 keys.
 - `borrow` with `relabel`: `INVALID_OPERATION` at `relabel` when the two children have children; `INVALID_OPERATION` at `from` when the sibling has fewer than 2 keys.
 - `highlight` with `links`: `INVALID_OPERATION` at `links` when the declaration has no `leafLinks: true`; `NOT_FOUND` at `links[k]` for a node that does not exist; `INVALID_OPERATION` at `links[k]` for a node with children, or for the last leaf, which has no link.
@@ -146,7 +166,7 @@ The leaf chain is `a → c → b` after the first row and `a → b` after the th
 In `packages/core/src/kinds/btree.ts`:
 
 - `BTreeData` gains `leafLinks?: true`, which `init` sets when the declaration says `leafLinks: true` and no action changes. The reducer needs it to check `highlight` with `links`, since it does not see the declaration.
-- `BTreeMarks` gains `links?: readonly string[]`, the leaves whose outgoing link is highlighted this step. `beginStep` clears it with `keys` and `nodes`.
+- `BTreeMarks` gains `links?: readonly string[]`, the leaves whose outgoing link is highlighted this step. `beginStep` clears it with `keys` and `nodes`, and a `merge` of two leaves prunes it (section 3). It is never present and empty.
 - Both fields are present only when they hold something, so **a 1.0 trace replays to exactly the states it has today**, and the existing core conformance fixtures do not change.
 - `leavesInOrder(data)` gives the leaves in chain order; the reducer and the layout both use it.
 - `reduceBTree`'s `split`, `merge` and `borrow` cases branch on `copy`, `drop` and `relabel` after their shared checks. Without the fields they run exactly as at 1.0.
@@ -204,9 +224,15 @@ In `packages/core/src/layout/btree.ts`:
   - `core/valid`: an insert with a root leaf split and a leaf split, and a delete through a leaf borrow from each side, a leaf merge and a root shrink, with the expected states, `leafLinks` and `marks.links` included.
   - `core/invalid`: one fixture for each new error above.
   - `layout`: a two-level tree with leaf links, one link highlighted.
-  - `spec/invalid/version-newer-minor.json` uses `"1.1"` as a version newer than the reader's; it moves to `"1.2"`.
-- **Spec tests:** the fields, the shorthand and its id, `introducedIds`, both features and `minimumVersion` (`'1.1'` with any field, `'1.0'` without), `checkFeatures` for every field in a 1.0 document, the schema's `version` enum and id. `version.spec.ts`'s test that every valid spec fixture needs `'1.0'` becomes a test that each fixture's `expected.version` is `minimumVersion` of its input.
-- **Core tests:** the reducer against hand-computed states for each new form and each error; property tests against a model of the tree, with random sequences of the new and old actions, checking that every state has a valid shape and that `leavesInOrder` is the model's leaf order; the scene invariants over the new fixtures; a key keeps its scene key through each new form; a 1.0 trace gives the same states and scenes with and without the change.
+  - `spec/invalid/version-newer-minor.json` uses `"1.1"` as a version newer than the reader's; it moves to `"1.2"`. So does the unit test in `packages/spec/tests/version.spec.ts` that rejects a newer minor version (`checkVersion('1.1')`, "rejects a newer minor version with a hint to update algomotion"), which would otherwise fail once 1.1 is read.
+- **Docs that name the protocol version** are brought up to date in the implementation, since they say every package reads and writes 1.0 or that new documents should say `1.0`: the "Packages" paragraph of `README.md` and the status section of `README.zh-CN.md`; `packages/spec/README.md` (its opening line and `PROTOCOL_VERSION` (`'1.0'`)); and the note on versions in the site's document guides, `apps/site/src/docs/guides/documents.ts` and `apps/site/src/docs/guides/zh/documents.ts`, whose `btree` section also gains the new fields. Examples that say `"version": "1.0"` stay: they use nothing new, so `1.0` is still what a writer writes for them.
+- **Spec tests:** the fields, the shorthand and its id, `introducedIds`, both features and `minimumVersion` (`'1.1'` with any field, `'1.0'` without), `checkFeatures` for every field in a 1.0 document, the schema's `version` enum and id. `version.spec.ts`'s test that every valid spec fixture needs `'1.0'` becomes a test that each fixture's `expected.version` is `minimumVersion` of its input. For the generated ids of section 3, `parseAction` tests in `packages/spec/tests/btree.spec.ts`:
+  - `copy: true` parses, with a fresh `k…` id and no `DUPLICATE_ID`, also when earlier actions have used `k0`, `k1`, …;
+  - `{ "newNode": "k0", "copy": true }` in a tree that has not used `k0` gives the copy another id, and the two new elements never share one;
+  - an explicit `copy` that repeats an id used earlier in the trace, or the action's `newNode`, is refused with `DUPLICATE_ID` at `copy`;
+  - the 1.0 shorthands (a bare `insertKey` value, and those of other kinds) still pass the duplicate check as before.
+- **Core tests:** the reducer against hand-computed states for each new form and each error, including direct `reduceBTree` calls with a `copy` that repeats a node, a key or `newNode` (`DUPLICATE_ID`) and a split with `copy` at 999 and at 998 elements (`LIMIT_EXCEEDED`, then accepted); property tests against a model of the tree, with random sequences of the new and old actions, checking that every state has a valid shape and that `leavesInOrder` is the model's leaf order; the scene invariants over the new fixtures; a key keeps its scene key through each new form; a 1.0 trace gives the same states and scenes with and without the change.
+- **Marks of links in one step:** unit tests in `packages/core/tests/btree.spec.ts` for a `highlight` with `links` followed in the same step by a `merge` of two leaves, with and without `drop`: the right leaf's link is pruned; the left leaf's is pruned when it becomes the last leaf and kept otherwise; `marks.links` is left out when nothing remains. `btreeProblems` in `packages/core/tests/properties/btree-model.ts` gains the invariants that every id in `marks.links` is a leaf with a next leaf and that `marks.links` is absent or not empty, and its model prunes as the reducer does, so the property tests generate same-step `highlight` and `merge` sequences against both.
 - **Module tests:** against an independent reference B+ tree in `packages/recipes/tests/` (search results, range results, leaf keys in order and the exact tree after each operation), every step name reached on random inputs, and fast-check properties after every operation of random sequences:
   - the leaf chain, read left to right, holds every key stored and no other, strictly increasing;
   - every separator `s` between children `i` and `i + 1` is greater than every key under child `i` and at most every key under child `i + 1`;
@@ -217,7 +243,7 @@ In `packages/core/src/layout/btree.ts`:
 
 ### 8. In pull requests
 
-This record is merged on its own. The implementation follows in `feat/b-plus-tree`: protocol 1.1 and the kind (spec, schema, core state, reducer, layout, guide, conformance), then the module, with the READMEs and the roadmap updated as other structure modules have done. If one pull request would be hard to review, it splits there, and the roadmap notes the split.
+This record is merged on its own. The implementation follows in `feat/b-plus-tree`: protocol 1.1 and the kind (spec and its parser, schema, core state, reducer, layout, guide, conformance, and the docs listed in section 7), then the module, with the READMEs and the roadmap updated as other structure modules have done. If one pull request would be hard to review, it splits there, and the roadmap notes the split.
 
 ### Rejected
 
@@ -234,7 +260,7 @@ This record is merged on its own. The implementation follows in `feat/b-plus-tre
 ## Consequences
 
 - B+ tree figures show keys in leaves, separators that are copies, and a range search walking along the leaves.
-- **Public interfaces:** protocol 1.1: `leafLinks` on the `btree` declaration; `copy` on `split`, `drop` on `merge`, `relabel` on `borrow` and `links` on `highlight`; the features `leaf links` and `B+ tree separators`. In `@algomotion/spec`, `PROTOCOL_VERSIONS`, `PROTOCOL_VERSION`, `PROTOCOL_FEATURES`, `SCHEMA_ID` and the schema. In `@algomotion/core`, the optional `BTreeData.leafLinks` and `BTreeMarks.links`, and `leavesInOrder`. In `@algomotion/recipes`, the module `b-plus-tree`. The guide's `kinds/btree.md` and its rule for `version`.
+- **Public interfaces:** protocol 1.1: `leafLinks` on the `btree` declaration; `copy` on `split`, `drop` on `merge`, `relabel` on `borrow` and `links` on `highlight`; the features `leaf links` and `B+ tree separators`. In `@algomotion/spec`, `PROTOCOL_VERSIONS`, `PROTOCOL_VERSION`, `PROTOCOL_FEATURES`, `SCHEMA_ID` and the schema, and the optional `avoid` of `ActionContext.allocateId`; `parseAction` also skips ids it generated itself in its duplicate check, which changes no 1.0 result. In `@algomotion/core`, the optional `BTreeData.leafLinks` and `BTreeMarks.links`, and `leavesInOrder`. In `@algomotion/recipes`, the module `b-plus-tree`. The guide's `kinds/btree.md` and its rule for `version`.
 - 1.0 documents, states and scenes stay as they are. B+ tree documents say `"1.1"`, and 1.0 readers refuse them with a hint to update, which is what ADR 0043 promised.
 - The schema grows by five optional properties and one version, and the spec bundle by the two feature predicates; the reducer and layout by the three branches and the lane. `npm run sizes` measures it. No painter, theme or player code changes.
 - Version negotiation is exercised for the first time since 1.0: the feature table, `minimumVersion` in the recorder and `VERSION_TOO_OLD` now have real 1.1 entries, and the conformance fixtures test them.
