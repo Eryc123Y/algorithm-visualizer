@@ -11,7 +11,9 @@
 import fc from 'fast-check';
 import { expect } from 'vitest';
 
+import { LRU_MAX_CAPACITY, type LruCacheFrom } from '../../src/index.ts';
 import { runOk, stateOf } from '../helpers.ts';
+import { lruCacheProblems, RefLruCache } from '../lru-cache-reference.ts';
 import { recipe } from '../recipe-properties.ts';
 import { numberArrays, strings, isBalanced } from './shared.ts';
 
@@ -70,5 +72,57 @@ recipe(
     const balanced = isBalanced(text);
     expect(last.endsWith(': balanced.')).toBe(balanced);
     if (balanced) expect(stateOf(trace, 'stack', 'stack').data).toEqual([]);
+  },
+);
+
+const lruKey = fc.integer({ min: -10, max: 20 });
+const lruVal = fc.integer({ min: -50, max: 50 });
+
+recipe(
+  'lru-cache',
+  fc.integer({ min: 1, max: LRU_MAX_CAPACITY }).chain((capacity) =>
+    fc.record({
+      capacity: fc.constant(capacity),
+      entries: fc
+        .uniqueArray(lruKey, {
+          minLength: 0,
+          maxLength: Math.min(capacity, 12),
+        })
+        .chain((keys) =>
+          fc
+            .array(lruVal, { minLength: keys.length, maxLength: keys.length })
+            .map((vals) => keys.map((key, i) => ({ key, value: vals[i]! }))),
+        ),
+      ops: fc.array(
+        fc.oneof(
+          fc.record({ op: fc.constant('get' as const), key: lruKey }),
+          fc.record({
+            op: fc.constant('put' as const),
+            key: lruKey,
+            value: lruVal,
+          }),
+        ),
+        { minLength: 1, maxLength: 8 },
+      ),
+    }),
+  ),
+  ({ capacity, entries, ops }, locale) => {
+    const from: LruCacheFrom = { capacity, entries };
+    return runOk('lru-cache', { from, ops }, locale).document;
+  },
+  (trace, { capacity, entries, ops }) => {
+    const ref = new RefLruCache(capacity, entries);
+    for (const op of ops) {
+      if (op.op === 'get') ref.get(op.key);
+      else ref.put(op.key, op.value);
+    }
+    expect(
+      lruCacheProblems(
+        stateOf(trace, 'cache', 'linkedList'),
+        stateOf(trace, 'map', 'table'),
+        ref.entries(),
+        capacity,
+      ),
+    ).toEqual([]);
   },
 );

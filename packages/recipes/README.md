@@ -1,6 +1,6 @@
 # @algomotion/recipes
 
-The algorithm registry of algomotion: 158 modules, one for each algorithm and each operation of a data structure, with a stable id, a Zod input schema, examples, and code in pseudocode and Python. Running a module records its run as a document. The package also has `Recorder`, a typed recorder for documents of your own.
+The algorithm registry of algomotion: 161 modules, one for each algorithm and each operation of a data structure, with a stable id, a Zod input schema, examples, and code in pseudocode and Python. Running a module records its run as a document. The package also has `Recorder`, a typed recorder for documents of your own.
 
 ## Install
 
