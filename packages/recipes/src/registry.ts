@@ -85,6 +85,7 @@ import { doubleHashing } from './structures/hashing/double-hashing.ts';
 import { linearProbing } from './structures/hashing/linear-probing.ts';
 import { quadraticProbing } from './structures/hashing/quadratic-probing.ts';
 import { linkedList } from './structures/elementary/linked-list.ts';
+import { lruCache } from './structures/lru-cache/index.ts';
 import { queue } from './structures/elementary/queue.ts';
 import { stack } from './structures/elementary/stack.ts';
 import { binomialHeap } from './structures/binomial-heap/index.ts';
@@ -121,6 +122,7 @@ export const algorithms: readonly Algorithm[] = [
   ...stack.modules,
   ...queue.modules,
   ...linkedList.modules,
+  ...lruCache.modules,
   ...bst.modules,
   ...avl.modules,
   ...redBlackTree.modules,

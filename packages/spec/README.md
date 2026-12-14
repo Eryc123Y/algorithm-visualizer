@@ -72,7 +72,7 @@ import schema from '@algomotion/spec/visualization.schema.json' with { type: 'js
 ## Related packages
 
 - [`@algomotion/core`](https://www.npmjs.com/package/@algomotion/core) replays a document and lays out its frames.
-- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes) writes documents: ready-made runs of 158 algorithms, and a typed recorder.
+- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes) writes documents: ready-made runs of 161 algorithms, and a typed recorder.
 - [`@algomotion/svg`](https://www.npmjs.com/package/@algomotion/svg) and [`@algomotion/elements`](https://www.npmjs.com/package/@algomotion/elements) draw them as figures and in the player.
 
 Website and guide: <https://algomotion.turing2234.com>, <https://algomotion.turing2234.com/guide/>. Source, issues and design records: <https://github.com/Eryc123Y/algorithm-visualizer>.

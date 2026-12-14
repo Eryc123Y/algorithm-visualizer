@@ -11,7 +11,7 @@
   <a href="https://algomotion.turing2234.com/zh/">网站</a> ·
   <a href="https://algomotion.turing2234.com">English</a> ·
   <a href="https://algomotion.turing2234.com/zh/guide/">指南</a> ·
-  <a href="https://algomotion.turing2234.com/zh/algorithms/">158 个算法</a> ·
+  <a href="https://algomotion.turing2234.com/zh/algorithms/">161 个算法</a> ·
   <a href="https://algomotion.turing2234.com/play/#v=1&amp;alg=dijkstra&amp;in=A-B%204%2C%20B-C%201%2C%20A-C%207%2C%20C-D%202">在线试试</a>
 </p>
 
@@ -31,7 +31,7 @@
 
 ## 现状：1.0
 
-`1.0.0` 是第一个正式版本。协议已冻结在 1.0，十一种数据结构和 158 个算法及数据结构操作都已完整可用，支持英文和简体中文。
+`1.0.0` 是第一个正式版本。协议已冻结在 1.0，十一种数据结构和 161 个算法及数据结构操作都已完整可用，支持英文和简体中文。
 
 - **npm**：所有包都以 `1.0.0` 发布。
 - **GitHub Release**：[v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) 里有 macOS、Linux 和 Windows 的独立 `algomotion` 命令，以及 Typst 包、LaTeX 包和播放器文件。

@@ -40,6 +40,7 @@ export * from './structures/hashing/linear-probing.ts';
 export * from './structures/hashing/open-addressing.ts';
 export * from './structures/hashing/quadratic-probing.ts';
 export * from './structures/heap/index.ts';
+export * from './structures/lru-cache/index.ts';
 export * from './structures/pairing-heap/index.ts';
 export * from './structures/segment-tree/index.ts';
 export * from './structures/splay-tree/index.ts';
