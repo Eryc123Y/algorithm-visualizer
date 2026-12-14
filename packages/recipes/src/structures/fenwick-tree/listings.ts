@@ -27,6 +27,8 @@ export const FENWICK_PREFIX_SUM = listing('prefix-sum', {
 export const FENWICK_UPDATE = listing('update', {
   pseudocode: `
     FENWICK-UPDATE(BIT, A, n, i, delta)
+        if i < 1
+            error "index must be ≥ 1"
         A[i - 1] = A[i - 1] + delta  // @start
         while i ≤ n  // @step
             BIT[i] = BIT[i] + delta
@@ -35,6 +37,8 @@ export const FENWICK_UPDATE = listing('update', {
   `,
   python: `
     def update(BIT, A, n, i, delta):
+        if i < 1:
+            raise ValueError("index must be >= 1")
         A[i - 1] += delta  # @start
         while i <= n:  # @step
             BIT[i] += delta
@@ -52,8 +56,14 @@ export const FENWICK_RANGE_SUM = listing('range-sum', {
   `,
   python: `
     def range_sum(BIT, l, r):
-        right = prefix_sum(BIT, r)  # @prefix-r
-        left = prefix_sum(BIT, l - 1)  # @prefix-l
+        def _prefix(i):
+            total = 0
+            while i > 0:
+                total += BIT[i]
+                i -= i & -i
+            return total
+        right = _prefix(r)  # @prefix-r
+        left = _prefix(l - 1)  # @prefix-l
         return right - left  # @subtract
   `,
 });

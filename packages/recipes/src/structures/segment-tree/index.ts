@@ -17,7 +17,11 @@ import {
   preorder,
   type SegTreeState,
 } from './model.ts';
-import { boundedNumberListSchema, parseBoundedNumbers } from './notation.ts';
+import {
+  boundedNumberListSchema,
+  parseBoundedNumbers,
+  SafeInt,
+} from './notation.ts';
 import { clearPointers, query, update } from './operations.ts';
 
 export type SegTreeFrom = readonly number[];
@@ -26,7 +30,7 @@ export { parseBoundedNumbers as parseSegTreeInput } from './notation.ts';
 
 const FromSchema = boundedNumberListSchema(
   'A segment tree',
-  `Underlying array of 1 to ${MAX_SIZE} finite numbers, e.g. [2, 5, 1, 4, 9, 3].`,
+  `Underlying array of 1 to ${MAX_SIZE} safe integers, e.g. [2, 5, 1, 4, 9, 3].`,
   MAX_SIZE,
 );
 
@@ -83,7 +87,7 @@ const updateOp = op({
   },
   args: {
     index: Index.describe('0-based index in A to assign.'),
-    value: z.number().describe('New finite value to assign to A[index].'),
+    value: SafeInt.describe('New safe integer value to assign to A[index].'),
   },
   examples: [{ from: SAMPLE, index: 2, value: 10 }],
   code: SEG_UPDATE,

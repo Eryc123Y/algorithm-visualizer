@@ -1,6 +1,6 @@
 /**
  * Pure immutable model for a 1-based Fenwick tree (Binary Indexed Tree) over
- * an array of `n` finite numbers (`1 <= n <= MAX_SIZE`).
+ * an array of `n` safe integers (`1 <= n <= MAX_SIZE`).
  *
  * `bit` has length `n + 1`: index `0` is the unused sentinel (`0` in the
  * model, rendered as `'-'` in the array figure), and each cell `bit[i]` for
@@ -8,6 +8,7 @@
  * corresponding to 0-based `values[i - lowbit(i) .. i - 1]`.
  */
 import { MAX_SIZE } from '../../structure.ts';
+import { assertSafeInt, checkedAdd } from '../segment-tree/notation.ts';
 
 export interface FenwickState {
   readonly values: readonly number[];
@@ -41,16 +42,15 @@ export function buildFenwick(values: readonly number[]): FenwickState {
       `A Fenwick tree holds at most ${MAX_SIZE} values, not ${values.length}`,
     );
   for (let i = 0; i < values.length; i++) {
-    if (!Number.isFinite(values[i]))
-      throw new RangeError(`Value at index ${i} must be a finite number`);
+    assertSafeInt(values[i]!, `Value at index ${i}`);
   }
   const n = values.length;
   const copy = [...values];
   const bit = new Array<number>(n + 1).fill(0);
   for (let i = 1; i <= n; i++) {
-    bit[i] = bit[i]! + copy[i - 1]!;
+    bit[i] = checkedAdd(bit[i]!, copy[i - 1]!);
     const parent = i + lowbit(i);
-    if (parent <= n) bit[parent] = bit[parent]! + bit[i]!;
+    if (parent <= n) bit[parent] = checkedAdd(bit[parent]!, bit[i]!);
   }
   return { values: copy, bit };
 }
@@ -61,10 +61,14 @@ export function withPointAdd(
   index: number,
   delta: number,
 ): FenwickState {
+  assertSafeInt(delta, 'Delta');
   const n = s.values.length;
-  const values = s.values.map((v, k) => (k === index - 1 ? v + delta : v));
+  const values = s.values.map((v, k) =>
+    k === index - 1 ? checkedAdd(v, delta) : v,
+  );
   const bit = [...s.bit];
-  for (let i = index; i <= n; i += lowbit(i)) bit[i] = bit[i]! + delta;
+  for (let i = index; i <= n; i += lowbit(i))
+    bit[i] = checkedAdd(bit[i]!, delta);
   return { values, bit };
 }
 

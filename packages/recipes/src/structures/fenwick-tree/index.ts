@@ -17,6 +17,7 @@ import { textIn } from '../../text.ts';
 import {
   boundedNumberListSchema,
   parseBoundedNumbers,
+  SafeInt,
 } from '../segment-tree/notation.ts';
 import {
   FENWICK_PREFIX_SUM,
@@ -36,7 +37,7 @@ export type { FenwickState } from './model.ts';
 
 const FromSchema = boundedNumberListSchema(
   'A Fenwick tree',
-  `Underlying array of 1 to ${MAX_SIZE} finite numbers, e.g. [3, 2, -1, 6, 5, 4, -3, 3].`,
+  `Underlying array of 1 to ${MAX_SIZE} safe integers, e.g. [3, 2, -1, 6, 5, 4, -3, 3].`,
   MAX_SIZE,
 );
 
@@ -88,7 +89,7 @@ const updateOp = op({
   },
   args: {
     index: OneBasedIndex.describe('1-based position to add delta to (1 to n).'),
-    delta: z.number().describe('Finite delta to add to that position.'),
+    delta: SafeInt.describe('Safe integer delta to add to that position.'),
   },
   examples: [{ from: SAMPLE, index: 3, delta: 4 }],
   code: FENWICK_UPDATE,

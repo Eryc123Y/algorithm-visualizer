@@ -20,7 +20,10 @@ import {
   FENWICK_RANGE_SUM,
   FENWICK_UPDATE,
 } from '../src/structures/fenwick-tree/listings.ts';
-import { parseBoundedNumbers } from '../src/structures/segment-tree/notation.ts';
+import {
+  MAX_TEXT,
+  parseBoundedNumbers,
+} from '../src/structures/segment-tree/notation.ts';
 import {
   drawnBit,
   fenwickProblems,
@@ -323,13 +326,136 @@ describe('fenwick-tree', () => {
           string,
           unknown
         >[];
+        const str = fromBranches.find((b) => b['type'] === 'string')!;
+        expect(str).toBeDefined();
+        expect(str['maxLength']).toBe(MAX_TEXT);
         const arr = fromBranches.find((b) => b['type'] === 'array')!;
         expect(arr).toBeDefined();
         expect(arr['minItems']).toBe(1);
         expect(arr['maxItems']).toBe(MAX_SIZE);
-        expect(arr['items']).toEqual({ type: 'number' });
+        expect(arr['items']).toEqual({
+          type: 'integer',
+          minimum: Number.MIN_SAFE_INTEGER,
+          maximum: Number.MAX_SAFE_INTEGER,
+        });
+        if (id === 'fenwick-tree.update') {
+          expect(props['delta']!['type']).toBe('integer');
+          expect(props['delta']!['minimum']).toBe(Number.MIN_SAFE_INTEGER);
+          expect(props['delta']!['maximum']).toBe(Number.MAX_SAFE_INTEGER);
+        }
       }
     }
+  });
+
+  it('enforces exact safe-integer contract and overflow protection', () => {
+    const M = Number.MAX_SAFE_INTEGER;
+
+    // Sum overflow during build: [M, 2] must not silently drift BIT[2] to 1
+    const seqOverflow = runError('fenwick-tree', {
+      from: [M, 2],
+      ops: `update 1 ${-M}, prefix-sum 2`,
+    });
+    expect(seqOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(seqOverflow.message).toMatch(/safe integer/i);
+
+    const rangeBuildOverflow = runError('fenwick-tree.range-sum', {
+      from: [M, 2],
+      l: 2,
+      r: 2,
+    });
+    expect(rangeBuildOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(rangeBuildOverflow.message).toMatch(/safe integer/i);
+
+    // Sum overflow during prefix-sum (build BIT = [-, M, M, M] is safe, prefix-sum 3 adds M + M)
+    const prefixOverflow = runError('fenwick-tree.prefix-sum', {
+      from: [M, 0, M],
+      index: 3,
+    });
+    expect(prefixOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(prefixOverflow.message).toMatch(/safe integer/i);
+
+    // Difference overflow during range-sum (BIT = [-, -M, 0, M] is safe, range-sum 2 3 computes M - (-M))
+    const rangeSubOverflow = runError('fenwick-tree.range-sum', {
+      from: [-M, M, M],
+      l: 2,
+      r: 3,
+    });
+    expect(rangeSubOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(rangeSubOverflow.message).toMatch(/safe integer/i);
+
+    // Sum overflow during point update
+    const updateOverflow = runError('fenwick-tree.update', {
+      from: [M, 0],
+      index: 1,
+      delta: 1,
+    });
+    expect(updateOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(updateOverflow.message).toMatch(/safe integer/i);
+
+    // Number.MAX_VALUE rejected cleanly at schema validation (never Infinity / INVALID_ACTION)
+    expect(
+      runError('fenwick-tree.update', {
+        from: [1, 2],
+        index: 1,
+        delta: Number.MAX_VALUE,
+      }).code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('fenwick-tree.prefix-sum', {
+        from: [Number.MAX_VALUE, Number.MAX_VALUE],
+        index: 2,
+      }).code,
+    ).toBe('INVALID_SHAPE');
+
+    // Floating-point inputs rejected across array, notation string, and update delta
+    expect(
+      runError('fenwick-tree', {
+        from: [0.1, 0.2],
+        ops: 'update 1 -0.1, prefix-sum 2',
+      }).code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('fenwick-tree', {
+        from: [1, 2],
+        ops: 'update 1 -0.1, prefix-sum 2',
+      }).code,
+    ).toBe('INVALID_NOTATION');
+    expect(
+      runError('fenwick-tree.prefix-sum', { from: '0.1 0.2', index: 2 }).code,
+    ).toBe('INVALID_NOTATION');
+    expect(
+      runError('fenwick-tree.update', { from: [1, 2], index: 1, delta: -0.1 })
+        .code,
+    ).toBe('INVALID_SHAPE');
+
+    // Valid large safe integers whose sums stay safe succeed and match across after re-run
+    const large = [1_000_000_000_000, -1_000_000_000_000, 5];
+    const chained = runOk('fenwick-tree', {
+      from: large,
+      ops: [
+        { op: 'update', index: 1, delta: 1_000_000_000_000 },
+        { op: 'prefix-sum', index: 3 },
+        { op: 'range-sum', l: 2, r: 3 },
+      ],
+    });
+    expect(chained.results).toEqual([
+      null,
+      1_000_000_000_005,
+      -999_999_999_995,
+    ]);
+    expect(Number.isSafeInteger(chained.results[1])).toBe(true);
+    expect(Number.isSafeInteger(chained.results[2])).toBe(true);
+    const rerunPrefix = runOk('fenwick-tree.prefix-sum', {
+      from: chained.after,
+      index: 3,
+    });
+    const rerunRange = runOk('fenwick-tree.range-sum', {
+      from: chained.after,
+      l: 2,
+      r: 3,
+    });
+    expect(rerunPrefix.results).toEqual([1_000_000_000_005]);
+    expect(rerunRange.results).toEqual([-999_999_999_995]);
   });
 
   it('executes verbatim Python listings in isolation and matches the recipe', () => {
@@ -401,6 +527,96 @@ describe('fenwick-tree', () => {
     expect(finalA).toEqual(run.after);
     const finalBit = drawnBit(stateOf(replay(run.document), 'BIT', 'array'));
     expect(finalBit).toEqual(['-', ...bitTail]);
+  });
+
+  it('executes standalone emitted range-sum, chained prefix+range, and guarded update Python listings in isolation', () => {
+    const buildPy = [
+      'def build(A):',
+      '    n = len(A)',
+      '    BIT = [0] * (n + 1)',
+      '    for i in range(1, n + 1):',
+      '        BIT[i] += A[i - 1]',
+      '        p = i + (i & -i)',
+      '        if p <= n:',
+      '            BIT[p] += BIT[i]',
+      '    return BIT',
+    ].join('\n');
+
+    // 1. Standalone fenwick-tree.range-sum emitted Python source (no prepended prefix_sum)
+    const standaloneRun = runOk('fenwick-tree.range-sum', {
+      from: [3, 2, -1, 6, 5, 4, -3, 3],
+      l: 3,
+      r: 6,
+    });
+    const standaloneRangePy = standaloneRun.document.sources!.find(
+      (s) => s.language === 'python',
+    )!.code;
+    const standaloneHarness = [
+      'import json',
+      standaloneRangePy,
+      buildPy,
+      'A = [3, 2, -1, 6, 5, 4, -3, 3]',
+      'BIT = build(A)',
+      'print(json.dumps([range_sum(BIT, 3, 6), range_sum(BIT, 1, 8), range_sum(BIT, 1, 1)]))',
+    ].join('\n');
+    const pyStandalone = spawnSync('python3', ['-I', '-c', standaloneHarness], {
+      encoding: 'utf8',
+    });
+    if (pyStandalone.error !== undefined) {
+      const code = (pyStandalone.error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' && !process.env['CI']) return;
+      throw pyStandalone.error;
+    }
+    expect(pyStandalone.status, pyStandalone.stderr).toBe(0);
+    expect(JSON.parse(pyStandalone.stdout)).toEqual([14, 19, 3]);
+
+    // 2. Chained sequence emitting BOTH prefix-sum and range-sum runs cleanly with no clash
+    const chainedRun = runOk('fenwick-tree', {
+      from: [3, 2, -1, 6],
+      ops: 'prefix-sum 2, range-sum 1 2',
+    });
+    const chainedPy = chainedRun.document.sources!.find(
+      (s) => s.language === 'python',
+    )!.code;
+    const chainedHarness = [
+      'import json',
+      chainedPy,
+      buildPy,
+      'BIT = build([3, 2, -1, 6])',
+      'print(json.dumps([prefix_sum(BIT, 2), range_sum(BIT, 1, 2), range_sum(BIT, 2, 4)]))',
+    ].join('\n');
+    const pyChained = spawnSync('python3', ['-I', '-c', chainedHarness], {
+      encoding: 'utf8',
+    });
+    expect(pyChained.status, pyChained.stderr).toBe(0);
+    expect(JSON.parse(pyChained.stdout)).toEqual([5, 5, 7]);
+    expect(chainedRun.results).toEqual([5, 5]);
+
+    // 3. Emitted update listing raises ValueError on i < 1 even under -O (PYTHONOPTIMIZE=1)
+    const updateRun = runOk('fenwick-tree.update', {
+      from: [3, 2, -1],
+      index: 1,
+      delta: 1,
+    });
+    const updatePy = updateRun.document.sources!.find(
+      (s) => s.language === 'python',
+    )!.code;
+    const guardHarness = [
+      updatePy,
+      buildPy,
+      'A = [3, 2, -1]',
+      'BIT = build(A)',
+      'for bad_i in (0, -1):',
+      '    try:',
+      '        update(BIT, A, len(A), bad_i, 1)',
+      '        raise RuntimeError(f"expected ValueError for i={bad_i}")',
+      '    except ValueError:',
+      '        pass',
+    ].join('\n');
+    const pyGuard = spawnSync('python3', ['-I', '-O', '-c', guardHarness], {
+      encoding: 'utf8',
+    });
+    expect(pyGuard.status, pyGuard.stderr).toBe(0);
   });
 
   it('agrees with the independent reference on random runs, composed and chained', () => {

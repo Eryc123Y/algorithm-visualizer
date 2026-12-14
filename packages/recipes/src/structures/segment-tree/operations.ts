@@ -4,9 +4,10 @@
  *
  * Every node carries its range annotation (`[lo,hi]` or `[lo]`) from the first
  * step via `afterFirstStep`. Traversal edges use `markEdge` (`selected` /
- * `rejected`), covered segments use `settle`, and `A` highlights the active
- * query range or updated cell. Stale edge marks from an earlier operation in a
- * sequence are cleared on the first step of the next operation.
+ * `rejected`), covered segments use clearable `group` marks, and `A`
+ * highlights the active query range or updated cell. Stale edge and group
+ * marks from an earlier operation in a sequence are cleared on the first step
+ * of the next operation.
  */
 import type { Handle } from '../../recorder.ts';
 import type { Applied, Sides } from '../../structure.ts';
@@ -18,6 +19,7 @@ import {
   withUpdatedValue,
   type SegTreeState,
 } from './model.ts';
+import { assertSafeInt, checkedAdd } from './notation.ts';
 
 export type On = Handle<'tree'>;
 
@@ -32,12 +34,14 @@ export function clearPointers(on: On, sides: Sides): void {
 }
 
 /**
- * Ensures range annotations exist on every node and clears edge marks left by
- * a previous operation on the first step of the current operation.
+ * Ensures range annotations exist on every node and clears edge and covered-
+ * node group marks left by a previous operation on the first step of the
+ * current operation.
  */
 function prepareTrace(s: SegTreeState, trace: Trace, on: On): Trace {
   return afterFirstStep(trace, () => {
     for (const id of s.markedEdges) on.markEdge({ node: id, mark: null });
+    for (const id of s.coveredNodes) on.group({ node: id, group: null });
     for (const [id, n] of s.nodes)
       on.annotate({ node: id, text: rangeNote(n.lo, n.hi) });
   });
@@ -63,14 +67,13 @@ function checkRange(l: number, r: number, n: number): void {
     );
 }
 
-/** Validates a 0-based index and finite replacement value for point update. */
+/** Validates a 0-based index and safe-integer replacement value for point update. */
 function checkUpdate(index: number, value: number, n: number): void {
   if (!Number.isInteger(index) || index < 0 || index >= n)
     throw new RangeError(
       `Index ${index} is out of range for an array of length ${n} (0 to ${n - 1})`,
     );
-  if (!Number.isFinite(value))
-    throw new RangeError(`Update value must be a finite number, not ${value}`);
+  assertSafeInt(value, 'Update value');
 }
 
 /** Computes the range sum over `[l, r]` by decomposing into covered segments. */
@@ -135,7 +138,7 @@ export function query(
         markedEdges.add(id);
       }
       on.pointer({ name: 'v', node: isRoot ? null : id })
-        .settle({ node: id })
+        .group({ node: id, group: 0 })
         .highlight({ nodes: [id] });
       A?.highlight({ indices: indicesIn(lo, hi) });
       return sum;
@@ -159,7 +162,7 @@ export function query(
 
     const leftSum = visit(left!);
     const rightSum = visit(right!);
-    const total = leftSum + rightSum;
+    const total = checkedAdd(leftSum, rightSum);
     const isRoot = parent === null;
     marked.step(
       'combine',
@@ -187,7 +190,7 @@ export function query(
 
   const total = visit(s.root);
   return {
-    state: { ...s, markedEdges },
+    state: { ...s, markedEdges, coveredNodes: new Set(covered) },
     result: total,
   };
 }
@@ -260,7 +263,7 @@ export function update(
 
     const leftSum = goLeft ? descend(left!) : nodeOf(s, left!).sum;
     const rightSum = goLeft ? nodeOf(s, right!).sum : descend(right!);
-    const newSum = leftSum + rightSum;
+    const newSum = checkedAdd(leftSum, rightSum);
     marked.step(
       'pull',
       {

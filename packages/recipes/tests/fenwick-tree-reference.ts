@@ -4,28 +4,36 @@
  */
 import type { ArrayState } from '@algomotion/core';
 
+import {
+  assertSafeInt,
+  checkedAdd,
+  checkedSub,
+} from '../src/structures/segment-tree/notation.ts';
+
 export class RefFenwickTree {
   readonly values: number[];
 
   constructor(initial: readonly number[]) {
-    this.values = [...initial];
+    this.values = initial.map((v, i) =>
+      assertSafeInt(v, `Value at index ${i}`),
+    );
   }
 
   /** 1-based prefix sum of elements `1..index`. */
   prefixSum(index: number): number {
     let total = 0;
-    for (let i = 0; i < index; i++) total += this.values[i]!;
+    for (let i = 0; i < index; i++) total = checkedAdd(total, this.values[i]!);
     return total;
   }
 
   /** 1-based point add at `index`. */
   update(index: number, delta: number): void {
-    this.values[index - 1] = this.values[index - 1]! + delta;
+    this.values[index - 1] = checkedAdd(this.values[index - 1]!, delta);
   }
 
   /** 1-based closed range sum `[l, r]`. */
   rangeSum(l: number, r: number): number {
-    return this.prefixSum(r) - this.prefixSum(l - 1);
+    return checkedSub(this.prefixSum(r), this.prefixSum(l - 1));
   }
 
   /** Independently computed expected `BIT` array (`'-'` at 0, sums at `1..n`). */
@@ -35,7 +43,8 @@ export class RefFenwickTree {
     for (let i = 1; i <= n; i++) {
       const lb = i & -i;
       let sum = 0;
-      for (let k = i - lb + 1; k <= i; k++) sum += this.values[k - 1]!;
+      for (let k = i - lb + 1; k <= i; k++)
+        sum = checkedAdd(sum, this.values[k - 1]!);
       bit.push(sum);
     }
     return bit;

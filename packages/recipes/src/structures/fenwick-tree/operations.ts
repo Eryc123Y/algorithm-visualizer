@@ -10,6 +10,11 @@ import type { Handle } from '../../recorder.ts';
 import type { Applied, Sides } from '../../structure.ts';
 import type { Trace } from '../../trace.ts';
 import {
+  assertSafeInt,
+  checkedAdd,
+  checkedSub,
+} from '../segment-tree/notation.ts';
+import {
   coveredRange,
   formatBinary,
   lowbit,
@@ -73,7 +78,7 @@ export function prefixSum(
     const bin = formatBinary(i, width);
     const val = s.bit[i]!;
     const next = i - lb;
-    total += val;
+    total = checkedAdd(total, val);
     visited.push(i);
     trace.step(
       'step',
@@ -116,14 +121,14 @@ export function update(
 ): Applied<FenwickState> {
   const n = s.values.length;
   checkIndex(index, n);
-  if (!Number.isFinite(delta))
-    throw new RangeError(`Delta must be a finite number, not ${delta}`);
+  assertSafeInt(delta, 'Delta');
 
   const A = sides['A'] as Handle<'array'> | undefined;
   const bits = sides['bits'] as Handle<'table'> | undefined;
   const width = Math.max(1, n.toString(2).length);
   const oldA = s.values[index - 1]!;
-  const newA = oldA + delta;
+  const newA = checkedAdd(oldA, delta);
+  const nextState = withPointAdd(s, index, delta);
   const sign = delta >= 0 ? `+ ${delta}` : `- ${Math.abs(delta)}`;
 
   trace.step(
@@ -138,7 +143,6 @@ export function update(
   A?.set({ index: index - 1, value: newA }).highlight({ indices: [index - 1] });
 
   const touched: number[] = [];
-  const nextState = withPointAdd(s, index, delta);
 
   for (let i = index; i <= n;) {
     const lb = lowbit(i);
@@ -203,7 +207,7 @@ export function rangeSum(
     const bin = formatBinary(i, width);
     const val = s.bit[i]!;
     const next = i - lb;
-    right += val;
+    right = checkedAdd(right, val);
     rightVisited.push(i);
     trace.step(
       'prefix-r',
@@ -242,7 +246,7 @@ export function rangeSum(
       const bin = formatBinary(i, width);
       const val = s.bit[i]!;
       const next = i - lb;
-      left += val;
+      left = checkedAdd(left, val);
       leftVisited.push(i);
       trace.step(
         'prefix-l',
@@ -265,7 +269,7 @@ export function rangeSum(
     }
   }
 
-  const total = right - left;
+  const total = checkedSub(right, left);
   const touched = [...new Set([...rightVisited, ...leftVisited])];
   trace.step(
     'subtract',

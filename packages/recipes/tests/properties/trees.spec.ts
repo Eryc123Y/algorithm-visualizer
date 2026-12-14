@@ -9,11 +9,11 @@
  * tests/properties/trees.spec.ts`.
  */
 import fc from 'fast-check';
-import { expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { fenwickProblems, RefFenwickTree } from '../fenwick-tree-reference.ts';
-import { runOk, stateOf } from '../helpers.ts';
-import { recipe } from '../recipe-properties.ts';
+import { runError, runOk, stateOf } from '../helpers.ts';
+import { recipe, runs, TIMEOUT } from '../recipe-properties.ts';
 import {
   RefSegmentTree,
   segmentTreeProblems,
@@ -249,13 +249,15 @@ recipe(
     for (const o of ops) {
       if (o.op === 'update') ref.update(o.index, o.value);
     }
-    expect(
-      segmentTreeProblems(stateOf(trace, 'tree', 'tree'), ref.values),
-    ).toEqual([]);
+    const tree = stateOf(trace, 'tree', 'tree');
+    expect(segmentTreeProblems(tree, ref.values)).toEqual([]);
+    expect(tree.marks.settled).toEqual([]);
+    for (const node of tree.data.nodes)
+      expect(Number.isSafeInteger(node.value)).toBe(true);
     expect(stateOf(trace, 'A', 'array').data.map((e) => e.value)).toEqual(
       ref.values,
     );
-    expect(stateOf(trace, 'tree', 'tree').marks.pointers).toEqual({});
+    expect(tree.marks.pointers).toEqual({});
   },
 );
 
@@ -314,12 +316,129 @@ recipe(
     for (const o of ops) {
       if (o.op === 'update') ref.update(o.index, o.delta);
     }
-    expect(fenwickProblems(stateOf(trace, 'BIT', 'array'), ref.values)).toEqual(
-      [],
-    );
+    const bit = stateOf(trace, 'BIT', 'array');
+    expect(fenwickProblems(bit, ref.values)).toEqual([]);
+    for (const cell of bit.data.slice(1))
+      expect(Number.isSafeInteger(cell.value)).toBe(true);
     expect(stateOf(trace, 'A', 'array').data.map((e) => e.value)).toEqual(
       ref.values,
     );
-    expect(stateOf(trace, 'BIT', 'array').marks.pointers).toEqual({});
+    expect(bit.marks.pointers).toEqual({});
   },
 );
+
+describe('segment-tree and fenwick-tree safe-integer properties', () => {
+  it(
+    'matches references exactly on large safe integers and agrees between chained runs and after-re-runs',
+    () => {
+      const largeVal = fc.integer({
+        min: -1_000_000_000_000,
+        max: 1_000_000_000_000,
+      });
+      fc.assert(
+        fc.property(
+          fc.array(largeVal, { minLength: 1, maxLength: 10 }),
+          fc.array(
+            fc.record({
+              a: fc.nat(9),
+              b: fc.nat(9),
+              delta: largeVal,
+              isUpdate: fc.boolean(),
+            }),
+            { minLength: 1, maxLength: 5 },
+          ),
+          (init, raw) => {
+            const n = init.length;
+            const segRef = new RefSegmentTree(init);
+            const fwRef = new RefFenwickTree(init);
+            const segOps: Record<string, unknown>[] = [];
+            const fwOps: Record<string, unknown>[] = [];
+            const segExpected: (number | null)[] = [];
+            const fwExpected: (number | null)[] = [];
+            for (const c of raw) {
+              if (c.isUpdate) {
+                const idx = c.a % n;
+                segOps.push({ op: 'update', index: idx, value: c.delta });
+                segRef.update(idx, c.delta);
+                segExpected.push(null);
+
+                fwOps.push({ op: 'update', index: idx + 1, delta: c.delta });
+                fwRef.update(idx + 1, c.delta);
+                fwExpected.push(null);
+              } else {
+                const i1 = c.a % n;
+                const i2 = c.b % n;
+                const l = Math.min(i1, i2);
+                const r = Math.max(i1, i2);
+                segOps.push({ op: 'query', l, r });
+                segExpected.push(segRef.query(l, r));
+
+                fwOps.push({ op: 'range-sum', l: l + 1, r: r + 1 });
+                fwExpected.push(fwRef.rangeSum(l + 1, r + 1));
+              }
+            }
+            const segRun = runOk('segment-tree', { from: init, ops: segOps });
+            expect(segRun.results).toEqual(segExpected);
+            expect(segRun.after).toEqual(segRef.values);
+            const segAfterQuery = runOk('segment-tree.query', {
+              from: segRun.after,
+              l: 0,
+              r: n - 1,
+            });
+            expect(segAfterQuery.results).toEqual([segRef.query(0, n - 1)]);
+            expect(Number.isSafeInteger(segAfterQuery.results[0])).toBe(true);
+
+            const fwRun = runOk('fenwick-tree', { from: init, ops: fwOps });
+            expect(fwRun.results).toEqual(fwExpected);
+            expect(fwRun.after).toEqual(fwRef.values);
+            const fwAfterRange = runOk('fenwick-tree.range-sum', {
+              from: fwRun.after,
+              l: 1,
+              r: n,
+            });
+            expect(fwAfterRange.results).toEqual([fwRef.rangeSum(1, n)]);
+            expect(Number.isSafeInteger(fwAfterRange.results[0])).toBe(true);
+          },
+        ),
+        { numRuns: runs },
+      );
+    },
+    TIMEOUT,
+  );
+
+  it('rejects safe-integer overflow and float inputs cleanly across both structures', () => {
+    const M = Number.MAX_SAFE_INTEGER;
+    expect(
+      runError('segment-tree.query', { from: [M, 2, -M], l: 0, r: 2 }).code,
+    ).toBe('INVALID_ARGUMENT');
+    expect(
+      runError('fenwick-tree.range-sum', { from: [M, 2], l: 2, r: 2 }).code,
+    ).toBe('INVALID_ARGUMENT');
+    expect(
+      runError('fenwick-tree', {
+        from: [M, 2],
+        ops: `update 1 ${-M}, prefix-sum 2`,
+      }).code,
+    ).toBe('INVALID_ARGUMENT');
+    expect(
+      runError('fenwick-tree', {
+        from: [0.1, 0.2],
+        ops: 'update 1 -0.1, prefix-sum 2',
+      }).code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('segment-tree.query', {
+        from: [Number.MAX_VALUE, Number.MAX_VALUE],
+        l: 0,
+        r: 1,
+      }).code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('fenwick-tree.update', {
+        from: [1, 2],
+        index: 1,
+        delta: Number.MAX_VALUE,
+      }).code,
+    ).toBe('INVALID_SHAPE');
+  });
+});

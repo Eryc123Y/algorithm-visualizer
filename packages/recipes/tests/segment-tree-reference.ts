@@ -4,21 +4,28 @@
  */
 import type { TreeState } from '@algomotion/core';
 
+import {
+  assertSafeInt,
+  checkedAdd,
+} from '../src/structures/segment-tree/notation.ts';
+
 export class RefSegmentTree {
   readonly values: number[];
 
   constructor(initial: readonly number[]) {
-    this.values = [...initial];
+    this.values = initial.map((v, i) =>
+      assertSafeInt(v, `Value at index ${i}`),
+    );
   }
 
   query(l: number, r: number): number {
     let total = 0;
-    for (let i = l; i <= r; i++) total += this.values[i]!;
+    for (let i = l; i <= r; i++) total = checkedAdd(total, this.values[i]!);
     return total;
   }
 
   update(index: number, value: number): void {
-    this.values[index] = value;
+    this.values[index] = assertSafeInt(value, 'Update value');
   }
 }
 
@@ -80,7 +87,7 @@ export function segmentTreeProblems(
       problems.push(`node ${id} has only one child`);
       return val;
     }
-    const expected = check(left) + check(right);
+    const expected = checkedAdd(check(left), check(right));
     if (val !== expected)
       problems.push(`node ${id} holds ${val}, expected ${expected}`);
     return val;

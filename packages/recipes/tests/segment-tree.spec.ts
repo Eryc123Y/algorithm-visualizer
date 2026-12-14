@@ -19,7 +19,10 @@ import {
   SEG_QUERY,
   SEG_UPDATE,
 } from '../src/structures/segment-tree/listings.ts';
-import { parseBoundedNumbers } from '../src/structures/segment-tree/notation.ts';
+import {
+  MAX_TEXT,
+  parseBoundedNumbers,
+} from '../src/structures/segment-tree/notation.ts';
 import {
   checkOperations,
   fuzz,
@@ -48,6 +51,9 @@ function checkNoDanglingMarks(trace: Trace): void {
     }
     for (const id of tree.marks.settled)
       expect(live.has(id), `frame ${f} dangling settled ${id}`).toBe(true);
+    expect(tree.marks.settled, `frame ${f} unexpected settled`).toEqual([]);
+    for (const id of Object.keys(tree.marks.groups))
+      expect(live.has(id), `frame ${f} dangling group ${id}`).toBe(true);
     for (const id of tree.marks.highlight)
       expect(live.has(id), `frame ${f} dangling highlight ${id}`).toBe(true);
     for (const id of Object.keys(tree.marks.edgeMarks)) {
@@ -317,13 +323,158 @@ describe('segment-tree', () => {
           string,
           unknown
         >[];
+        const str = fromBranches.find((b) => b['type'] === 'string')!;
+        expect(str).toBeDefined();
+        expect(str['maxLength']).toBe(MAX_TEXT);
         const arr = fromBranches.find((b) => b['type'] === 'array')!;
         expect(arr).toBeDefined();
         expect(arr['minItems']).toBe(1);
         expect(arr['maxItems']).toBe(MAX_SIZE);
-        expect(arr['items']).toEqual({ type: 'number' });
+        expect(arr['items']).toEqual({
+          type: 'integer',
+          minimum: Number.MIN_SAFE_INTEGER,
+          maximum: Number.MAX_SAFE_INTEGER,
+        });
+        if (id === 'segment-tree.update') {
+          expect(props['value']!['type']).toBe('integer');
+          expect(props['value']!['minimum']).toBe(Number.MIN_SAFE_INTEGER);
+          expect(props['value']!['maximum']).toBe(Number.MAX_SAFE_INTEGER);
+        }
       }
     }
+  });
+
+  it('clears covered-node marks and leaves zero settled marks across chained operations', () => {
+    // Chained query 0 0, query 1 1 on [1, 2]
+    const chainedQueries = runOk('segment-tree', {
+      from: [1, 2],
+      ops: 'query 0 0, query 1 1',
+    });
+    expect(chainedQueries.results).toEqual([1, 2]);
+    const qTrace = replay(chainedQueries.document);
+    checkNoDanglingMarks(qTrace);
+
+    let sawN2Grouped = false;
+    for (let f = 0; f <= qTrace.length; f++) {
+      const tree = stateOf(qTrace, 'tree', 'tree', f);
+      expect(tree.marks.settled).toEqual([]);
+      if (tree.marks.groups['n2'] === 0) sawN2Grouped = true;
+    }
+    expect(sawN2Grouped).toBe(true);
+
+    const finalQ = stateOf(qTrace, 'tree', 'tree');
+    expect(finalQ.marks.settled).toEqual([]);
+    expect(finalQ.marks.edgeMarks).toEqual({
+      n2: 'rejected',
+      n3: 'selected',
+    });
+    expect(finalQ.marks.groups).toEqual({ n3: 0 });
+    expect(finalQ.marks.groups['n2']).toBeUndefined();
+
+    // Query followed by update clears all covered-node marks
+    const queryThenUpdate = runOk('segment-tree', {
+      from: [1, 2],
+      ops: 'query 0 0, update 1 5',
+    });
+    expect(queryThenUpdate.results).toEqual([1, null]);
+    expect(queryThenUpdate.after).toEqual([1, 5]);
+    const quTrace = replay(queryThenUpdate.document);
+    checkNoDanglingMarks(quTrace);
+    const finalQU = stateOf(quTrace, 'tree', 'tree');
+    expect(finalQU.marks.settled).toEqual([]);
+    expect(finalQU.marks.groups).toEqual({});
+  });
+
+  it('enforces exact safe-integer contract and overflow protection', () => {
+    const M = Number.MAX_SAFE_INTEGER;
+
+    // Sum overflow during build: [M, 2, -M] must not silently drift to 1
+    const buildOverflow = runError('segment-tree.query', {
+      from: [M, 2, -M],
+      l: 0,
+      r: 2,
+    });
+    expect(buildOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(buildOverflow.message).toMatch(/safe integer/i);
+
+    // Sum overflow during query combine (build sums stay 0, query [1, 2] adds M + M)
+    const queryOverflow = runError('segment-tree.query', {
+      from: [-M, M, M, -M],
+      l: 1,
+      r: 2,
+    });
+    expect(queryOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(queryOverflow.message).toMatch(/safe integer/i);
+
+    // Sum overflow during point update
+    const updateOverflow = runError('segment-tree.update', {
+      from: [M, 0],
+      index: 1,
+      value: 1,
+    });
+    expect(updateOverflow.code).toBe('INVALID_ARGUMENT');
+    expect(updateOverflow.message).toMatch(/safe integer/i);
+
+    // Number.MAX_VALUE rejected cleanly at schema validation (never Infinity / INVALID_ACTION)
+    expect(
+      runError('segment-tree.query', {
+        from: [Number.MAX_VALUE, Number.MAX_VALUE],
+        l: 0,
+        r: 1,
+      }).code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('segment-tree.update', {
+        from: [1, 2],
+        index: 0,
+        value: Number.MAX_VALUE,
+      }).code,
+    ).toBe('INVALID_SHAPE');
+
+    // Floating-point inputs rejected across array, notation string, and update value
+    expect(
+      runError('segment-tree.query', { from: [0.1, 0.2], l: 0, r: 1 }).code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('segment-tree.query', { from: '0.1 0.2', l: 0, r: 1 }).code,
+    ).toBe('INVALID_NOTATION');
+    expect(
+      runError('segment-tree.update', { from: [1, 2], index: 0, value: 0.5 })
+        .code,
+    ).toBe('INVALID_SHAPE');
+    expect(
+      runError('segment-tree', {
+        from: [1, 2],
+        ops: 'update 0 0.5, query 0 1',
+      }).code,
+    ).toBe('INVALID_NOTATION');
+    expect(() =>
+      parseBoundedNumbers('9007199254740992 1', 'A segment tree'),
+    ).toThrow(/safe integer/i);
+    expect(() =>
+      parseBoundedNumbers(
+        '9007199254740991.0000000000000001',
+        'A segment tree',
+      ),
+    ).toThrow(/integer/i);
+
+    // Valid large safe integers whose sums stay safe succeed and match across after re-run
+    const large = [1_000_000_000_000, -1_000_000_000_000, 5];
+    const chained = runOk('segment-tree', {
+      from: large,
+      ops: [
+        { op: 'update', index: 0, value: 2_000_000_000_000 },
+        { op: 'query', l: 0, r: 2 },
+      ],
+    });
+    expect(chained.results).toEqual([null, 1_000_000_000_005]);
+    expect(Number.isSafeInteger(chained.results[1])).toBe(true);
+    const rerun = runOk('segment-tree.query', {
+      from: chained.after,
+      l: 0,
+      r: 2,
+    });
+    expect(rerun.results).toEqual([1_000_000_000_005]);
   });
 
   it('executes verbatim Python listings in isolation and matches the recipe', () => {

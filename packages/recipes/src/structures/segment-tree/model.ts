@@ -1,6 +1,6 @@
 /**
  * Pure immutable model for a recursive sum segment tree over an array of
- * `n` finite numbers (`1 <= n <= MAX_SIZE`).
+ * `n` safe integers (`1 <= n <= MAX_SIZE`).
  *
  * Node `v` (1-based heap-style index, id `n${v}`) covers closed 0-based
  * interval `[lo, hi]` with `mid = (lo + hi) >> 1`. Internal nodes split into
@@ -8,6 +8,7 @@
  * (`[mid + 1, hi]`). The tree has exactly `2 * n - 1` nodes.
  */
 import { MAX_SIZE } from '../../structure.ts';
+import { assertSafeInt, checkedAdd } from './notation.ts';
 
 export interface SegNode {
   readonly id: string;
@@ -26,6 +27,8 @@ export interface SegTreeState {
   readonly nodes: ReadonlyMap<string, SegNode>;
   /** Non-root node ids whose incoming edge was marked in the last operation. */
   readonly markedEdges: ReadonlySet<string>;
+  /** Node ids grouped as covered segments in the last query. */
+  readonly coveredNodes: ReadonlySet<string>;
 }
 
 /** Formats a node's range annotation concisely so notes stay clear of edges. */
@@ -50,8 +53,7 @@ export function buildSegTree(values: readonly number[]): SegTreeState {
       `A segment tree holds at most ${MAX_SIZE} values, not ${values.length}`,
     );
   for (let i = 0; i < values.length; i++) {
-    if (!Number.isFinite(values[i]))
-      throw new RangeError(`Value at index ${i} must be a finite number`);
+    assertSafeInt(values[i]!, `Value at index ${i}`);
   }
   const copy = [...values];
   const nodes = new Map<string, SegNode>();
@@ -85,7 +87,7 @@ export function buildSegTree(values: readonly number[]): SegTreeState {
       v,
       lo,
       hi,
-      sum: left.sum + right.sum,
+      sum: checkedAdd(left.sum, right.sum),
       left: left.id,
       right: right.id,
       parent,
@@ -100,6 +102,7 @@ export function buildSegTree(values: readonly number[]): SegTreeState {
     root: root.id,
     nodes,
     markedEdges: new Set(),
+    coveredNodes: new Set(),
   };
 }
 
@@ -122,7 +125,9 @@ export function withUpdatedValue(
   index: number,
   value: number,
   markedEdges: ReadonlySet<string>,
+  coveredNodes: ReadonlySet<string> = new Set(),
 ): SegTreeState {
+  assertSafeInt(value, 'Update value');
   const values = s.values.map((v, k) => (k === index ? value : v));
   const nodes = new Map(s.nodes);
 
@@ -136,17 +141,17 @@ export function withUpdatedValue(
     if (index <= mid) {
       const leftSum = updateNode(n.left!);
       const rightSum = nodes.get(n.right!)!.sum;
-      const sum = leftSum + rightSum;
+      const sum = checkedAdd(leftSum, rightSum);
       nodes.set(id, { ...n, sum });
       return sum;
     }
     const leftSum = nodes.get(n.left!)!.sum;
     const rightSum = updateNode(n.right!);
-    const sum = leftSum + rightSum;
+    const sum = checkedAdd(leftSum, rightSum);
     nodes.set(id, { ...n, sum });
     return sum;
   }
 
   updateNode(s.root);
-  return { values, root: s.root, nodes, markedEdges };
+  return { values, root: s.root, nodes, markedEdges, coveredNodes };
 }
