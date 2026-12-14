@@ -1,0 +1,19 @@
+{
+  "description": "A skipList structure needs protocol 1.2 and is refused in a 1.0 document (ADR 0047).",
+  "input": {
+    "version": "1.0",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3
+      }
+    },
+    "steps": []
+  },
+  "expectedErrors": [
+    {
+      "code": "VERSION_TOO_OLD",
+      "path": "$.version"
+    }
+  ]
+}

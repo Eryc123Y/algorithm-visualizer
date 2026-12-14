@@ -11,10 +11,17 @@
 import fc from 'fast-check';
 import { expect } from 'vitest';
 
-import { LRU_MAX_CAPACITY, type LruCacheFrom } from '../../src/index.ts';
+import {
+  LRU_MAX_CAPACITY,
+  SKIP_LIST_MAX_LEVEL,
+  skipListDefaultHeight,
+  type LruCacheFrom,
+  type SkipListFrom,
+} from '../../src/index.ts';
 import { runOk, stateOf } from '../helpers.ts';
 import { lruCacheProblems, RefLruCache } from '../lru-cache-reference.ts';
 import { recipe } from '../recipe-properties.ts';
+import { RefSkipList, skipListStateProblems } from '../skip-list-reference.ts';
 import { numberArrays, strings, isBalanced } from './shared.ts';
 
 // ---------------------------------------------------------------------------
@@ -123,6 +130,114 @@ recipe(
         ref.entries(),
         capacity,
       ),
+    ).toEqual([]);
+  },
+);
+
+const skipKey = fc.integer({ min: -30, max: 30 });
+
+recipe(
+  'skip-list',
+  fc.integer({ min: 1, max: SKIP_LIST_MAX_LEVEL }).chain((maxLevel) =>
+    fc.record({
+      maxLevel: fc.constant(maxLevel),
+      towers: fc
+        .uniqueArray(skipKey, { minLength: 0, maxLength: 10 })
+        .chain((keys) =>
+          fc
+            .array(fc.integer({ min: 1, max: maxLevel }), {
+              minLength: keys.length,
+              maxLength: keys.length,
+            })
+            .map((heights) =>
+              keys.map((k, i): [number, number] => [k, heights[i]!]),
+            ),
+        ),
+      ops: fc.array(
+        fc.oneof(
+          fc.record({ op: fc.constant('search' as const), key: skipKey }),
+          fc.record({
+            op: fc.constant('insert' as const),
+            key: skipKey,
+            height: fc.option(fc.integer({ min: 1, max: maxLevel }), {
+              nil: undefined,
+            }),
+          }),
+          fc.record({ op: fc.constant('delete' as const), key: skipKey }),
+        ),
+        { minLength: 1, maxLength: 8 },
+      ),
+    }),
+  ),
+  ({ maxLevel, towers, ops }, locale) => {
+    const from: SkipListFrom = { maxLevel, towers };
+    const cleanOps = ops.map((o) =>
+      o.op === 'insert' && o.height === undefined
+        ? { op: 'insert' as const, key: o.key }
+        : o,
+    );
+    return runOk('skip-list', { from, ops: cleanOps }, locale).document;
+  },
+  (trace, { maxLevel, towers, ops }) => {
+    const ref = new RefSkipList(maxLevel, towers);
+    const from: SkipListFrom = { maxLevel, towers };
+    const cleanOps = ops.map((o) =>
+      o.op === 'insert' && o.height === undefined
+        ? { op: 'insert' as const, key: o.key }
+        : o,
+    );
+
+    // Chained single-op equivalence + reference equivalence + determinism.
+    const seq1 = runOk('skip-list', { from, ops: cleanOps });
+    const seq2 = runOk('skip-list', { from, ops: cleanOps });
+    expect(seq2.document).toEqual(seq1.document);
+
+    let chainedFrom: unknown = from;
+    const expectedResults: unknown[] = [];
+    for (const o of cleanOps) {
+      const before = ref.towers();
+      if (o.op === 'search') {
+        const res = ref.search(o.key);
+        expectedResults.push(res);
+        const step = runOk('skip-list.search', {
+          from: chainedFrom,
+          key: o.key,
+        });
+        expect(step.results).toEqual([res]);
+        chainedFrom = step.after;
+      } else if (o.op === 'insert') {
+        const h =
+          'height' in o && o.height !== undefined
+            ? o.height
+            : skipListDefaultHeight(o.key, maxLevel);
+        const inserted = ref.insert(o.key, h);
+        expectedResults.push(null);
+        const step = runOk('skip-list.insert', {
+          from: chainedFrom,
+          key: o.key,
+          ...('height' in o && o.height !== undefined
+            ? { height: o.height }
+            : {}),
+        });
+        if (!inserted) expect(ref.towers()).toEqual(before);
+        chainedFrom = step.after;
+      } else {
+        const deleted = ref.delete(o.key);
+        expectedResults.push(null);
+        const step = runOk('skip-list.delete', {
+          from: chainedFrom,
+          key: o.key,
+        });
+        if (!deleted) expect(ref.towers()).toEqual(before);
+        chainedFrom = step.after;
+      }
+    }
+
+    expect(seq1.results).toEqual(expectedResults);
+    expect(seq1.after).toEqual(chainedFrom);
+    expect(seq1.after).toEqual({ maxLevel, towers: ref.towers() });
+    expect(
+      skipListStateProblems(stateOf(trace, 'S', 'skipList'), ref.towers()),
     ).toEqual([]);
   },
 );

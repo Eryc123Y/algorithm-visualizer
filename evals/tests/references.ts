@@ -491,4 +491,18 @@ export const references: Readonly<Record<string, () => VisualizationInput>> = {
       ]),
       root: 'A',
     }),
+  'skip-list-insert': () =>
+    moduleDocument('skip-list.insert', {
+      from: {
+        maxLevel: 3,
+        towers: [
+          [10, 1],
+          [20, 3],
+          [30, 1],
+          [40, 2],
+        ],
+      },
+      key: 25,
+      height: 2,
+    }),
 };

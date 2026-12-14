@@ -4,10 +4,11 @@
  * not. Everything is written in canonical form (explicit ids, numeric
  * slots), so actions can be applied as written.
  */
-import type {
-  StructureDecl,
-  StructureKindName,
-  TargetedAction,
+import {
+  SKIP_LIST_HEAD,
+  type StructureDecl,
+  type StructureKindName,
+  type TargetedAction,
 } from '@algomotion/spec';
 
 import type {
@@ -24,6 +25,7 @@ import type {
 } from '../../src/index.ts';
 import { btreeAction, btreeDecl } from './btree-model.ts';
 import { planeAction, planeDecl } from './plane-model.ts';
+import { skipListAction, skipListDecl } from './skip-list-model.ts';
 import type { Dice } from './random.ts';
 
 type Fields = Record<string, unknown>;
@@ -123,6 +125,8 @@ export function declaration(kind: StructureKindName, r: Dice): StructureDecl {
       return btreeDecl(r, label);
     case 'plane':
       return planeDecl(r, label);
+    case 'skipList':
+      return skipListDecl(r, label);
     case 'priorityQueue':
       return {
         kind,
@@ -246,6 +250,8 @@ export function action(entry: KindedState, r: Dice): Fields {
       return btreeAction(entry.state, r);
     case 'plane':
       return planeAction(entry.state, r);
+    case 'skipList':
+      return skipListAction(entry.state, r);
   }
 }
 
@@ -681,6 +687,8 @@ export function declIds(decl: StructureDecl): string[] {
       return decl.nodes.flatMap((n) => [n.id, ...ids(n.keys)]);
     case 'plane':
       return [...ids(decl.points), ...ids(decl.segments ?? [])];
+    case 'skipList':
+      return [SKIP_LIST_HEAD, ...ids(decl.nodes)];
   }
 }
 

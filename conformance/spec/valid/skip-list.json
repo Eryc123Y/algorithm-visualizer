@@ -1,0 +1,57 @@
+{
+  "description": "Protocol 1.2 (ADR 0047): a skipList declaration with written and generated ids, and an insert with a bare value that receives the next free e-id.",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [
+          { "value": 10, "height": 1 },
+          { "id": "e0", "value": 20, "height": 3 },
+          { "value": 30, "height": 1 }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "insert",
+            "index": 3,
+            "element": 40,
+            "height": 2
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [
+          { "id": "e1", "value": 10, "height": 1 },
+          { "id": "e0", "value": 20, "height": 3 },
+          { "id": "e2", "value": 30, "height": 1 }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "insert",
+            "index": 3,
+            "element": { "id": "e3", "value": 40 },
+            "height": 2
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # @algomotion/spec
 
-The algomotion document format: the Zod schemas and TypeScript types of protocol 1.0 and 1.1, which adds B+ trees (ADR 0046), the parser that checks a document and expands its shorthands, and the JSON Schema. Every other algomotion package reads documents through it.
+The algomotion document format: the Zod schemas and TypeScript types of protocol 1.0, 1.1 (B+ trees, ADR 0046) and 1.2 (skip lists, ADR 0047), the parser that checks a document and expands its shorthands, and the JSON Schema. Every other algomotion package reads documents through it.
 
 A document declares structures, such as an array or a graph, and a timeline of steps, each applying actions such as `compare` or `swap`. The [document guide](https://algomotion.turing2234.com/guide/documents/) describes the format.
 
@@ -63,8 +63,8 @@ import schema from '@algomotion/spec/visualization.schema.json' with { type: 'js
 
 ## Also here
 
-- `PROTOCOL_VERSION` (`'1.1'`, the newest version read), `minimumVersion`, which gives the oldest version that holds what a document uses (`'1.1'` only with a B+ tree field), and `upgradeDocument`. A 1.x version only adds to the protocol, and documents that say a 0.x version are read as 1.0.
-- `kinds` and `kindNames`: the eleven structure kinds, from `array` to `plane`, and their actions.
+- `PROTOCOL_VERSION` (`'1.2'`, the newest version read), `minimumVersion`, which gives the oldest version that holds what a document uses (`'1.2'` with a skip list, `'1.1'` with a B+ tree field), and `upgradeDocument`. A 1.x version only adds to the protocol, and documents that say a 0.x version are read as 1.0.
+- `kinds` and `kindNames`: the twelve structure kinds, from `array` to `skipList`, and their actions.
 - Share links: `shareLink(base, content)`, `shareFragment` and `readShareFragment` write and read a document, or an algorithm and its input, in the fragment of a player page's address ([ADR 0040](https://github.com/Eryc123Y/algorithm-visualizer/blob/main/docs/adr/0040-share-links.md)).
 - Locales: `LOCALES` (`'en'` and `'zh'`) and `localeOf(tag)`, which maps a BCP 47 tag such as `zh-Hans` to one ([ADR 0045](https://github.com/Eryc123Y/algorithm-visualizer/blob/main/docs/adr/0045-chinese-in-the-product.md)). The protocol has no language field: a document is in the language it was written in.
 - `ok`, `err` and `Result`, the `{ ok, value }` or `{ ok, error }` form in which the algomotion packages return what can fail.
@@ -72,7 +72,7 @@ import schema from '@algomotion/spec/visualization.schema.json' with { type: 'js
 ## Related packages
 
 - [`@algomotion/core`](https://www.npmjs.com/package/@algomotion/core) replays a document and lays out its frames.
-- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes) writes documents: ready-made runs of 166 algorithms, and a typed recorder.
+- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes) writes documents: ready-made runs of 170 algorithms, and a typed recorder.
 - [`@algomotion/svg`](https://www.npmjs.com/package/@algomotion/svg) and [`@algomotion/elements`](https://www.npmjs.com/package/@algomotion/elements) draw them as figures and in the player.
 
 Website and guide: <https://algomotion.turing2234.com>, <https://algomotion.turing2234.com/guide/>. Source, issues and design records: <https://github.com/Eryc123Y/algorithm-visualizer>.

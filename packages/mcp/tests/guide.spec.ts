@@ -128,6 +128,7 @@ describe('guide', () => {
       hashTable: 'hash tables',
       priorityQueue: 'priority queues',
       plane: 'points and segments in the plane',
+      skipList: 'skip lists',
     };
     const input = findTool('algomotion_guide')!.input.shape as Record<
       string,

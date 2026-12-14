@@ -15,6 +15,7 @@ import {
   type LinkedListState,
   type PriorityQueueState,
   type QueueState,
+  type SkipListState,
   type StackState,
   type TableState,
   type Trace,
@@ -35,6 +36,7 @@ type StateOf = {
   priorityQueue: PriorityQueueState;
   btree: BTreeState;
   plane: PlaneState;
+  skipList: SkipListState;
 };
 
 /** A structure seen across the trace: its name and its states by frame. */

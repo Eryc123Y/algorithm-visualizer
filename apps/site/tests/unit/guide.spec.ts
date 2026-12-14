@@ -150,7 +150,7 @@ describe('guide pages', () => {
         return '';
       },
     });
-    expect(checked).toBe(13);
+    expect(checked).toBe(14);
     expect([...kinds].sort()).toEqual([...kindNames].sort());
   });
 });

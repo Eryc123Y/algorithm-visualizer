@@ -1,0 +1,33 @@
+{
+  "description": "An insert action may not reuse a node id introduced earlier in the trace (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [{ "id": "n0", "value": 10, "height": 1 }]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          { "target": "S", "type": "remove", "node": "n0" },
+          {
+            "target": "S",
+            "type": "insert",
+            "index": 0,
+            "element": { "id": "n0", "value": 20 },
+            "height": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "DUPLICATE_ID",
+      "path": "$.steps[0].actions[1].element.id"
+    }
+  ]
+}

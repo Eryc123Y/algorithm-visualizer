@@ -1,0 +1,30 @@
+{
+  "description": "Highlighting a cell at a level >= tower height fails with OUT_OF_RANGE (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [{ "id": "n0", "value": 10, "height": 1 }]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "highlight",
+            "cells": [{ "node": "n0", "level": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "OUT_OF_RANGE",
+      "path": "$.steps[0].actions[0].cells[0].level"
+    }
+  ]
+}

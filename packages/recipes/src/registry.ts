@@ -98,6 +98,7 @@ import { intervalTree } from './structures/red-black/interval-tree.ts';
 import { orderStatisticTree } from './structures/red-black/order-statistic-tree.ts';
 import { redBlackTree } from './structures/red-black/red-black-tree.ts';
 import { segmentTree } from './structures/segment-tree/index.ts';
+import { skipList } from './structures/skip-list/index.ts';
 import { splayTree } from './structures/splay-tree/index.ts';
 import { treap } from './structures/treap/index.ts';
 import { trie } from './structures/trie/index.ts';
@@ -124,6 +125,7 @@ export const algorithms: readonly Algorithm[] = [
   ...queue.modules,
   ...linkedList.modules,
   ...lruCache.modules,
+  ...skipList.modules,
   ...bst.modules,
   ...avl.modules,
   ...redBlackTree.modules,

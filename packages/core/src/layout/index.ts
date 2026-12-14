@@ -36,6 +36,7 @@ export * from './edge-label.ts';
 export * from './linked-list.ts';
 export * from './priority-queue.ts';
 export * from './queue.ts';
+export * from './skip-list.ts';
 export * from './stack.ts';
 export * from './tree.ts';
 export * from './node-tree.ts';
@@ -249,7 +250,12 @@ function pointerSpans(trace: Trace): Map<string, [number, number]> {
   const spans = new Map<string, [number, number]>();
   for (let i = 0; i <= trace.length; i++)
     for (const [name, entry] of Object.entries(trace.frame(i).state)) {
-      if (entry.kind !== 'array' && entry.kind !== 'linkedList') continue;
+      if (
+        entry.kind !== 'array' &&
+        entry.kind !== 'linkedList' &&
+        entry.kind !== 'skipList'
+      )
+        continue;
       if (Object.keys(entry.state.marks.pointers).length === 0) continue;
       const span = spans.get(name);
       if (span === undefined) spans.set(name, [i, i]);

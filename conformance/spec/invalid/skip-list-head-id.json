@@ -1,0 +1,20 @@
+{
+  "description": "No skipList node may take the reserved id \"head\" (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [{ "id": "head", "value": 10, "height": 1 }]
+      }
+    },
+    "steps": []
+  },
+  "expectedErrors": [
+    {
+      "code": "DUPLICATE_ID",
+      "path": "$.structures.S.nodes[0].id"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "description": "A skipList node taller than maxLevel is rejected with INVALID_STRUCTURE (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [{ "id": "a", "value": 10, "height": 4 }]
+      }
+    },
+    "steps": []
+  },
+  "expectedErrors": [
+    {
+      "code": "INVALID_STRUCTURE",
+      "path": "$.structures.S.nodes[0].height"
+    }
+  ]
+}
