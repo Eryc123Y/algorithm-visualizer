@@ -38,7 +38,7 @@ Each file records one architectural decision: the context, what we decided, and 
 | [0032](0032-algorithm-and-input.md)                 | Every output takes an algorithm and its input, in short notations          | Accepted                            |
 | [0033](0033-slide-figures-fill-the-frame.md)        | Slide figures fill the frame                                               | Accepted                            |
 | [0034](0034-tree-additions.md)                      | Trees get root order, NIL slots, named notes, edge marks, root lists       | Accepted                            |
-| [0035](0035-btree-kind.md)                          | B-trees get a kind of their own, with keys that move between nodes         | Accepted                            |
+| [0035](0035-btree-kind.md)                          | B-trees get a kind of their own, with keys that move between nodes         | Accepted, extended by 0046          |
 | [0036](0036-linked-list-move.md)                    | A linked-list node can move along the row                                  | Accepted                            |
 | [0037](0037-array-pattern.md)                       | An array can carry a pattern aligned under it                              | Accepted                            |
 | [0038](0038-plane-kind.md)                          | Points and segments get a kind of their own: `plane`                       | Accepted                            |
@@ -46,9 +46,10 @@ Each file records one architectural decision: the context, what we decided, and 
 | [0040](0040-share-links.md)                         | Share links carry their content in the URL fragment                        | Accepted, amended by 0041           |
 | [0041](0041-share-link-limits.md)                   | Share links: tighter reader limits, a stricter base, own origin            | Accepted                            |
 | [0042](0042-arrows-and-badges-clear-of-text.md)     | Table arrows join only touching cells; point labels avoid badges first     | Accepted                            |
-| [0043](0043-protocol-1-0.md)                        | The protocol is 1.0: 0.9 as it stands, read with 0.x upgraded              | Accepted                            |
+| [0043](0043-protocol-1-0.md)                        | The protocol is 1.0: 0.9 as it stands, read with 0.x upgraded              | Accepted, applied by 0046           |
 | [0044](0044-the-name-algomotion.md)                 | The project is named algomotion; nothing keeps the old name algoviz        | Accepted                            |
 | [0045](0045-chinese-in-the-product.md)              | Chinese in the product: a document is in one language, recipes write both  | Accepted                            |
+| [0046](0046-b-plus-tree.md)                         | B+ trees extend `btree` in protocol 1.1: leaf links, copied separators     | Accepted                            |
 
 The project was called algoviz until ADR 0044, so the records before it use that name.
 
