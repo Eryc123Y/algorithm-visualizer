@@ -1,0 +1,34 @@
+{
+  "description": "leafLinks, even false, needs protocol 1.1 (ADR 0046).",
+  "input": {
+    "version": "1.0",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [30],
+            "children": ["a", "b"]
+          },
+          {
+            "id": "a",
+            "keys": [10, 20, 25]
+          },
+          {
+            "id": "b",
+            "keys": [30, 40]
+          }
+        ],
+        "leafLinks": false
+      }
+    },
+    "steps": []
+  },
+  "expectedErrors": [
+    {
+      "code": "VERSION_TOO_OLD",
+      "path": "$.version"
+    }
+  ]
+}

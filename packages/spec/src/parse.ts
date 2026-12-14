@@ -460,12 +460,17 @@ function parseAction(
   const ids = usedIds.get(target) ?? new Set<string>();
   // The payload was parsed with this kind's schema, so it is this kind's input.
   const input = parsed.data;
+  // Ids generated for this action, which the duplicate check below must not
+  // report as duplicates of themselves (ADR 0046).
+  const allocated = new Set<string>();
   const action = normalizeActionOf(kind, input, {
-    allocateId(prefix) {
+    allocateId(prefix, avoid = []) {
       let n = 0;
-      while (ids.has(`${prefix}${n}`)) n += 1;
+      while (ids.has(`${prefix}${n}`) || avoid.includes(`${prefix}${n}`))
+        n += 1;
       const id = `${prefix}${n}`;
       ids.add(id);
+      allocated.add(id);
       return id;
     },
   });
@@ -476,7 +481,11 @@ function parseAction(
     return err(fromZodIssues(canonical.error.issues, path, 'INVALID_ACTION'));
   const errors: ProtocolError[] = [];
   for (const ref of introducedIdsOf(kind, action)) {
-    if (ids.has(ref.id) && !wasAllocated(input, ref)) {
+    if (
+      ids.has(ref.id) &&
+      !allocated.has(ref.id) &&
+      !wasAllocated(input, ref)
+    ) {
       errors.push(duplicateId(ref.id, target, [...path, ...ref.path]));
     }
     ids.add(ref.id);

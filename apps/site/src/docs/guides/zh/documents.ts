@@ -90,7 +90,7 @@ const kinds = [
   {
     kind: 'btree',
     summary:
-      '每个节点含多个键的多路树。这个类型只检查形状，不检查键的顺序或最小度数。',
+      '每个节点含多个键的多路树。这个类型只检查形状，不检查键的顺序或最小度数。协议 1.1 新增了 B+ 树：leafLinks: true 把叶子从左到右链接起来；split 的 copy 把叶子的分隔关键字复制上去；merge 的 drop 和 borrow 的 relabel 按 B+ 树的方式处理两个叶子之间的分隔关键字；highlight 的 links 点亮范围查找经过的叶子链接。用到它们的文档要写 version "1.1"。',
     example:
       '{\n  "version": "1.0",\n  "structures": {\n    "s": {\n      "kind": "btree"\n    }\n  },\n  "steps": [\n    {\n      "actions": [\n        {\n          "target": "s",\n          "type": "insertKey",\n          "node": "root",\n          "index": 0,\n          "key": 4\n        }\n      ],\n      "meta": {\n        "id": "change",\n        "narration": "Apply one action to the declared structure."\n      }\n    }\n  ]\n}',
     actions: [
@@ -98,12 +98,12 @@ const kinds = [
       'removeKey | key',
       'setKey | key, value',
       'lift | key, over',
-      'split | node, index, newNode',
+      'split | node, index, newNode, copy?（1.1）',
       'grow | newRoot',
-      'merge | node, index',
+      'merge | node, index, drop?（1.1）',
       'shrink | —',
-      'borrow | node, child, from',
-      'highlight | keys?, nodes?',
+      'borrow | node, child, from, relabel?（1.1）',
+      'highlight | keys?, nodes?, links?（1.1）',
       'settle | key',
       'pointer | name, node',
       'annotate | node, text',
@@ -216,7 +216,7 @@ export const zh: Guide = {
 <p>有合适的<a href="${root}algorithms/">算法</a>就先用算法，它会根据你的输入生成完整的文档。要讲一个自定义的过程、一段局部的执行轨迹，或一串特定的动作时，再自己写文档。文档描述发生了什么，并不执行源代码。</p>
 
 <h2 id="shape">基本结构</h2>
-<p>写上 <code>version: "1.0"</code>、一个 <code>structures</code> 映射和一个 <code>steps</code> 列表。每个声明都有 <code>kind</code>。每个动作在 <code>target</code> 中指明一个已声明的结构，在 <code>type</code> 中指明一种操作。同一步里的动作按顺序执行。第 0 帧是初始状态，第 n 帧是第 n 步之后的状态。</p>
+<p>写上 <code>version: "1.0"</code>（用到协议 1.1 的 B+ 树字段时写 <code>"1.1"</code>）、一个 <code>structures</code> 映射和一个 <code>steps</code> 列表。每个声明都有 <code>kind</code>。每个动作在 <code>target</code> 中指明一个已声明的结构，在 <code>type</code> 中指明一种操作。同一步里的动作按顺序执行。第 0 帧是初始状态，第 n 帧是第 n 步之后的状态。</p>
 ${code(
   JSON.stringify(
     {
@@ -328,11 +328,11 @@ ${k.actions
 ${code('algomotion validate stack.json\nalgomotion inspect stack.json 0 push -1', '检查手写的文档')}
 <p>也可以先用 <code>{"document": ...}</code> 调用 <code>algomotion_validate</code>，再用这份文档和 <code>frames: [0, "push", -1]</code> 调用 <code>algomotion_inspect</code>。校验同时检查 schema 和重放。查看则确认这些合法的动作确实讲出了你想讲的内容。</p>
 ${code('OUT_OF_RANGE at $.steps[3].actions[0].j: j=4 is out of range for an array of length 4 (hint: Valid values are 0 to 3.)', '一条动作诊断信息')}
-<p>这个路径指向第四步的第一个动作。重放在第一个出错的动作处停止；改好后再校验一次。JSON Schema 的 id 是 <code>urn:algomotion:schema:visualization:1.0</code>；可以通过 <code>algomotion://schema</code> 获取，也可以用 <code>@algomotion/spec</code> 中的 <code>visualizationJsonSchema()</code>。</p>
+<p>这个路径指向第四步的第一个动作。重放在第一个出错的动作处停止；改好后再校验一次。JSON Schema 的 id 是 <code>urn:algomotion:schema:visualization:1.1</code>；可以通过 <code>algomotion://schema</code> 获取，也可以用 <code>@algomotion/spec</code> 中的 <code>visualizationJsonSchema()</code>。</p>
 
 <h2 id="limits">限制与兼容性</h2>
 <p>一份文档最多声明 16 个结构、10,000 个步骤，每步最多 100 个动作。结构的一般上限是 1,000 个元素和 4,000 条边；表格另有 100 行、100 列的上限。平面最多 64 个点、128 条线段。源代码清单最多 8 份，每份最多 20,000 个字符。个别算法对输入的限制可能更小。</p>
 ${note('<p>协议 1.x 只会新增可选字段、动作、类型、标记，或放宽限制。所有合法的 1.0 文档始终合法，含义不变。不兼容的改动需要 2.0 版本和升级。未知字段一律报错：将来的字段需要对应的新版本和新的解析器。写文档时，用能覆盖你所用功能的最老版本。</p>')}
-<p>这一承诺由 ADR 0043 规定。诊断代码的含义在 1.x 中保持不变，措辞可能调整。布局、绘制和播放器属性不属于协议，可以在不升主版本的情况下改进。旧的 0.1–0.9 文档会升级到 1.0，并给出 <code>UPGRADED_VERSION</code> 警告；新文档应写 <code>1.0</code>。</p>
+<p>这一承诺由 ADR 0043 规定。诊断代码的含义在 1.x 中保持不变，措辞可能调整。布局、绘制和播放器属性不属于协议，可以在不升主版本的情况下改进。旧的 0.1–0.9 文档会升级到 1.0，并给出 <code>UPGRADED_VERSION</code> 警告；新文档应写 <code>1.0</code>，用到 B+ 树字段时写 <code>1.1</code>（ADR 0046）。Schema 的 id 跟随最新版本，即 <code>urn:algomotion:schema:visualization:1.1</code>。</p>
 `,
 };

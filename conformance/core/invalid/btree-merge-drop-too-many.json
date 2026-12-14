@@ -1,0 +1,49 @@
+{
+  "description": "Two leaves merged with drop hold at most 32 keys, counted without the separator (ADR 0046).",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [100],
+            "children": ["a", "b"]
+          },
+          {
+            "id": "a",
+            "keys": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+          },
+          {
+            "id": "b",
+            "keys": [
+              100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112,
+              113, 114, 115, 116
+            ]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "merge",
+            "node": "r",
+            "index": 0,
+            "drop": true
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "LIMIT_EXCEEDED",
+      "path": "$.steps[0].actions[0].index"
+    }
+  ]
+}

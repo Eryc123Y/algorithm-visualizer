@@ -77,6 +77,7 @@ import { jarvisMarch } from './algorithms/geometry/jarvis-march.ts';
 import { anySegmentsIntersect } from './algorithms/geometry/segments-intersect.ts';
 import { runModule, type AlgorithmRun, type RunOptions } from './run-module.ts';
 import { avl } from './structures/avl/index.ts';
+import { bPlusTree } from './structures/b-plus-tree/index.ts';
 import { bTree } from './structures/b-tree/index.ts';
 import { bst } from './structures/bst/index.ts';
 import { disjointSet } from './structures/disjoint-set/index.ts';
@@ -129,6 +130,7 @@ export const algorithms: readonly Algorithm[] = [
   ...orderStatisticTree.modules,
   ...intervalTree.modules,
   ...bTree.modules,
+  ...bPlusTree.modules,
   ...treap.modules,
   ...splayTree.modules,
   ...segmentTree.modules,

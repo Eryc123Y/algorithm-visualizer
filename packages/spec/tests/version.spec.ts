@@ -135,7 +135,7 @@ describe('checkVersion', () => {
   });
 
   it('rejects a newer minor version with a hint to update algomotion', () => {
-    const error = checkVersion('1.1');
+    const error = checkVersion('1.2');
     expect(error).toMatchObject({
       code: 'UNSUPPORTED_VERSION',
       path: '$.version',
@@ -236,13 +236,14 @@ const specFixtures = new URL(
 );
 
 describe('minimumVersion', () => {
-  it('gives 1.0 for every valid fixture, as a writer would', () => {
+  it('gives the version of every valid fixture, as a writer would', () => {
     for (const file of readdirSync(specFixtures)) {
       const fixture = JSON.parse(
         readFileSync(new URL(file, specFixtures), 'utf8'),
       ) as { input: VisualizationInput; expected: { version: string } };
-      expect(minimumVersion(fixture.input), file).toBe('1.0');
-      expect(fixture.expected.version, file).toBe('1.0');
+      expect(fixture.expected.version, file).toBe(
+        minimumVersion(fixture.input),
+      );
     }
   });
 

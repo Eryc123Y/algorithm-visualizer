@@ -1,0 +1,46 @@
+{
+  "description": "A split with copy needs protocol 1.1 (ADR 0046).",
+  "input": {
+    "version": "1.0",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [30],
+            "children": ["a", "b"]
+          },
+          {
+            "id": "a",
+            "keys": [10, 20, 25]
+          },
+          {
+            "id": "b",
+            "keys": [30, 40]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "split",
+            "node": "r",
+            "index": 0,
+            "newNode": "c",
+            "copy": true
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "VERSION_TOO_OLD",
+      "path": "$.version"
+    }
+  ]
+}

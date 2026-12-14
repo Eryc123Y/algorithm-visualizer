@@ -70,8 +70,11 @@ const TOPIC_TITLES_ZH: Readonly<Record<Topic, string>> = {
 export const topicTitle = (topic: Topic, locale: Locale): string =>
   locale === 'zh' ? TOPIC_TITLES_ZH[topic] : TOPIC_TITLES[topic];
 
-/** What an operation returns: found or not, a popped value, or nothing. */
-export type OpResult = number | boolean | null;
+/**
+ * What an operation returns: found or not, a popped value, the keys a
+ * range search finds in order (ADR 0046), or nothing.
+ */
+export type OpResult = number | boolean | null | readonly number[];
 
 /** What a run returns besides its document. */
 export interface RunOutcome {

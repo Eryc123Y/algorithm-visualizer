@@ -1,0 +1,51 @@
+{
+  "description": "A borrow with relabel needs a sibling of at least 2 keys (ADR 0046).",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [20, 30],
+            "children": ["a", "b", "c"]
+          },
+          {
+            "id": "a",
+            "keys": [10]
+          },
+          {
+            "id": "b",
+            "keys": [20]
+          },
+          {
+            "id": "c",
+            "keys": [30, 40]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "borrow",
+            "node": "r",
+            "child": 0,
+            "from": "right",
+            "relabel": true
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "INVALID_OPERATION",
+      "path": "$.steps[0].actions[0].from"
+    }
+  ]
+}

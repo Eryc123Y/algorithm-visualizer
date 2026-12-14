@@ -1,0 +1,443 @@
+{
+  "description": "B+ tree deletion moves (ADR 0046): a leaf borrows from its left sibling, then from its right one, and the separator s20 keeps its id and takes the value of the right leaf's new first key; leaves merge with drop beside highlighted links, which lose b, now the last leaf, and keep a; a last merge empties the root, which shrinks to one leaf.",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [
+              {
+                "id": "s20",
+                "value": 20
+              },
+              {
+                "id": "s30",
+                "value": 30
+              }
+            ],
+            "children": ["a", "b", "c"]
+          },
+          {
+            "id": "a",
+            "keys": [
+              {
+                "id": "k10",
+                "value": 10
+              },
+              {
+                "id": "k15",
+                "value": 15
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "keys": [
+              {
+                "id": "k20",
+                "value": 20
+              }
+            ]
+          },
+          {
+            "id": "c",
+            "keys": [
+              {
+                "id": "k30",
+                "value": 30
+              },
+              {
+                "id": "k40",
+                "value": 40
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "borrow",
+            "node": "r",
+            "child": 1,
+            "from": "left",
+            "relabel": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "borrow",
+            "node": "r",
+            "child": 0,
+            "from": "right",
+            "relabel": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "highlight",
+            "links": ["a", "b"]
+          },
+          {
+            "target": "T",
+            "type": "merge",
+            "node": "r",
+            "index": 1,
+            "drop": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "removeKey",
+            "key": "k40"
+          },
+          {
+            "target": "T",
+            "type": "merge",
+            "node": "r",
+            "index": 0,
+            "drop": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "shrink"
+          }
+        ]
+      }
+    ]
+  },
+  "expectedLength": 5,
+  "expectedFrames": [
+    {
+      "index": 1,
+      "state": {
+        "T": {
+          "kind": "btree",
+          "state": {
+            "data": {
+              "nodes": [
+                {
+                  "id": "r",
+                  "keys": [
+                    {
+                      "id": "s20",
+                      "value": 15
+                    },
+                    {
+                      "id": "s30",
+                      "value": 30
+                    }
+                  ],
+                  "children": ["a", "b", "c"]
+                },
+                {
+                  "id": "a",
+                  "keys": [
+                    {
+                      "id": "k10",
+                      "value": 10
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "b",
+                  "keys": [
+                    {
+                      "id": "k15",
+                      "value": 15
+                    },
+                    {
+                      "id": "k20",
+                      "value": 20
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "c",
+                  "keys": [
+                    {
+                      "id": "k30",
+                      "value": 30
+                    },
+                    {
+                      "id": "k40",
+                      "value": 40
+                    }
+                  ],
+                  "children": []
+                }
+              ],
+              "root": "r",
+              "leafLinks": true
+            },
+            "marks": {
+              "keys": [],
+              "nodes": [],
+              "settled": [],
+              "pointers": {},
+              "notes": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "index": 2,
+      "state": {
+        "T": {
+          "kind": "btree",
+          "state": {
+            "data": {
+              "nodes": [
+                {
+                  "id": "r",
+                  "keys": [
+                    {
+                      "id": "s20",
+                      "value": 20
+                    },
+                    {
+                      "id": "s30",
+                      "value": 30
+                    }
+                  ],
+                  "children": ["a", "b", "c"]
+                },
+                {
+                  "id": "a",
+                  "keys": [
+                    {
+                      "id": "k10",
+                      "value": 10
+                    },
+                    {
+                      "id": "k15",
+                      "value": 15
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "b",
+                  "keys": [
+                    {
+                      "id": "k20",
+                      "value": 20
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "c",
+                  "keys": [
+                    {
+                      "id": "k30",
+                      "value": 30
+                    },
+                    {
+                      "id": "k40",
+                      "value": 40
+                    }
+                  ],
+                  "children": []
+                }
+              ],
+              "root": "r",
+              "leafLinks": true
+            },
+            "marks": {
+              "keys": [],
+              "nodes": [],
+              "settled": [],
+              "pointers": {},
+              "notes": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "index": 3,
+      "state": {
+        "T": {
+          "kind": "btree",
+          "state": {
+            "data": {
+              "nodes": [
+                {
+                  "id": "r",
+                  "keys": [
+                    {
+                      "id": "s20",
+                      "value": 20
+                    }
+                  ],
+                  "children": ["a", "b"]
+                },
+                {
+                  "id": "a",
+                  "keys": [
+                    {
+                      "id": "k10",
+                      "value": 10
+                    },
+                    {
+                      "id": "k15",
+                      "value": 15
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "id": "b",
+                  "keys": [
+                    {
+                      "id": "k20",
+                      "value": 20
+                    },
+                    {
+                      "id": "k30",
+                      "value": 30
+                    },
+                    {
+                      "id": "k40",
+                      "value": 40
+                    }
+                  ],
+                  "children": []
+                }
+              ],
+              "root": "r",
+              "leafLinks": true
+            },
+            "marks": {
+              "keys": [],
+              "nodes": [],
+              "settled": [],
+              "pointers": {},
+              "notes": {},
+              "links": ["a"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "index": 4,
+      "state": {
+        "T": {
+          "kind": "btree",
+          "state": {
+            "data": {
+              "nodes": [
+                {
+                  "id": "r",
+                  "keys": [],
+                  "children": ["a"]
+                },
+                {
+                  "id": "a",
+                  "keys": [
+                    {
+                      "id": "k10",
+                      "value": 10
+                    },
+                    {
+                      "id": "k15",
+                      "value": 15
+                    },
+                    {
+                      "id": "k20",
+                      "value": 20
+                    },
+                    {
+                      "id": "k30",
+                      "value": 30
+                    }
+                  ],
+                  "children": []
+                }
+              ],
+              "root": "r",
+              "leafLinks": true
+            },
+            "marks": {
+              "keys": [],
+              "nodes": [],
+              "settled": [],
+              "pointers": {},
+              "notes": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "index": 5,
+      "state": {
+        "T": {
+          "kind": "btree",
+          "state": {
+            "data": {
+              "nodes": [
+                {
+                  "id": "a",
+                  "keys": [
+                    {
+                      "id": "k10",
+                      "value": 10
+                    },
+                    {
+                      "id": "k15",
+                      "value": 15
+                    },
+                    {
+                      "id": "k20",
+                      "value": 20
+                    },
+                    {
+                      "id": "k30",
+                      "value": 30
+                    }
+                  ],
+                  "children": []
+                }
+              ],
+              "root": "a",
+              "leafLinks": true
+            },
+            "marks": {
+              "keys": [],
+              "nodes": [],
+              "settled": [],
+              "pointers": {},
+              "notes": {}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

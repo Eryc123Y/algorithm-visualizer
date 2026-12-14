@@ -1,0 +1,51 @@
+{
+  "description": "A split copy cannot take the id of the new node (ADR 0046).",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [20, 30],
+            "children": ["a", "b", "c"]
+          },
+          {
+            "id": "a",
+            "keys": [10]
+          },
+          {
+            "id": "b",
+            "keys": [20]
+          },
+          {
+            "id": "c",
+            "keys": [30, 40]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "split",
+            "node": "r",
+            "index": 2,
+            "newNode": "n",
+            "copy": "n"
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "DUPLICATE_ID",
+      "path": "$.steps[0].actions[0].copy"
+    }
+  ]
+}
