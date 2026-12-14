@@ -47,7 +47,7 @@ A recipe from `algomotion_list_recipes` covers most classic algorithms and singl
 }
 ```
 
-- `version` is the protocol version: write `"1.0"`, or `"1.1"` when the document uses a B+ tree field of protocol 1.1 (`leafLinks`, or `copy`, `drop`, `relabel` or `links` on a `btree`; see `btree`). (Documents that say a 0.x version, from before the protocol was frozen, are still read as 1.0.)
+- `version` is the protocol version: write `"1.0"`, `"1.1"` when the document uses a B+ tree field of protocol 1.1 (`leafLinks`, or `copy`, `drop`, `relabel` or `links` on a `btree`; see `btree`), or `"1.2"` when it declares a `skipList` (see `skipList`). (Documents that say a 0.x version, from before the protocol was frozen, are still read as 1.0.)
 - `title` and `source` are optional. `source.code` is the code being taught; `meta.line` (1-based) highlights a line of it. Without `source`, leave out `line`. To show the code in pseudocode and Python, give `sources` instead (below).
 - `structures` maps names to declarations (at most 16). Names are identifiers: letters, digits and `_`, not starting with a digit, e.g. `arr`, `dist`, `call_stack`.
 - A structure's caption is its `label`, or else its name. A structure alone in its document gets no caption unless it has a `label`; give one only when it says more than the figure does, such as `"label": "call stack"`.

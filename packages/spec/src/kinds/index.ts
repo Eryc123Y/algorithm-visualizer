@@ -11,6 +11,7 @@ import { linkedListSpec } from './linked-list.ts';
 import { planeSpec } from './plane.ts';
 import { priorityQueueSpec } from './priority-queue.ts';
 import { queueSpec } from './queue.ts';
+import { skipListSpec } from './skip-list.ts';
 import { stackSpec } from './stack.ts';
 import { tableSpec } from './table.ts';
 import { treeSpec } from './tree.ts';
@@ -24,6 +25,7 @@ export * from './linked-list.ts';
 export * from './plane.ts';
 export * from './priority-queue.ts';
 export * from './queue.ts';
+export * from './skip-list.ts';
 export * from './stack.ts';
 export * from './table.ts';
 export * from './tree.ts';
@@ -40,6 +42,7 @@ const registry = {
   priorityQueue: priorityQueueSpec,
   btree: btreeSpec,
   plane: planeSpec,
+  skipList: skipListSpec,
 };
 
 export type StructureKindName = keyof typeof registry;

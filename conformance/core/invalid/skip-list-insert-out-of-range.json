@@ -1,0 +1,32 @@
+{
+  "description": "Inserting past the end of a skipList fails with OUT_OF_RANGE at index (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [{ "id": "n0", "value": 10, "height": 1 }]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "insert",
+            "index": 2,
+            "element": { "id": "n1", "value": 20 },
+            "height": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "OUT_OF_RANGE",
+      "path": "$.steps[0].actions[0].index"
+    }
+  ]
+}

@@ -17,6 +17,12 @@ import {
   initPlaneModel,
   type PlaneModel,
 } from './plane-model.ts';
+import {
+  applySkipListModel,
+  beginSkipListModelStep,
+  initSkipListModel,
+  type SkipListModel,
+} from './skip-list-model.ts';
 import { applyTreeModel, initTreeModel, type TreeModel } from './tree-model.ts';
 
 type Element = { id: string; value: Scalar };
@@ -39,7 +45,8 @@ export type ModelData =
   | { kind: 'priorityQueue'; order: 'min' | 'max'; items: Item[] }
   | TreeModel
   | BTreeModel
-  | PlaneModel;
+  | PlaneModel
+  | SkipListModel;
 
 export type ModelKind = ModelData['kind'];
 export const modelled: readonly string[] = [
@@ -53,6 +60,7 @@ export const modelled: readonly string[] = [
   'tree',
   'btree',
   'plane',
+  'skipList',
 ];
 
 export function initModel(decl: StructureDecl): ModelData | undefined {
@@ -105,6 +113,8 @@ export function initModel(decl: StructureDecl): ModelData | undefined {
       return initBTreeModel(decl);
     case 'plane':
       return initPlaneModel(decl);
+    case 'skipList':
+      return initSkipListModel(decl);
     default:
       return undefined;
   }
@@ -120,7 +130,9 @@ const insertAt = <T>(xs: T[], i: number, x: T) => [
 
 /** The model at the start of a step: marks of one step are cleared. */
 export function beginModelStep(m: ModelData): ModelData {
-  return m.kind === 'btree' ? beginBTreeModelStep(m) : m;
+  if (m.kind === 'btree') return beginBTreeModelStep(m);
+  if (m.kind === 'skipList') return beginSkipListModelStep(m);
+  return m;
 }
 
 export function applyModel(m: ModelData, a: A): ModelData | undefined {
@@ -128,6 +140,7 @@ export function applyModel(m: ModelData, a: A): ModelData | undefined {
   if (m.kind === 'tree') return applyTreeModel(m, a);
   if (m.kind === 'btree') return applyBTreeModel(m, a);
   if (m.kind === 'plane') return applyPlaneModel(m, a);
+  if (m.kind === 'skipList') return applySkipListModel(m, a);
   switch (m.kind) {
     case 'array': {
       const xs = m.items;
@@ -443,6 +456,26 @@ export function dataOf(entry: { kind: string; state: unknown }): unknown {
     case 'plane': {
       const data = s['data'] as { points: unknown; segments: unknown };
       return { kind: 'plane', points: data.points, segments: data.segments };
+    }
+    case 'skipList': {
+      const data = s['data'] as { maxLevel: unknown; nodes: unknown };
+      const marks = s['marks'] as {
+        nodes?: unknown;
+        cells?: unknown;
+        links?: unknown;
+        settled: unknown;
+        pointers: unknown;
+      };
+      return {
+        kind: 'skipList',
+        maxLevel: data.maxLevel,
+        nodes: data.nodes,
+        ...('nodes' in marks ? { highlightNodes: marks.nodes } : {}),
+        ...('cells' in marks ? { cells: marks.cells } : {}),
+        ...('links' in marks ? { links: marks.links } : {}),
+        settled: marks.settled,
+        pointers: marks.pointers,
+      };
     }
     case 'btree': {
       const data = s['data'] as {

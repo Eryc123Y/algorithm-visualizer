@@ -73,7 +73,7 @@ A scene is a list of items (boxes, nodes, edges, text, badges and arrows) with s
 - [`@algomotion/spec`](https://www.npmjs.com/package/@algomotion/spec): the document format and its parser.
 - [`@algomotion/svg`](https://www.npmjs.com/package/@algomotion/svg) and [`@algomotion/tikz`](https://www.npmjs.com/package/@algomotion/tikz) paint scenes as SVG and TikZ figures.
 - [`@algomotion/elements`](https://www.npmjs.com/package/@algomotion/elements): the player, which animates from one scene to the next.
-- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes) writes documents for 166 algorithms.
+- [`@algomotion/recipes`](https://www.npmjs.com/package/@algomotion/recipes) writes documents for 170 algorithms.
 
 Website and guide: <https://algomotion.turing2234.com>, <https://algomotion.turing2234.com/guide/>. Source, issues and design records: <https://github.com/Eryc123Y/algorithm-visualizer>.
 

@@ -11,7 +11,7 @@
   <a href="https://algomotion.turing2234.com">Website</a> ·
   <a href="https://algomotion.turing2234.com/zh/">中文</a> ·
   <a href="https://algomotion.turing2234.com/guide/">Guide</a> ·
-  <a href="https://algomotion.turing2234.com/algorithms/">166 algorithms</a> ·
+  <a href="https://algomotion.turing2234.com/algorithms/">170 algorithms</a> ·
   <a href="https://algomotion.turing2234.com/play/#v=1&amp;alg=dijkstra&amp;in=A-B%204%2C%20B-C%201%2C%20A-C%207%2C%20C-D%202">Try it</a>
 </p>
 
@@ -35,7 +35,7 @@ The same run becomes any of these, drawn by one engine in nine themes, and told 
 
 ## Status: 1.0
 
-`1.0.0` is the first stable release. The protocol was frozen at 1.0, and 1.1 adds B+ trees to it ([ADR 0046](docs/adr/0046-b-plus-tree.md)); eleven structure kinds and 166 algorithms and data structure operations work end to end, in English and Simplified Chinese.
+`1.0.0` is the first stable release. The protocol was frozen at 1.0, 1.1 adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), and 1.2 adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)); twelve structure kinds and 170 algorithms and data structure operations work end to end, in English and Simplified Chinese.
 
 - **npm:** every package is published as `1.0.0`.
 - **GitHub release:** [v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) carries the standalone `algomotion` command for macOS, Linux and Windows, the Typst and LaTeX packages, and the player's files.
@@ -126,6 +126,7 @@ The project was called algoviz until [ADR 0044](docs/adr/0044-the-name-algomotio
 | `hashTable`     | separate chaining                                                                  | `insert` `remove` `highlight` `settle`                                      |
 | `priorityQueue` | Dijkstra's and Prim's queue: items in key order                                    | `insert` `extract` `setKey` `peek`                                          |
 | `plane`         | computational geometry: points and segments                                        | `addPoint` `addSegment` `removeSegment` `compare` `select`                  |
+| `skipList`      | skip lists: sentinel head, multi-level towers and derived forward links (1.2)      | `insert` `remove` `highlight` `settle` `pointer`                            |
 
 Shorthands keep documents short: `"initial": [5, 3, 8]` generates element ids, a tree can be given in LeetCode `levelOrder`, and a graph as `"nodes": ["A", "B"]` with `"edges": [["A", "B", 4]]`. The JSON Schema is in [`packages/spec/schema`](packages/spec/schema).
 
@@ -155,7 +156,7 @@ The registry holds these modules, by topic ([ADR 0022](docs/adr/0022-registry-de
 
 - **Sorting:** `insertion-sort`, `merge-sort`, `heapsort`, `quicksort`, `randomized-quicksort`, `counting-sort`, `radix-sort`, `bucket-sort`, `bubble-sort`, `selection-sort`.
 - **Searching:** `binary-search`, `randomized-select`, `select`.
-- **Lists, stacks and queues:** `reverse-linked-list`, `move-to-front`, `balanced-brackets`, `stack` (push, pop), `queue` (enqueue, dequeue), `linked-list` (search, prepend, insert, delete), `lru-cache` (get, put).
+- **Lists, stacks and queues:** `reverse-linked-list`, `move-to-front`, `balanced-brackets`, `stack` (push, pop), `queue` (enqueue, dequeue), `linked-list` (search, prepend, insert, delete), `lru-cache` (get, put), `skip-list` (search, insert, delete).
 - **Trees:** `bst` (search, insert, delete), `avl` (insert), `red-black-tree` (insert, delete), `order-statistic-tree` (select, rank, insert, delete), `interval-tree` (search, insert, delete), `b-tree` (search, insert, delete), `b-plus-tree` (search, range-search, insert, delete), `treap` (search, insert, delete), `splay-tree` (search, insert, delete), `segment-tree` (query, update), `fenwick-tree` (prefix-sum, update, range-sum), `inorder-tree-walk`, `preorder-tree-walk`, `postorder-tree-walk`, `trie` (insert, search), `disjoint-set` (union, find-set).
 - **Heaps:** `min-heap` (push, pop, decrease-key), `max-heap` (push, pop, increase-key), `fibonacci-heap` (insert, union, extract-min, decrease-key, delete), `binomial-heap` (insert, union, extract-min, decrease-key, delete), `pairing-heap` (insert, union, extract-min, decrease-key).
 - **Hashing:** `hash-chaining`, `linear-probing`, `quadratic-probing` and `double-hashing`, each with insert and search.
@@ -168,7 +169,7 @@ The registry holds these modules, by topic ([ADR 0022](docs/adr/0022-registry-de
 - **Divide and conquer, randomization:** `strassen`, `recursion-tree`, `random-permutation`.
 - **Amortized analysis:** `dynamic-table`, `binary-counter`.
 
-A data structure has one module per operation, such as `bst.delete`, which starts from a structure the caller describes, and one for its sequence, such as `bst`, which runs up to 8 operations. `algorithms` lists every module: 166 of them.
+A data structure has one module per operation, such as `bst.delete`, which starts from a structure the caller describes, and one for its sequence, such as `bst`, which runs up to 8 operations. `algorithms` lists every module: 170 of them.
 
 ### Inputs
 
@@ -201,7 +202,7 @@ MCP, the `algomotion` command line and the playground's example menu read the re
 
 ## For models
 
-[`@algomotion/mcp`](packages/mcp) lets a model write documents: it reads a guide written for models, validates its document (every step is replayed, and each error says where and why), inspects the state at any frame to check the result, and renders frames to SVG. In clients that display MCP Apps, `algomotion_show` then opens the interactive player right in the conversation. For a ready-made algorithm a model writes no document at all: `algomotion_show { "recipe": "dijkstra", "input": "A-B 4, B-C 1, A-C 7" }` shows it, and `algomotion_render` and `algomotion_inspect` take a recipe the same way. With the address of a share page set (`ALGOMOTION_SHARE_URL`), `algomotion_show` and `algomotion_run_recipe` also return a share link, which opens the visualization in any browser: the link carries the recipe and its input, or the whole document compressed, after the `#`, so no server ever stores it ([ADR 0040](docs/adr/0040-share-links.md)). `apps/site` builds the share page, with the documentation. The same tools work as the `algomotion` command line. [`evals/`](evals) measures how well models do on 34 undergraduate tasks, each checked for what a correct visualization must show.
+[`@algomotion/mcp`](packages/mcp) lets a model write documents: it reads a guide written for models, validates its document (every step is replayed, and each error says where and why), inspects the state at any frame to check the result, and renders frames to SVG. In clients that display MCP Apps, `algomotion_show` then opens the interactive player right in the conversation. For a ready-made algorithm a model writes no document at all: `algomotion_show { "recipe": "dijkstra", "input": "A-B 4, B-C 1, A-C 7" }` shows it, and `algomotion_render` and `algomotion_inspect` take a recipe the same way. With the address of a share page set (`ALGOMOTION_SHARE_URL`), `algomotion_show` and `algomotion_run_recipe` also return a share link, which opens the visualization in any browser: the link carries the recipe and its input, or the whole document compressed, after the `#`, so no server ever stores it ([ADR 0040](docs/adr/0040-share-links.md)). `apps/site` builds the share page, with the documentation. The same tools work as the `algomotion` command line. [`evals/`](evals) measures how well models do on 35 undergraduate tasks, each checked for what a correct visualization must show.
 
 ## Figures
 
@@ -342,7 +343,7 @@ Every output draws in the same nine built-in themes, and every theme works in ev
 
 ## Packages
 
-Every package reads protocol 1.0, the frozen form of the document format ([ADR 0043](docs/adr/0043-protocol-1-0.md)), and 1.1, which adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)). A 1.x version only adds to 1.0, and writers write the oldest version that holds what a document uses: `1.1` only for a B+ tree, `1.0` for everything else. Documents that say a 0.x version, from before the freeze, are read as 1.0. The JSON Schema is [`packages/spec/schema/visualization.schema.json`](packages/spec/schema/visualization.schema.json).
+Every package reads protocol 1.0, the frozen form of the document format ([ADR 0043](docs/adr/0043-protocol-1-0.md)), 1.1, which adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), and 1.2, which adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)). A 1.x version only adds to 1.0, and writers write the oldest version that holds what a document uses: `1.2` only for a skip list, `1.1` for a B+ tree, and `1.0` for everything else. Documents that say a 0.x version, from before the freeze, are read as 1.0. The JSON Schema is [`packages/spec/schema/visualization.schema.json`](packages/spec/schema/visualization.schema.json).
 
 | Package                                     | Status    | Purpose                                                            |
 | ------------------------------------------- | --------- | ------------------------------------------------------------------ |

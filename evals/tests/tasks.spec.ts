@@ -4,8 +4,10 @@ import {
   loadTrace,
   type BTreeData,
   type PlaneData,
+  type SkipListData,
   type TreeData,
 } from '@algomotion/core';
+import { minimumVersion, type VisualizationInput } from '@algomotion/spec';
 
 import { grade } from '../src/grade.ts';
 import { tasks } from '../src/tasks.ts';
@@ -74,19 +76,26 @@ describe('eval tasks', () => {
                         }
                       : decl.kind === 'plane'
                         ? { ...(data as PlaneData) }
-                        : decl.kind === 'graph' || decl.kind === 'linkedList'
-                          ? {}
-                          : { initial: data };
+                        : decl.kind === 'skipList'
+                          ? { nodes: (data as SkipListData).nodes }
+                          : decl.kind === 'graph' || decl.kind === 'linkedList'
+                            ? {}
+                            : { initial: data };
           return [name, { ...decl, ...solved }];
         }),
       );
-      const result = grade(task, {
-        version: '1.0',
+      const steps = Array.from({ length: task.minSteps }, (_, k) => ({
+        actions: [],
+        meta: { narration: `Step ${k + 1}.` },
+      }));
+      const version = minimumVersion({
         structures,
-        steps: Array.from({ length: task.minSteps }, (_, k) => ({
-          actions: [],
-          meta: { narration: `Step ${k + 1}.` },
-        })),
+        steps,
+      } as unknown as Omit<VisualizationInput, 'version'>);
+      const result = grade(task, {
+        version,
+        structures,
+        steps,
       });
       expect(result.errors).toEqual([]);
       expect(result.correct).toBe(false);

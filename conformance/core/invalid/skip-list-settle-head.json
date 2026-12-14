@@ -1,0 +1,20 @@
+{
+  "description": "Settling \"head\" fails with INVALID_OPERATION (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": { "kind": "skipList", "maxLevel": 3 }
+    },
+    "steps": [
+      {
+        "actions": [{ "target": "S", "type": "settle", "node": "head" }]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "INVALID_OPERATION",
+      "path": "$.steps[0].actions[0].node"
+    }
+  ]
+}

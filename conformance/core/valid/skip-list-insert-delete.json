@@ -1,0 +1,118 @@
+{
+  "description": "Skip list insertion of 25 (height 2), deletion of 20, and same-step highlight + remove mark pruning (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3,
+        "nodes": [
+          { "id": "n0", "value": 10, "height": 1 },
+          { "id": "n1", "value": 20, "height": 3 },
+          { "id": "n2", "value": 30, "height": 1 },
+          { "id": "n3", "value": 40, "height": 2 }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "insert",
+            "index": 2,
+            "element": { "id": "n4", "value": 25 },
+            "height": 2
+          },
+          { "target": "S", "type": "settle", "node": "n1" },
+          { "target": "S", "type": "pointer", "name": "x", "node": "n1" },
+          { "target": "S", "type": "pointer", "name": "h", "node": "head" },
+          {
+            "target": "S",
+            "type": "highlight",
+            "nodes": ["n4"],
+            "links": [
+              { "node": "n1", "level": 0 },
+              { "node": "n1", "level": 1 },
+              { "node": "n4", "level": 0 },
+              { "node": "n4", "level": 1 }
+            ]
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "highlight",
+            "nodes": ["n1"],
+            "cells": [
+              { "node": "n1", "level": 2 },
+              { "node": "head", "level": 2 }
+            ],
+            "links": [{ "node": "n1", "level": 1 }]
+          },
+          { "target": "S", "type": "remove", "node": "n1" }
+        ]
+      }
+    ]
+  },
+  "expectedLength": 2,
+  "expectedFrames": [
+    {
+      "index": 1,
+      "state": {
+        "S": {
+          "kind": "skipList",
+          "state": {
+            "data": {
+              "maxLevel": 3,
+              "nodes": [
+                { "id": "n0", "value": 10, "height": 1 },
+                { "id": "n1", "value": 20, "height": 3 },
+                { "id": "n4", "value": 25, "height": 2 },
+                { "id": "n2", "value": 30, "height": 1 },
+                { "id": "n3", "value": 40, "height": 2 }
+              ]
+            },
+            "marks": {
+              "nodes": ["n4"],
+              "links": [
+                { "node": "n1", "level": 0 },
+                { "node": "n1", "level": 1 },
+                { "node": "n4", "level": 0 },
+                { "node": "n4", "level": 1 }
+              ],
+              "settled": ["n1"],
+              "pointers": { "x": "n1", "h": "head" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "index": 2,
+      "state": {
+        "S": {
+          "kind": "skipList",
+          "state": {
+            "data": {
+              "maxLevel": 3,
+              "nodes": [
+                { "id": "n0", "value": 10, "height": 1 },
+                { "id": "n4", "value": 25, "height": 2 },
+                { "id": "n2", "value": 30, "height": 1 },
+                { "id": "n3", "value": 40, "height": 2 }
+              ]
+            },
+            "marks": {
+              "cells": [{ "node": "head", "level": 2 }],
+              "settled": [],
+              "pointers": { "h": "head" }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

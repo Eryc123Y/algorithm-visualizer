@@ -1,0 +1,20 @@
+{
+  "description": "Settling an unknown node fails with NOT_FOUND (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": { "kind": "skipList", "maxLevel": 3 }
+    },
+    "steps": [
+      {
+        "actions": [{ "target": "S", "type": "settle", "node": "missing" }]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "NOT_FOUND",
+      "path": "$.steps[0].actions[0].node"
+    }
+  ]
+}

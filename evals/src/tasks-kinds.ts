@@ -464,6 +464,54 @@ function primQueue(trace: Trace): string[] {
   return [...graph, ...queue];
 }
 
+const SL_START: readonly (readonly [number, number])[] = [
+  [10, 1],
+  [20, 3],
+  [30, 1],
+  [40, 2],
+];
+const SL_INSERT_KEY = 25;
+const SL_INSERT_HEIGHT = 2;
+
+function skipListInsert(trace: Trace): string[] {
+  const expected: [number, number][] = [
+    [10, 1],
+    [20, 3],
+    [25, 2],
+    [30, 1],
+    [40, 2],
+  ];
+  return anyTrack(trace, 'skipList', (t) => {
+    const startTowers = t.first.data.nodes.map((n) => [n.value, n.height]);
+    const endTowers = t.last.data.nodes.map((n) => [n.value, n.height]);
+    const appear = t.states.findIndex((s) =>
+      s.data.nodes.some((n) => n.value === SL_INSERT_KEY),
+    );
+    const topInUse = Math.max(1, ...SL_START.map(([, h]) => h)) - 1;
+    const walkedTop =
+      appear > 0 &&
+      t.states
+        .slice(1, appear)
+        .some((s) =>
+          (s.marks.links ?? []).some((link) => link.level === topInUse),
+        );
+    return [
+      ...expect(
+        same(startTowers, SL_START),
+        `starts with ${JSON.stringify(startTowers)}, not ${JSON.stringify(SL_START)}`,
+      ),
+      ...expect(
+        same(endTowers, expected),
+        `ends with ${JSON.stringify(endTowers)}, not ${JSON.stringify(expected)}`,
+      ),
+      ...expect(
+        walkedTop,
+        `does not highlight a forward link at top level ${topInUse} before ${SL_INSERT_KEY} appears`,
+      ),
+    ];
+  });
+}
+
 export const kindTasks: readonly EvalTask[] = [
   {
     id: 'fibonacci-extract-min',
@@ -507,5 +555,12 @@ export const kindTasks: readonly EvalTask[] = [
     prompt: `Prim's minimum spanning tree from A on the undirected graph with edges ${PRIM_EDGES.map(([a, b, w]) => `${a}–${b} (${w})`).join(', ')}. Show the min-priority queue of vertices by key in the side panel, and mark the tree's edges.`,
     minSteps: 6,
     check: primQueue,
+  },
+  {
+    id: 'skip-list-insert',
+    kinds: ['skipList'],
+    prompt: `A skip list with maxLevel 3 holds the towers (10, height 1), (20, height 3), (30, height 1) and (40, height 2). Insert ${SL_INSERT_KEY} with height ${SL_INSERT_HEIGHT}, starting the search at the top level in use and showing the forward links followed and dropped from before splicing the new tower in.`,
+    minSteps: 3,
+    check: skipListInsert,
   },
 ];

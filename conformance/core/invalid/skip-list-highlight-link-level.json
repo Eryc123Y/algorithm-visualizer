@@ -1,0 +1,26 @@
+{
+  "description": "Highlighting a link at a level >= tower height fails with OUT_OF_RANGE (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": { "kind": "skipList", "maxLevel": 3 }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "highlight",
+            "links": [{ "node": "head", "level": 3 }]
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "OUT_OF_RANGE",
+      "path": "$.steps[0].actions[0].links[0].level"
+    }
+  ]
+}

@@ -9,9 +9,7 @@ import {
   minimumVersion,
   parseVisualization,
   PROTOCOL_FEATURES,
-  PROTOCOL_VERSION,
   PROTOCOL_VERSIONS,
-  SCHEMA_ID,
   visualizationJsonSchema,
   type VisualizationInput,
 } from '../src/index.ts';
@@ -368,18 +366,19 @@ describe('btree in protocol 1.1: B+ trees (ADR 0046)', () => {
     }
   });
 
-  it('adds protocol 1.1 with its two features, and a schema of 1.1', () => {
-    expect(PROTOCOL_VERSIONS).toEqual(['1.0', '1.1']);
-    expect(PROTOCOL_VERSION).toBe('1.1');
-    expect(PROTOCOL_FEATURES.map((f) => [f.name, f.since])).toEqual([
+  it('adds protocol 1.1 with its two features in the schema', () => {
+    expect(PROTOCOL_VERSIONS).toContain('1.1');
+    const btreeFeatures = PROTOCOL_FEATURES.filter(
+      (f) => f.since === '1.1',
+    ).map((f) => [f.name, f.since]);
+    expect(btreeFeatures).toEqual([
       ['leaf links', '1.1'],
       ['B+ tree separators', '1.1'],
     ]);
-    expect(SCHEMA_ID).toBe('urn:algomotion:schema:visualization:1.1');
     const schema = visualizationJsonSchema() as {
       properties: { version: { enum: string[] } };
     };
-    expect(schema.properties.version.enum).toEqual(['1.0', '1.1']);
+    expect(schema.properties.version.enum).toContain('1.1');
     expect(JSON.stringify(schema)).toContain('leafLinks');
   });
 

@@ -75,8 +75,8 @@ describe('the counts the READMEs give', () => {
   });
 
   it('match the structure kinds', () => {
-    expect(kindNames).toHaveLength(11);
-    expect(readme).toContain('eleven structure kinds');
-    expect(readmeZh).toContain('十一种数据结构');
+    expect(kindNames).toHaveLength(12);
+    expect(readme).toContain('twelve structure kinds');
+    expect(readmeZh).toContain('十二种数据结构');
   });
 });

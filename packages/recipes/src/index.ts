@@ -44,6 +44,7 @@ export * from './structures/heap/index.ts';
 export * from './structures/lru-cache/index.ts';
 export * from './structures/pairing-heap/index.ts';
 export * from './structures/segment-tree/index.ts';
+export * from './structures/skip-list/index.ts';
 export * from './structures/splay-tree/index.ts';
 export * from './structures/treap/index.ts';
 export * from './structures/trie/index.ts';

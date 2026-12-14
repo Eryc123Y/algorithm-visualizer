@@ -13,6 +13,7 @@ import { hashTableKind } from './kinds/hash-table.ts';
 import { linkedListKind } from './kinds/linked-list.ts';
 import { priorityQueueKind } from './kinds/priority-queue.ts';
 import { queueKind } from './kinds/queue.ts';
+import { skipListKind } from './kinds/skip-list.ts';
 import { stackKind } from './kinds/stack.ts';
 import { tableKind } from './kinds/table.ts';
 import { treeKind } from './kinds/tree.ts';
@@ -67,6 +68,11 @@ import {
   measurePlane,
   mergePlaneMetrics,
 } from './layout/plane.ts';
+import {
+  layoutSkipList,
+  measureSkipList,
+  mergeSkipListMetrics,
+} from './layout/skip-list.ts';
 
 const registry = {
   array: {
@@ -134,6 +140,12 @@ const registry = {
     measure: measureBTree,
     mergeMetrics: mergeBTreeMetrics,
     layout: layoutBTree,
+  },
+  skipList: {
+    ...skipListKind,
+    measure: measureSkipList,
+    mergeMetrics: mergeSkipListMetrics,
+    layout: layoutSkipList,
   },
 } satisfies {
   // Fails to compile if the protocol has a kind without a runtime, or if a

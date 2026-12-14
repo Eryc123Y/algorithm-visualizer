@@ -1,0 +1,31 @@
+{
+  "description": "An insert action may not use the reserved id \"head\" (ADR 0047).",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "S": {
+        "kind": "skipList",
+        "maxLevel": 3
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "S",
+            "type": "insert",
+            "index": 0,
+            "element": { "id": "head", "value": 10 },
+            "height": 1
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "DUPLICATE_ID",
+      "path": "$.steps[0].actions[0].element.id"
+    }
+  ]
+}

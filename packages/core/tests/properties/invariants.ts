@@ -11,6 +11,7 @@ import {
 } from '../../src/index.ts';
 import { btreeProblems } from './btree-model.ts';
 import { planeProblems } from './plane-model.ts';
+import { skipListProblems } from './skip-list-model.ts';
 
 type Keyed = { readonly id: string; readonly key: number | null };
 
@@ -83,6 +84,8 @@ export function stateProblems(entry: KindedState): string[] {
       return btreeProblems(entry.state);
     case 'plane':
       return planeProblems(entry.state);
+    case 'skipList':
+      return skipListProblems(entry.state);
     case 'array': {
       const { data, marks } = entry.state;
       const n = data.length;

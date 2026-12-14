@@ -153,7 +153,7 @@ export function parseTree(text: string): NodeShape {
  * is refused before any element is read; JSON Schema keeps `items` and
  * `maxItems`.
  */
-function guardArray<T extends z.ZodType>(
+export function guardArray<T extends z.ZodType>(
   schema: z.ZodArray<T>,
   message: string,
 ): z.ZodArray<T> {
@@ -183,7 +183,7 @@ function guardArray<T extends z.ZodType>(
  * `invalid_type` issue, without its length being read; JSON Schema keeps
  * `maxLength`.
  */
-function guardString(schema: z.ZodString): z.ZodString {
+export function guardString(schema: z.ZodString): z.ZodString {
   const run = schema._zod.run.bind(schema._zod);
   schema._zod.run = (payload, ctx) => {
     if (typeof payload.value !== 'string') {

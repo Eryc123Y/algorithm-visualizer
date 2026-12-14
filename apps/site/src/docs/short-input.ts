@@ -59,6 +59,7 @@ function notationsOf(value: unknown): string[] {
     }
     return [
       printCalls(items),
+      printTowers(items),
       printRows(items),
       printPreferences(items),
     ].filter((text): text is string => text !== undefined);
@@ -93,6 +94,23 @@ function printCalls(items: readonly unknown[]): string | undefined {
     calls.push(tokens.join(' '));
   }
   return calls.join(', ');
+}
+
+/** Skip-list towers such as `[[10, 1], [20, 3]]` as `"10:1 20:3"`. */
+function printTowers(items: readonly unknown[]): string | undefined {
+  if (items.length === 0) return undefined;
+  const pairs: string[] = [];
+  for (const item of items) {
+    if (
+      !Array.isArray(item) ||
+      item.length !== 2 ||
+      typeof item[0] !== 'number' ||
+      typeof item[1] !== 'number'
+    )
+      return undefined;
+    pairs.push(`${item[0]}:${item[1]}`);
+  }
+  return pairs.join(' ');
 }
 
 /** A matrix as rows separated by "; ", its numbers by spaces. */

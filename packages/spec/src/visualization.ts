@@ -57,6 +57,10 @@ import {
   PlaneActionInput,
   PlaneDecl,
   PlaneDeclInput,
+  SkipListAction,
+  SkipListActionInput,
+  SkipListDecl,
+  SkipListDeclInput,
   TableAction,
   TableDecl,
   TableDeclInput,
@@ -103,6 +107,7 @@ export const TargetedAction = z.union([
   z.discriminatedUnion('type', withTargets(PriorityQueueAction.options)),
   z.discriminatedUnion('type', withTargets(BTreeAction.options)),
   z.discriminatedUnion('type', withTargets(PlaneAction.options)),
+  z.discriminatedUnion('type', withTargets(SkipListAction.options)),
 ]);
 export type TargetedAction = z.infer<typeof TargetedAction>;
 
@@ -119,6 +124,7 @@ export const TargetedActionInput = z.union([
   z.discriminatedUnion('type', withTargets(PriorityQueueActionInput.options)),
   z.discriminatedUnion('type', withTargets(BTreeActionInput.options)),
   z.discriminatedUnion('type', withTargets(PlaneActionInput.options)),
+  z.discriminatedUnion('type', withTargets(SkipListActionInput.options)),
 ]);
 export type TargetedActionInput = z.infer<typeof TargetedActionInput>;
 
@@ -134,6 +140,7 @@ export const StructureDecl = z.discriminatedUnion('kind', [
   PriorityQueueDecl,
   BTreeDecl,
   PlaneDecl,
+  SkipListDecl,
 ]);
 export type StructureDecl = z.infer<typeof StructureDecl>;
 
@@ -149,6 +156,7 @@ export const StructureDeclInput = z.discriminatedUnion('kind', [
   PriorityQueueDeclInput,
   BTreeDeclInput,
   PlaneDeclInput,
+  SkipListDeclInput,
 ]);
 export type StructureDeclInput = z.infer<typeof StructureDeclInput>;
 
