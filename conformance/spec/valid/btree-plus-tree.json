@@ -1,0 +1,195 @@
+{
+  "description": "Protocol 1.1 (ADR 0046): a B+ tree with leafLinks, a split with copy: true, which generates the separator id k6 after the declaration used k0 to k5, a borrow with relabel, a highlight with links, a merge with drop and a split with an explicit copy.",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [30],
+            "children": ["a", "b"]
+          },
+          {
+            "id": "a",
+            "keys": [10, 20, 25]
+          },
+          {
+            "id": "b",
+            "keys": [30, 40]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "split",
+            "node": "r",
+            "index": 0,
+            "newNode": "c",
+            "copy": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "borrow",
+            "node": "r",
+            "child": 0,
+            "from": "right",
+            "relabel": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "highlight",
+            "links": ["a", "c"]
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "merge",
+            "node": "r",
+            "index": 0,
+            "drop": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "split",
+            "node": "r",
+            "index": 0,
+            "newNode": "d",
+            "copy": "s1"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [
+              {
+                "id": "k0",
+                "value": 30
+              }
+            ],
+            "children": ["a", "b"]
+          },
+          {
+            "id": "a",
+            "keys": [
+              {
+                "id": "k1",
+                "value": 10
+              },
+              {
+                "id": "k2",
+                "value": 20
+              },
+              {
+                "id": "k3",
+                "value": 25
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "keys": [
+              {
+                "id": "k4",
+                "value": 30
+              },
+              {
+                "id": "k5",
+                "value": 40
+              }
+            ]
+          }
+        ],
+        "root": "r"
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "split",
+            "node": "r",
+            "index": 0,
+            "newNode": "c",
+            "copy": "k6"
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "borrow",
+            "node": "r",
+            "child": 0,
+            "from": "right",
+            "relabel": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "highlight",
+            "links": ["a", "c"]
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "merge",
+            "node": "r",
+            "index": 0,
+            "drop": true
+          }
+        ]
+      },
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "split",
+            "node": "r",
+            "index": 0,
+            "newNode": "d",
+            "copy": "s1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -7,6 +7,12 @@
  * Keys keep their ids when they move, so their marks move with them; a
  * pointer or note on a node that `merge` or `shrink` removes moves to the
  * node that takes its place.
+ *
+ * Protocol 1.1 (ADR 0046) adds B+ trees: `leafLinks` links each leaf to
+ * the next, in the order `leavesInOrder` gives, and `copy`, `drop` and
+ * `relabel` make `split`, `merge` and `borrow` treat the separator between
+ * two leaves as a B+ tree does. Without them every action is the 1.0
+ * action, and a 1.0 trace replays to the same states.
  */
 import {
   err,
@@ -31,6 +37,11 @@ export interface BTreeNodeState {
 export interface BTreeData {
   readonly nodes: readonly BTreeNodeState[];
   readonly root: string;
+  /**
+   * Each leaf links to the next (protocol 1.1, ADR 0046). Present only
+   * when the declaration says `leafLinks: true`; no action changes it.
+   */
+  readonly leafLinks?: true;
 }
 
 export interface BTreeMarks {
@@ -42,6 +53,12 @@ export interface BTreeMarks {
   readonly settled: readonly string[];
   readonly pointers: Readonly<Record<string, string>>;
   readonly notes: Readonly<Record<string, string>>;
+  /**
+   * Leaves whose link to the next leaf is highlighted this step (protocol
+   * 1.1, ADR 0046). Never present and empty: each id is a leaf with a
+   * next leaf.
+   */
+  readonly links?: readonly string[];
 }
 
 export interface BTreeState {
@@ -68,10 +85,49 @@ function init(decl: BTreeDecl): BTreeState {
         children: n.children ?? [],
       })),
       root: decl.root,
+      ...(decl.leafLinks === true ? { leafLinks: true as const } : {}),
     },
     marks: emptyMarks,
   };
 }
+
+/**
+ * The leaves in the order of the leaf chain: the nodes without children,
+ * as a depth-first walk from the root meets them, children in order. That
+ * is also the order they are drawn in, left to right (ADR 0046).
+ */
+export function leavesInOrder(data: BTreeData): readonly string[] {
+  const byId = new Map(data.nodes.map((n) => [n.id, n]));
+  const leaves: string[] = [];
+  const stack = [data.root];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const n = byId.get(id);
+    if (n === undefined) continue;
+    if (n.children.length === 0) leaves.push(id);
+    else
+      for (let c = n.children.length - 1; c >= 0; c--)
+        stack.push(n.children[c]!);
+  }
+  return leaves;
+}
+
+/** Leaves with a link out of them: every leaf but the last. */
+const linkedLeaves = (data: BTreeData): Set<string> =>
+  new Set(leavesInOrder(data).slice(0, -1));
+
+/** Marks without `links` when it holds nothing, so it is never `[]`. */
+function tidyLinks(marks: BTreeMarks): BTreeMarks {
+  if (marks.links === undefined || marks.links.length > 0) return marks;
+  const { keys, nodes, settled, pointers, notes } = marks;
+  return { keys, nodes, settled, pointers, notes };
+}
+
+const duplicate = (path: readonly PropertyKey[], id: string): ReduceError => ({
+  code: 'DUPLICATE_ID',
+  path,
+  message: `The id "${id}" is already used`,
+});
 
 const invalid = (
   path: readonly PropertyKey[],
@@ -123,14 +179,31 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
   ) =>
     ok<BTreeState>({
       data: { ...data, ...next },
-      marks: { ...marks, ...nextMarks },
+      marks: tidyLinks({ ...marks, ...nextMarks }),
     });
   const missingNode = (path: PropertyKey[], id: string) =>
     nodeOf(id) === undefined ? notFound(path, id, 'node') : undefined;
   const missingKey = (path: PropertyKey[], id: string) =>
     holder(id) === undefined ? notFound(path, id, 'key') : undefined;
-  /** A node that loses its place to another: its pointers and note move. */
-  const handOver = (gone: string, to: string): Partial<BTreeMarks> => ({
+  /**
+   * A node that loses its place to another: its pointers and note move.
+   * Highlighted links keep only the leaves that still have a link out of
+   * them in `next`: a merge of two leaves drops the right one, and the
+   * left one when it is now the last leaf (ADR 0046). The right leaf's
+   * highlight is not handed to the left one.
+   */
+  const handOver = (
+    gone: string,
+    to: string,
+    next: BTreeData,
+  ): Partial<BTreeMarks> => ({
+    ...(marks.links === undefined
+      ? {}
+      : {
+          links: ((linked) => marks.links.filter((l) => linked.has(l)))(
+            linkedLeaves(next),
+          ),
+        }),
     nodes: marks.nodes.filter((n) => n !== gone),
     pointers: Object.fromEntries(
       Object.entries(marks.pointers).map(([name, id]) => [
@@ -253,12 +326,20 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
       const bad = missingNode(['node'], a.node);
       if (bad) return err(bad);
       if (nodeOf(a.newNode) !== undefined || holder(a.newNode) !== undefined)
-        return err({
-          code: 'DUPLICATE_ID',
-          path: ['newNode'],
-          message: `The id "${a.newNode}" is already used`,
-        });
-      const full = checkCapacity('B-tree', countElements());
+        return err(duplicate(['newNode'], a.newNode));
+      // A split with `copy` adds two elements, the node and the copy, and
+      // `checkCapacity` guards one: count one more (ADR 0046).
+      if (
+        a.copy !== undefined &&
+        (a.copy === a.newNode ||
+          nodeOf(a.copy) !== undefined ||
+          holder(a.copy) !== undefined)
+      )
+        return err(duplicate(['copy'], a.copy));
+      const full = checkCapacity(
+        'B-tree',
+        countElements() + (a.copy === undefined ? 0 : 1),
+      );
       if (full) return err(full);
       const x = nodeOf(a.node)!;
       if (a.index >= x.children.length)
@@ -273,6 +354,41 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
       if (x.keys.length >= MAX_NODE_KEYS) return err(tooMany(['node'], x.id));
       const y = nodeOf(x.children[a.index]!)!;
       const k = y.keys.length;
+      if (a.copy !== undefined) {
+        if (!isLeaf(y))
+          return err(
+            invalid(
+              ['copy'],
+              `Child "${y.id}" has children: an inner node's middle key moves up; only a leaf split copies it`,
+              'Leave out `copy` to split an inner node.',
+            ),
+          );
+        if (k < 2)
+          return err(
+            invalid(
+              ['index'],
+              `Leaf "${y.id}" has ${k} keys; a split with copy needs at least 2`,
+            ),
+          );
+        // Cut at ⌊k/2⌋: the left leaf keeps the first m keys, the new leaf
+        // the rest, and a copy of the new leaf's first key goes up.
+        const m = Math.floor(k / 2);
+        const first = y.keys[m]!;
+        const keys = [...x.keys];
+        keys.splice(a.index, 0, { id: a.copy, value: first.value });
+        const children = [...x.children];
+        children.splice(a.index + 1, 0, a.newNode);
+        return result({
+          nodes: [
+            ...put(
+              data.nodes,
+              { ...x, keys, children },
+              { ...y, keys: y.keys.slice(0, m) },
+            ),
+            { id: a.newNode, keys: y.keys.slice(m), children: [] },
+          ],
+        });
+      }
       if (k < 3)
         return err(
           invalid(
@@ -302,11 +418,7 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
     }
     case 'grow': {
       if (nodeOf(a.newRoot) !== undefined || holder(a.newRoot) !== undefined)
-        return err({
-          code: 'DUPLICATE_ID',
-          path: ['newRoot'],
-          message: `The id "${a.newRoot}" is already used`,
-        });
+        return err(duplicate(['newRoot'], a.newRoot));
       const bad = checkCapacity('B-tree', countElements());
       if (bad) return err(bad);
       return result({
@@ -339,11 +451,22 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
             `"${l.id}" and "${r.id}" are not both leaves or both inner nodes`,
           ),
         );
-      if (l.keys.length + 1 + r.keys.length > MAX_NODE_KEYS)
+      if (a.drop === true && !isLeaf(l))
+        return err(
+          invalid(
+            ['drop'],
+            `"${l.id}" and "${r.id}" have children: inner nodes merge around their separator`,
+            'Leave out `drop` to merge inner nodes.',
+          ),
+        );
+      // Two leaves merged with `drop` leave the separator out.
+      const separator = x.keys[a.index]!;
+      const between = a.drop === true ? [] : [separator];
+      if (l.keys.length + between.length + r.keys.length > MAX_NODE_KEYS)
         return err(tooMany(['index'], l.id));
       const merged: BTreeNodeState = {
         ...l,
-        keys: [...l.keys, x.keys[a.index]!, ...r.keys],
+        keys: [...l.keys, ...between, ...r.keys],
         children: [...l.children, ...r.children],
       };
       const parent: BTreeNodeState = {
@@ -351,12 +474,20 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
         keys: x.keys.filter((_, k) => k !== a.index),
         children: x.children.filter((_, k) => k !== a.index + 1),
       };
-      return result(
-        {
-          nodes: put(data.nodes, parent, merged).filter((n) => n.id !== r.id),
-        },
-        handOver(r.id, l.id),
-      );
+      const next: BTreeData = {
+        ...data,
+        nodes: put(data.nodes, parent, merged).filter((n) => n.id !== r.id),
+      };
+      return result(next, {
+        ...handOver(r.id, l.id, next),
+        // A dropped separator goes with its marks, as `removeKey` takes them.
+        ...(a.drop === true
+          ? {
+              keys: marks.keys.filter((k) => k !== separator.id),
+              settled: marks.settled.filter((k) => k !== separator.id),
+            }
+          : {}),
+      });
     }
     case 'shrink': {
       const root = nodeOf(data.root)!;
@@ -368,10 +499,12 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
           ),
         );
       const child = root.children[0]!;
-      return result(
-        { nodes: data.nodes.filter((n) => n.id !== root.id), root: child },
-        handOver(root.id, child),
-      );
+      const next: BTreeData = {
+        ...data,
+        nodes: data.nodes.filter((n) => n.id !== root.id),
+        root: child,
+      };
+      return result(next, handOver(root.id, child, next));
     }
     case 'borrow': {
       const bad = missingNode(['node'], a.node);
@@ -407,6 +540,40 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
         return err(invalid(['from'], `"${sib.id}" has no key to give`));
       if (c.keys.length >= MAX_NODE_KEYS) return err(tooMany(['child'], c.id));
       const sep = a.from === 'right' ? a.child : a.child - 1;
+      if (a.relabel === true) {
+        if (!isLeaf(c))
+          return err(
+            invalid(
+              ['relabel'],
+              `"${c.id}" and "${sib.id}" have children: inner nodes borrow through their separator`,
+              'Leave out `relabel` to borrow between inner nodes.',
+            ),
+          );
+        if (sib.keys.length < 2)
+          return err(
+            invalid(
+              ['from'],
+              `"${sib.id}" has ${sib.keys.length} key; a borrow with relabel needs at least 2, so both leaves keep one`,
+            ),
+          );
+        // The nearest key moves straight across; the separator keeps its
+        // cell and takes the value of the right leaf's new first key.
+        const right = a.from === 'right';
+        const moved = right ? sib.keys[0]! : sib.keys.at(-1)!;
+        const rest = right ? sib.keys.slice(1) : sib.keys.slice(0, -1);
+        const value = right ? rest[0]!.value : moved.value;
+        return result({
+          nodes: put(
+            data.nodes,
+            {
+              ...x,
+              keys: x.keys.map((k, i) => (i === sep ? { ...k, value } : k)),
+            },
+            { ...c, keys: right ? [...c.keys, moved] : [moved, ...c.keys] },
+            { ...sib, keys: rest },
+          ),
+        });
+      }
       const down = x.keys[sep]!;
       let child: BTreeNodeState;
       let sibling: BTreeNodeState;
@@ -451,7 +618,34 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
         const bad = missingNode(['nodes', k], id);
         if (bad) return err(bad);
       }
-      return result({}, { keys: a.keys ?? [], nodes: a.nodes ?? [] });
+      if (a.links !== undefined) {
+        if (data.leafLinks !== true)
+          return err(
+            invalid(
+              ['links'],
+              'The tree has no leaf links',
+              'Declare the tree with "leafLinks": true.',
+            ),
+          );
+        const linked = linkedLeaves(data);
+        for (const [k, id] of a.links.entries()) {
+          const bad = missingNode(['links', k], id);
+          if (bad) return err(bad);
+          if (!linked.has(id))
+            return err(
+              invalid(
+                ['links', k],
+                isLeaf(nodeOf(id)!)
+                  ? `"${id}" is the last leaf, with no link out of it`
+                  : `Node "${id}" has children; only leaves are linked`,
+              ),
+            );
+        }
+      }
+      return result(
+        {},
+        { keys: a.keys ?? [], nodes: a.nodes ?? [], links: a.links ?? [] },
+      );
     }
     case 'settle': {
       const bad = missingKey(['key'], a.key);
@@ -496,9 +690,13 @@ function reduceBTree(s: BTreeState, a: BTreeAction): Reduced {
 
 export const btreeKind: StructureKind<BTreeDecl, BTreeState, BTreeAction> = {
   init,
-  beginStep: (s) =>
-    s.marks.keys.length === 0 && s.marks.nodes.length === 0
+  beginStep: (s) => {
+    const { links, ...rest } = s.marks;
+    return s.marks.keys.length === 0 &&
+      s.marks.nodes.length === 0 &&
+      links === undefined
       ? s
-      : { ...s, marks: { ...s.marks, keys: [], nodes: [] } },
+      : { ...s, marks: { ...rest, keys: [], nodes: [] } };
+  },
   reduce: reduceBTree,
 };

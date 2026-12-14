@@ -24,8 +24,10 @@ export interface ActionContext {
   /**
    * Returns an id of the form `${prefix}${n}` that is not yet used in this
    * structure, and reserves it. Used to give shorthand elements ids.
+   * `avoid` lists more ids to skip, such as ids written in the same action
+   * that are registered only after normalisation (ADR 0046).
    */
-  allocateId(prefix: string): string;
+  allocateId(prefix: string, avoid?: readonly string[]): string;
 }
 
 /** The types a kind is made of. */

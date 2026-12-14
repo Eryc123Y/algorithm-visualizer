@@ -5,7 +5,9 @@
  */
 import {
   kindNames,
+  minimumVersion,
   parseVisualization,
+  PROTOCOL_VERSION,
   type StructureDecl,
   type TargetedAction,
   type VisualizationInput,
@@ -17,10 +19,11 @@ import {
   initStructure,
   type KindedState,
 } from '../../src/index.ts';
-import { action, declaration, declIds, introducedId } from './generators.ts';
+import { action, declaration, declIds, introducedIds } from './generators.ts';
 import { forestInorder } from './invariants.ts';
 import {
   applyModel,
+  beginModelStep,
   dataOf,
   initModel,
   modelled,
@@ -54,8 +57,9 @@ export function build(r: Dice, only?: readonly string[]): Built {
   for (let k = 0, count = 1 + r.int(3); k < count; k++)
     structures[`s${k}`] = declaration(r.pick(kinds) as never, r);
   const declared = parseVisualization({
-    // 0.4: declarations may have `place` (ADR 0029).
-    version: '1.0',
+    // Declarations may have `leafLinks` (1.1, ADR 0046); the document
+    // says the version its content needs.
+    version: PROTOCOL_VERSION,
     structures,
     steps: [],
   });
@@ -83,8 +87,11 @@ export function build(r: Dice, only?: readonly string[]): Built {
   const clean = r.chance(0.7);
 
   outer: for (let s = 0, count = r.int(clean ? 30 : 14); s < count; s++) {
-    for (const name of names)
+    for (const name of names) {
       entries[name] = beginStructureStep(entries[name]!);
+      const model = models[name];
+      if (model !== undefined) models[name] = beginModelStep(model);
+    }
     const actions: TargetedAction[] = [];
     steps.push({
       actions,
@@ -99,8 +106,11 @@ export function build(r: Dice, only?: readonly string[]): Built {
       const at = `$.steps[${s}].actions[${a}]`;
 
       // Ids are unique for the whole trace, which the parser checks.
-      const id = introducedId(fields);
-      if (id !== undefined && used[target]!.has(id)) {
+      const ids = introducedIds(fields);
+      const repeated = ids.some(
+        (id, k) => used[target]!.has(id) || ids.indexOf(id) !== k,
+      );
+      if (repeated) {
         if (clean) {
           actions.pop();
           continue;
@@ -127,7 +137,7 @@ export function build(r: Dice, only?: readonly string[]): Built {
       }
       problems.push(...transition(entry, result.value, fields, at));
       entries[target] = result.value;
-      if (id !== undefined) used[target]!.add(id);
+      for (const id of ids) used[target]!.add(id);
       if (predicted !== undefined) {
         models[target] = predicted;
         const got = JSON.stringify(dataOf(result.value));
@@ -141,7 +151,7 @@ export function build(r: Dice, only?: readonly string[]): Built {
   }
 
   return {
-    doc: { version: '1.0', structures, steps },
+    doc: { version: minimumVersion({ structures, steps }), structures, steps },
     expected,
     final: entries,
     problems,

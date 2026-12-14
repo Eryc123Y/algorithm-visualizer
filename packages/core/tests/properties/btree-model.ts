@@ -4,6 +4,11 @@
  * actions rather than from the reducer, with the pointers and notes that
  * pass to the node that stays when a merge or shrink removes one, and the
  * invariants every state keeps.
+ *
+ * Protocol 1.1 (ADR 0046): declarations with `leafLinks`, `split` with
+ * `copy`, `merge` with `drop`, `borrow` with `relabel` and `highlight`
+ * with `links`, and the highlighted links the model keeps for the step,
+ * pruned by a merge of two leaves as the ADR says.
  */
 import {
   MAX_NODE_KEYS,
@@ -11,7 +16,7 @@ import {
   type StructureDecl,
 } from '@algomotion/spec';
 
-import type { BTreeState } from '../../src/index.ts';
+import { leavesInOrder, type BTreeState } from '../../src/index.ts';
 import type { Dice } from './random.ts';
 
 type Fields = Record<string, unknown>;
@@ -25,10 +30,49 @@ export interface BTreeModel {
     readonly children: readonly string[];
   }[];
   readonly root: string;
+  /** Each leaf links to the next (protocol 1.1). */
+  readonly leafLinks?: true;
   /** Named pointers to node ids. */
   readonly pointers: Readonly<Record<string, string>>;
   /** Notes by node id. */
   readonly notes: Readonly<Record<string, string>>;
+  /** Leaves whose link is highlighted this step; never empty. */
+  readonly links?: readonly string[];
+}
+
+/**
+ * The leaves left to right, by a recursive walk written apart from the
+ * reducer's `leavesInOrder`.
+ */
+export function modelLeaves(m: {
+  readonly nodes: BTreeModel['nodes'];
+  readonly root: string;
+}): string[] {
+  const walk = (id: string): string[] => {
+    const n = m.nodes.find((x) => x.id === id);
+    if (n === undefined) return [];
+    return n.children.length === 0 ? [id] : n.children.flatMap(walk);
+  };
+  return walk(m.root);
+}
+
+/** The model with `links` set, or left out when there are none. */
+function withLinks(m: BTreeModel, links: readonly string[]): BTreeModel {
+  const { kind, nodes, root, pointers, notes } = m;
+  const rest: BTreeModel = {
+    kind,
+    nodes,
+    root,
+    ...(m.leafLinks === true ? { leafLinks: true as const } : {}),
+    pointers,
+    notes,
+  };
+  return links.length === 0 ? rest : { ...rest, links };
+}
+
+/** The model at the start of a step: highlighted links are cleared. */
+export function beginBTreeModelStep(m: BTreeModel): BTreeModel {
+  return withLinks(m, []);
 }
 
 const omit = (
@@ -51,11 +95,15 @@ function giveWay(m: BTreeModel, gone: string, to: string): BTreeModel {
   return { ...m, pointers, notes };
 }
 
-/** A tree of one or two levels, sometimes a keyless root. */
-export function btreeDecl(r: Dice, label: object): StructureDecl {
+/**
+ * A tree of one or two levels, sometimes a keyless root; half the time
+ * with `leafLinks`, either value (protocol 1.1).
+ */
+export function btreeDecl(r: Dice, given: object): StructureDecl {
   let k = 0;
   const keys = (n: number) =>
     Array.from({ length: n }, () => ({ id: `k${k++}`, value: r.value() }));
+  const label = r.chance(0.5) ? { ...given, leafLinks: r.chance(0.8) } : given;
   if (r.chance(0.3))
     return {
       kind: 'btree',
@@ -88,7 +136,14 @@ export function btreeAction(s: BTreeState, r: Dice): Fields {
     keys.length === 0 || r.chance(0.03) ? 'missing' : r.pick(keys);
   const all = [...nodes, ...keys];
   const fresh = (prefix: string) => r.id(all, prefix);
-  switch (r.int(13)) {
+  // Leaves, most of the time, for the 1.1 fields that apply to leaves.
+  const leaves = s.data.nodes
+    .filter((n) => n.children.length === 0)
+    .map((n) => n.id);
+  const leafish = () =>
+    leaves.length > 0 && r.chance(0.8) ? r.pick(leaves) : node();
+  const plus = r.chance(0.5);
+  switch (r.int(14)) {
     case 0:
     case 1:
       return {
@@ -110,11 +165,17 @@ export function btreeAction(s: BTreeState, r: Dice): Fields {
         node: node(),
         index: r.int(4),
         newNode: fresh('b'),
+        ...(plus ? { copy: fresh('s') } : {}),
       };
     case 7:
       return { type: 'grow', newRoot: fresh('b') };
     case 8:
-      return { type: 'merge', node: node(), index: r.int(4) };
+      return {
+        type: 'merge',
+        node: node(),
+        index: r.int(4),
+        ...(plus ? { drop: true } : {}),
+      };
     case 9:
       return { type: 'shrink' };
     case 10:
@@ -123,6 +184,14 @@ export function btreeAction(s: BTreeState, r: Dice): Fields {
         node: node(),
         child: r.int(4),
         from: r.pick(['left', 'right']),
+        ...(plus ? { relabel: true } : {}),
+      };
+    case 13:
+      // Links, often followed in the same step by a merge of two leaves.
+      return {
+        type: 'highlight',
+        ...(r.chance(0.3) ? { keys: [key()] } : {}),
+        links: Array.from({ length: r.int(3) }, leafish),
       };
     case 11:
       return r.chance(0.5)
@@ -154,6 +223,7 @@ export function initBTreeModel(
       children: [...(n.children ?? [])],
     })),
     root: decl.root,
+    ...(decl.leafLinks === true ? { leafLinks: true as const } : {}),
     pointers: {},
     notes: {},
   };
@@ -190,8 +260,19 @@ export function applyBTreeModel(
     case 'merge': {
       const x = m.nodes.find((n) => n.id === a['node'])!;
       const i = a['index'] as number;
-      return giveWay(next, x.children[i + 1]!, x.children[i]!);
+      const [l, r] = [x.children[i]!, x.children[i + 1]!];
+      const given = giveWay(next, r, l);
+      if (m.links === undefined) return given;
+      // The right leaf is gone; the left one loses its link, and its
+      // highlight, when it is now the last leaf.
+      const last = modelLeaves(given).at(-1);
+      return withLinks(
+        given,
+        m.links.filter((id) => id !== r && !(id === l && last === l)),
+      );
     }
+    case 'highlight':
+      return withLinks(next, (a['links'] as string[] | undefined) ?? []);
     case 'shrink':
       return giveWay(next, m.root, next.root);
     default:
@@ -255,11 +336,46 @@ function applyShape(m: BTreeModel, a: Fields): BTreeModel | undefined {
     case 'split': {
       const x = find(a['node']);
       const i = a['index'] as number;
-      if (!x || find(a['newNode']) || holder(a['newNode']) || elements >= 1000)
+      const copy = a['copy'] as string | undefined;
+      if (!x || find(a['newNode']) || holder(a['newNode'])) return undefined;
+      if (
+        copy !== undefined &&
+        (copy === a['newNode'] || find(copy) || holder(copy))
+      )
         return undefined;
+      // Two new elements with a copy, one without, in at most 1,000.
+      if (elements + (copy === undefined ? 1 : 2) > 1000) return undefined;
       if (i >= x.children.length || x.keys.length >= MAX_NODE_KEYS)
         return undefined;
       const y = find(x.children[i])!;
+      if (copy !== undefined) {
+        // A leaf of k keys keeps the first ⌊k/2⌋; the new leaf the rest,
+        // and the parent a copy of the new leaf's first key.
+        if (!leaf(y) || y.keys.length < 2) return undefined;
+        const cut = Math.floor(y.keys.length / 2);
+        const right = {
+          id: a['newNode'] as string,
+          keys: y.keys.slice(cut),
+          children: [],
+        };
+        const next = set(
+          {
+            ...x,
+            keys: [
+              ...x.keys.slice(0, i),
+              { id: copy, value: y.keys[cut]!.value },
+              ...x.keys.slice(i),
+            ],
+            children: [
+              ...x.children.slice(0, i + 1),
+              right.id,
+              ...x.children.slice(i + 1),
+            ],
+          },
+          { ...y, keys: y.keys.slice(0, cut) },
+        );
+        return { ...next, nodes: [...next.nodes, right] };
+      }
       if (y.keys.length < 3) return undefined;
       const mid = Math.floor((y.keys.length - 1) / 2);
       const kids = leaf(y);
@@ -304,9 +420,13 @@ function applyShape(m: BTreeModel, a: Fields): BTreeModel | undefined {
       if (!x || i + 1 >= x.children.length) return undefined;
       const l = find(x.children[i])!;
       const rr = find(x.children[i + 1])!;
+      const drop = a['drop'] === true;
+      // With drop, two leaves merge and the separator goes.
+      const middle = drop ? [] : [x.keys[i]!];
       if (
         leaf(l) !== leaf(rr) ||
-        l.keys.length + 1 + rr.keys.length > MAX_NODE_KEYS
+        (drop && !leaf(l)) ||
+        l.keys.length + middle.length + rr.keys.length > MAX_NODE_KEYS
       )
         return undefined;
       const next = set(
@@ -317,7 +437,7 @@ function applyShape(m: BTreeModel, a: Fields): BTreeModel | undefined {
         },
         {
           ...l,
-          keys: [...l.keys, x.keys[i]!, ...rr.keys],
+          keys: [...l.keys, ...middle, ...rr.keys],
           children: [...l.children, ...rr.children],
         },
       );
@@ -348,6 +468,27 @@ function applyShape(m: BTreeModel, a: Fields): BTreeModel | undefined {
       )
         return undefined;
       const sep = right ? c : c - 1;
+      if (a['relabel'] === true) {
+        // Between leaves the nearest key moves across, and the separator
+        // takes the value of the right leaf's new first key.
+        if (!leaf(child) || sib.keys.length < 2) return undefined;
+        const moved = right ? sib.keys[0]! : sib.keys.at(-1)!;
+        const kept = right ? sib.keys.slice(1) : sib.keys.slice(0, -1);
+        const first = right ? kept[0]! : moved;
+        return set(
+          {
+            ...x,
+            keys: x.keys.map((k, i) =>
+              i === sep ? { ...k, value: first.value } : k,
+            ),
+          },
+          {
+            ...child,
+            keys: right ? [...child.keys, moved] : [moved, ...child.keys],
+          },
+          { ...sib, keys: kept },
+        );
+      }
       const down = x.keys[sep]!;
       const up = right ? sib.keys[0]! : sib.keys.at(-1)!;
       const inner = !leaf(child);
@@ -377,11 +518,17 @@ function applyShape(m: BTreeModel, a: Fields): BTreeModel | undefined {
             },
       );
     }
-    case 'highlight':
+    case 'highlight': {
+      const links = a['links'] as unknown[] | undefined;
+      const linked = modelLeaves(m).slice(0, -1);
       return ((a['keys'] as unknown[]) ?? []).every((k) => holder(k)) &&
-        ((a['nodes'] as unknown[]) ?? []).every((n) => find(n))
+        ((a['nodes'] as unknown[]) ?? []).every((n) => find(n)) &&
+        (links === undefined ||
+          (m.leafLinks === true &&
+            links.every((l) => linked.includes(l as string))))
         ? m
         : undefined;
+    }
     case 'settle':
       return holder(a['key']) ? m : undefined;
     case 'pointer':
@@ -428,5 +575,20 @@ export function btreeProblems(s: BTreeState): string[] {
     ...Object.keys(s.marks.notes),
   ])
     if (!nodes.has(n)) problems.push(`a mark names the missing node ${n}`);
+  // Protocol 1.1 (ADR 0046): highlighted links name leaves with a link.
+  if (s.data.leafLinks !== undefined && s.data.leafLinks !== true)
+    problems.push('leafLinks is neither true nor absent');
+  if (s.marks.links !== undefined) {
+    if (s.marks.links.length === 0) problems.push('marks.links is empty');
+    if (s.data.leafLinks !== true)
+      problems.push('links are highlighted in a tree without leaf links');
+    const linked = modelLeaves(s.data).slice(0, -1);
+    for (const id of s.marks.links)
+      if (!linked.includes(id))
+        problems.push(`the highlighted link of ${id} is not a leaf link`);
+  }
+  const leaves = leavesInOrder(s.data);
+  if (JSON.stringify(leaves) !== JSON.stringify(modelLeaves(s.data)))
+    problems.push('leavesInOrder is not the order of the leaves');
   return problems;
 }

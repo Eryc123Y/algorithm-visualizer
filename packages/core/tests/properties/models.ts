@@ -8,6 +8,7 @@ import { LIMITS, type Scalar, type StructureDecl } from '@algomotion/spec';
 
 import {
   applyBTreeModel,
+  beginBTreeModelStep,
   initBTreeModel,
   type BTreeModel,
 } from './btree-model.ts';
@@ -116,6 +117,11 @@ const insertAt = <T>(xs: T[], i: number, x: T) => [
   x,
   ...xs.slice(i),
 ];
+
+/** The model at the start of a step: marks of one step are cleared. */
+export function beginModelStep(m: ModelData): ModelData {
+  return m.kind === 'btree' ? beginBTreeModelStep(m) : m;
+}
 
 export function applyModel(m: ModelData, a: A): ModelData | undefined {
   if (m.kind === 'priorityQueue') return applyPriorityQueue(m, a);
@@ -439,14 +445,24 @@ export function dataOf(entry: { kind: string; state: unknown }): unknown {
       return { kind: 'plane', points: data.points, segments: data.segments };
     }
     case 'btree': {
-      const data = s['data'] as { nodes: unknown; root: unknown };
-      const marks = s['marks'] as { pointers: unknown; notes: unknown };
+      const data = s['data'] as {
+        nodes: unknown;
+        root: unknown;
+        leafLinks?: unknown;
+      };
+      const marks = s['marks'] as {
+        pointers: unknown;
+        notes: unknown;
+        links?: unknown;
+      };
       return {
         kind: 'btree',
         nodes: data.nodes,
         root: data.root,
+        ...('leafLinks' in data ? { leafLinks: data.leafLinks } : {}),
         pointers: marks.pointers,
         notes: marks.notes,
+        ...('links' in marks ? { links: marks.links } : {}),
       };
     }
     case 'tree': {

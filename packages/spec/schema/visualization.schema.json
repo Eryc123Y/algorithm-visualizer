@@ -5,7 +5,8 @@
     "version": {
       "type": "string",
       "enum": [
-        "1.0"
+        "1.0",
+        "1.1"
       ],
       "description": "Protocol version, \"major.minor\": the oldest version that has every feature the document uses. Readers also accept a 0.x version and read the document as 1.0; this schema lists only the versions to write."
     },
@@ -1361,6 +1362,10 @@
                 "description": "The root node; by default the node that is nobody’s child.",
                 "type": "string",
                 "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+              },
+              "leafLinks": {
+                "description": "Link each leaf to the next one, left to right, as a B+ tree does (protocol 1.1).",
+                "type": "boolean"
               }
             },
             "required": [
@@ -4890,6 +4895,20 @@
                           "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
                           "description": "Identifier of an element, unique within its structure and stable for the whole trace."
                         },
+                        "copy": {
+                          "description": "Split a leaf as a B+ tree does (protocol 1.1): at ⌊k/2⌋ of its k keys, every key stays in the two leaves, and a copy of the new leaf’s first key, a new key with this id, goes into `node` at `index`. The leaf needs at least 2 keys.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                              "description": "Identifier of an element, unique within its structure and stable for the whole trace."
+                            },
+                            {
+                              "type": "boolean",
+                              "const": true
+                            }
+                          ]
+                        },
                         "target": {
                           "type": "string",
                           "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
@@ -4946,6 +4965,11 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 32
+                        },
+                        "drop": {
+                          "description": "Merge two leaves as a B+ tree does (protocol 1.1): `node`’s key `index`, their separator, is removed instead of joining them.",
+                          "type": "boolean",
+                          "const": true
                         },
                         "target": {
                           "type": "string",
@@ -5004,6 +5028,11 @@
                             "right"
                           ]
                         },
+                        "relabel": {
+                          "description": "Borrow between leaves as a B+ tree does (protocol 1.1): the sibling’s nearest key moves straight into the child, and the separator between them stays, taking the value of the right leaf’s new first key.",
+                          "type": "boolean",
+                          "const": true
+                        },
                         "target": {
                           "type": "string",
                           "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
@@ -5036,6 +5065,16 @@
                           }
                         },
                         "nodes": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                            "description": "A node id."
+                          }
+                        },
+                        "links": {
+                          "description": "Leaves whose link to the next leaf is highlighted; needs `leafLinks: true` (protocol 1.1).",
                           "maxItems": 1000,
                           "type": "array",
                           "items": {
@@ -5712,6 +5751,6 @@
       ]
     }
   },
-  "$id": "urn:algomotion:schema:visualization:1.0",
+  "$id": "urn:algomotion:schema:visualization:1.1",
   "title": "Visualization"
 }

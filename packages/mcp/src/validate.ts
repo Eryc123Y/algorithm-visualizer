@@ -6,7 +6,6 @@ import { isCodeLine, type Trace } from '@algomotion/core';
 import {
   formatErrors,
   formatPath,
-  PROTOCOL_VERSION,
   upgradeDocument,
   type Diagnostic,
   type Visualization,
@@ -153,6 +152,13 @@ export function validate(input: unknown): ValidationReport {
   };
 }
 
+/**
+ * The version a 0.x document is read as (ADR 0043). It is 1.0, not the
+ * newest version: 1.1 and later add features a 0.x document cannot have
+ * (ADR 0046).
+ */
+const UPGRADED_TO = '1.0';
+
 /** A 0.x document is read as 1.0 (ADR 0043); writers should say 1.0. */
 function upgradeWarnings(input: unknown): Diagnostic[] {
   const read = readDocument(input);
@@ -163,8 +169,8 @@ function upgradeWarnings(input: unknown): Diagnostic[] {
         {
           code: 'UPGRADED_VERSION',
           path: '$.version',
-          message: `The document says version "${from}", which is read as "${PROTOCOL_VERSION}"`,
-          hint: `Set "version" to "${PROTOCOL_VERSION}": the protocol is ${PROTOCOL_VERSION}, which holds everything 0.x had.`,
+          message: `The document says version "${from}", which is read as "${UPGRADED_TO}"`,
+          hint: `Set "version" to "${UPGRADED_TO}": protocol ${UPGRADED_TO} holds everything 0.x had.`,
         },
       ];
 }

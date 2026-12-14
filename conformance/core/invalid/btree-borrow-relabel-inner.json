@@ -1,0 +1,73 @@
+{
+  "description": "Inner nodes borrow through their separator; only leaves borrow with relabel (ADR 0046).",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [50],
+            "children": ["x", "y"]
+          },
+          {
+            "id": "x",
+            "keys": [20, 30],
+            "children": ["p", "q", "u"]
+          },
+          {
+            "id": "y",
+            "keys": [70, 80],
+            "children": ["v", "z", "o"]
+          },
+          {
+            "id": "p",
+            "keys": [10]
+          },
+          {
+            "id": "q",
+            "keys": [25]
+          },
+          {
+            "id": "u",
+            "keys": [35]
+          },
+          {
+            "id": "v",
+            "keys": [60]
+          },
+          {
+            "id": "z",
+            "keys": [75]
+          },
+          {
+            "id": "o",
+            "keys": [90]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "borrow",
+            "node": "r",
+            "child": 0,
+            "from": "right",
+            "relabel": true
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    {
+      "code": "INVALID_OPERATION",
+      "path": "$.steps[0].actions[0].relabel"
+    }
+  ]
+}

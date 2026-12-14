@@ -11,7 +11,7 @@
   <a href="https://algomotion.turing2234.com">Website</a> ·
   <a href="https://algomotion.turing2234.com/zh/">中文</a> ·
   <a href="https://algomotion.turing2234.com/guide/">Guide</a> ·
-  <a href="https://algomotion.turing2234.com/algorithms/">161 algorithms</a> ·
+  <a href="https://algomotion.turing2234.com/algorithms/">166 algorithms</a> ·
   <a href="https://algomotion.turing2234.com/play/#v=1&amp;alg=dijkstra&amp;in=A-B%204%2C%20B-C%201%2C%20A-C%207%2C%20C-D%202">Try it</a>
 </p>
 
@@ -35,7 +35,7 @@ The same run becomes any of these, drawn by one engine in nine themes, and told 
 
 ## Status: 1.0
 
-`1.0.0` is the first stable release. The protocol is frozen at 1.0, and eleven structure kinds and 161 algorithms and data structure operations work end to end, in English and Simplified Chinese.
+`1.0.0` is the first stable release. The protocol was frozen at 1.0, and 1.1 adds B+ trees to it ([ADR 0046](docs/adr/0046-b-plus-tree.md)); eleven structure kinds and 166 algorithms and data structure operations work end to end, in English and Simplified Chinese.
 
 - **npm:** every package is published as `1.0.0`.
 - **GitHub release:** [v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) carries the standalone `algomotion` command for macOS, Linux and Windows, the Typst and LaTeX packages, and the player's files.
@@ -120,7 +120,7 @@ The project was called algoviz until [ADR 0044](docs/adr/0044-the-name-algomotio
 | `queue`         | BFS, schedulers; also a deque                                                      | `enqueue` `dequeue` `pushFront` `popBack` `peek`                            |
 | `linkedList`    | singly, doubly and circular lists; move-to-front                                   | `insert` `remove` `move` `link` `pointer` `visit`                           |
 | `tree`          | BST, AVL, red–black, tries, recursion trees, union–find                            | `addNode` `setChild` `rotate` `setColor` `annotate` `visit`                 |
-| `btree`         | B-trees: keys that move between nodes                                              | `insertKey` `split` `merge` `borrow` `lift` `settle`                        |
+| `btree`         | B-trees and B+ trees: keys that move between nodes, and linked leaves (1.1)        | `insertKey` `split` `merge` `borrow` `lift` `settle`                        |
 | `graph`         | traversals, shortest paths, spanning trees, flows                                  | `addEdge` `setWeight` `markEdge` `annotate` `visit` `settle`                |
 | `table`         | dynamic programming, adjacency matrices                                            | `set` `depend` `highlight` `settle`                                         |
 | `hashTable`     | separate chaining                                                                  | `insert` `remove` `highlight` `settle`                                      |
@@ -156,7 +156,7 @@ The registry holds these modules, by topic ([ADR 0022](docs/adr/0022-registry-de
 - **Sorting:** `insertion-sort`, `merge-sort`, `heapsort`, `quicksort`, `randomized-quicksort`, `counting-sort`, `radix-sort`, `bucket-sort`, `bubble-sort`, `selection-sort`.
 - **Searching:** `binary-search`, `randomized-select`, `select`.
 - **Lists, stacks and queues:** `reverse-linked-list`, `move-to-front`, `balanced-brackets`, `stack` (push, pop), `queue` (enqueue, dequeue), `linked-list` (search, prepend, insert, delete), `lru-cache` (get, put).
-- **Trees:** `bst` (search, insert, delete), `avl` (insert), `red-black-tree` (insert, delete), `order-statistic-tree` (select, rank, insert, delete), `interval-tree` (search, insert, delete), `b-tree` (search, insert, delete), `treap` (search, insert, delete), `splay-tree` (search, insert, delete), `segment-tree` (query, update), `fenwick-tree` (prefix-sum, update, range-sum), `inorder-tree-walk`, `preorder-tree-walk`, `postorder-tree-walk`, `trie` (insert, search), `disjoint-set` (union, find-set).
+- **Trees:** `bst` (search, insert, delete), `avl` (insert), `red-black-tree` (insert, delete), `order-statistic-tree` (select, rank, insert, delete), `interval-tree` (search, insert, delete), `b-tree` (search, insert, delete), `b-plus-tree` (search, range-search, insert, delete), `treap` (search, insert, delete), `splay-tree` (search, insert, delete), `segment-tree` (query, update), `fenwick-tree` (prefix-sum, update, range-sum), `inorder-tree-walk`, `preorder-tree-walk`, `postorder-tree-walk`, `trie` (insert, search), `disjoint-set` (union, find-set).
 - **Heaps:** `min-heap` (push, pop, decrease-key), `max-heap` (push, pop, increase-key), `fibonacci-heap` (insert, union, extract-min, decrease-key, delete), `binomial-heap` (insert, union, extract-min, decrease-key, delete), `pairing-heap` (insert, union, extract-min, decrease-key).
 - **Hashing:** `hash-chaining`, `linear-probing`, `quadratic-probing` and `double-hashing`, each with insert and search.
 - **Graphs:** `bfs`, `dfs`, `topological-sort`, `strongly-connected-components`, `dijkstra`, `bellman-ford`, `dag-shortest-paths`, `prim`, `kruskal`, `floyd-warshall`, `transitive-closure`, `johnson`, `edmonds-karp`, `bipartite-matching`, `hopcroft-karp`, `gale-shapley`, `hungarian`, `approx-vertex-cover`, `approx-tsp-tour`.
@@ -168,7 +168,7 @@ The registry holds these modules, by topic ([ADR 0022](docs/adr/0022-registry-de
 - **Divide and conquer, randomization:** `strassen`, `recursion-tree`, `random-permutation`.
 - **Amortized analysis:** `dynamic-table`, `binary-counter`.
 
-A data structure has one module per operation, such as `bst.delete`, which starts from a structure the caller describes, and one for its sequence, such as `bst`, which runs up to 8 operations. `algorithms` lists every module: 161 of them.
+A data structure has one module per operation, such as `bst.delete`, which starts from a structure the caller describes, and one for its sequence, such as `bst`, which runs up to 8 operations. `algorithms` lists every module: 166 of them.
 
 ### Inputs
 
@@ -342,7 +342,7 @@ Every output draws in the same nine built-in themes, and every theme works in ev
 
 ## Packages
 
-Every package reads and writes protocol 1.0, the frozen form of the document format ([ADR 0043](docs/adr/0043-protocol-1-0.md)). A 1.x version only adds to it, and documents that say a 0.x version, from before the freeze, are read as 1.0. The JSON Schema is [`packages/spec/schema/visualization.schema.json`](packages/spec/schema/visualization.schema.json).
+Every package reads protocol 1.0, the frozen form of the document format ([ADR 0043](docs/adr/0043-protocol-1-0.md)), and 1.1, which adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)). A 1.x version only adds to 1.0, and writers write the oldest version that holds what a document uses: `1.1` only for a B+ tree, `1.0` for everything else. Documents that say a 0.x version, from before the freeze, are read as 1.0. The JSON Schema is [`packages/spec/schema/visualization.schema.json`](packages/spec/schema/visualization.schema.json).
 
 | Package                                     | Status    | Purpose                                                            |
 | ------------------------------------------- | --------- | ------------------------------------------------------------------ |

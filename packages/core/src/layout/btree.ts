@@ -16,11 +16,31 @@
  *
  * Cells are keyed by key id, so a key slides between nodes; a node with
  * no keys is one empty cell. Pointers sit left of their node, notes right.
+ *
+ * With `leafLinks` (protocol 1.1, ADR 0046) each leaf links to the next
+ * through a lane under the leaves, from a quarter cell in from the right
+ * end of its last cell to a quarter cell in from the left end of the next
+ * leaf's first cell, where the arrowhead points up:
+ *
+ * ```
+ *    ┌────┬────┐   ┌────┬────┐
+ *    │ 10 │ 20 │   │ 30 │ 40 │
+ *    └────┴──┬─┘   └─▲──┴────┘
+ *               └──────┘
+ * ```
+ *
+ * Keys, check marks, badges and notes all end above the bottom of the leaf
+ * row, and nothing lies between two consecutive leaves, so the lane is
+ * clear of them by construction.
  */
 import type { BTreeDecl } from '@algomotion/spec';
 
 import type { Block, LayoutInput } from '../kind.ts';
-import type { BTreeNodeState, BTreeState } from '../kinds/btree.ts';
+import {
+  leavesInOrder,
+  type BTreeNodeState,
+  type BTreeState,
+} from '../kinds/btree.ts';
 import {
   cellWidthFor,
   formatScalar,
@@ -42,6 +62,8 @@ const NODE_GAP = 24;
 const LEVEL_GAP = 44;
 /** Room between a node and its note. */
 const NOTE_GAP = 6;
+/** How far below the bottom of the leaves the leaf links run. */
+export const LEAF_LANE = 14;
 
 export interface BTreeMetrics {
   /** Widest key, in em of the value font. */
@@ -208,6 +230,36 @@ export function layoutBTree({
       });
     });
   }
+  // Leaf links, from each leaf down to the lane, across, and up into the
+  // next one; keyed by the leaf they leave, so they move with it.
+  if (s.data.leafLinks === true) {
+    const leaves = leavesInOrder(s.data);
+    const links = new Set(s.marks.links ?? []);
+    leaves.slice(0, -1).forEach((id, k) => {
+      const a = byId.get(id)!;
+      const next = leaves[k + 1]!;
+      const x1 = x.get(id)! + cellsOf(a) * cellW - cellW / 4;
+      const x2 = x.get(next)! + cellW / 4;
+      const y1 = yOf(id) + cellH;
+      const y2 = yOf(next) + cellH;
+      const lane = Math.max(y1, y2) + LEAF_LANE;
+      items.push({
+        type: 'edge',
+        key: `${name}/leaf-link/${id}`,
+        x1,
+        y1,
+        x2,
+        y2,
+        role: links.has(id) ? 'highlight' : 'link',
+        directed: true,
+        via: [
+          { x: x1, y: lane },
+          { x: x2, y: lane },
+        ],
+        fontSize: o.indexFontSize,
+      });
+    });
+  }
   for (const n of s.data.nodes) {
     const [nx, ny] = [x.get(n.id)!, yOf(n.id)];
     if (n.keys.length === 0)
@@ -268,6 +320,10 @@ export function layoutBTree({
     titleWidth(title, o),
   );
   const blockHeight =
-    titleRowHeight(o) + (Math.max(1, metrics.levels) - 1) * pitch + cellH + 4;
+    titleRowHeight(o) +
+    (Math.max(1, metrics.levels) - 1) * pitch +
+    cellH +
+    (s.data.leafLinks === true ? LEAF_LANE : 0) +
+    4;
   return { items, width: blockWidth, height: blockHeight };
 }

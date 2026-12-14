@@ -12,6 +12,12 @@
  *
  * Marks: `highlight` lasts one step; `settle`, `pointer` and `annotate`
  * persist.
+ *
+ * Protocol 1.1 (ADR 0046) adds B+ trees: `leafLinks` on the declaration
+ * links each leaf to the next, and `copy` on `split`, `drop` on `merge`,
+ * `relabel` on `borrow` and `links` on `highlight` say what a leaf
+ * operation does with the separator above it. The two features below tie
+ * them to 1.1.
  */
 import { z } from 'zod';
 
@@ -25,7 +31,13 @@ import {
   PointerName,
   Scalar,
 } from '../common.ts';
-import { typesOf, type DeclIssue, type IdRef, type KindSpec } from './kind.ts';
+import {
+  typesOf,
+  type ActionContext,
+  type DeclIssue,
+  type IdRef,
+  type KindSpec,
+} from './kind.ts';
 
 /** Most keys one node holds. */
 export const MAX_NODE_KEYS = 32;
@@ -59,6 +71,13 @@ const BTreeNodeInput = z
 
 const label = z.string().max(LIMITS.textLength).optional();
 
+const leafLinks = z
+  .boolean()
+  .optional()
+  .describe(
+    'Link each leaf to the next one, left to right, as a B+ tree does (protocol 1.1).',
+  );
+
 /** Canonical declaration. */
 export const BTreeDecl = z
   .strictObject({
@@ -67,6 +86,7 @@ export const BTreeDecl = z
     place: Place.optional(),
     nodes: z.array(BTreeNode).min(1).max(LIMITS.elementsPerStructure),
     root: ElementId.describe('The root node.'),
+    leafLinks,
   })
   .describe('A multiway search tree, such as a B-tree.');
 export type BTreeDecl = z.infer<typeof BTreeDecl>;
@@ -85,6 +105,7 @@ export const BTreeDeclInput = z
     root: ElementId.optional().describe(
       'The root node; by default the node that is nobody’s child.',
     ),
+    leafLinks,
   })
   .describe('A multiway search tree, such as a B-tree.');
 export type BTreeDeclInput = z.infer<typeof BTreeDeclInput>;
@@ -199,7 +220,7 @@ const NodeRef = ElementId.describe('A node id.');
 const KeyRef = ElementId.describe('A key id.');
 const Index = z.int().min(0).max(MAX_NODE_KEYS);
 
-const actions = <K extends z.ZodType>(key: K) =>
+const actions = <K extends z.ZodType, C extends z.ZodType>(key: K, copy: C) =>
   z.discriminatedUnion('type', [
     z
       .strictObject({
@@ -230,9 +251,14 @@ const actions = <K extends z.ZodType>(key: K) =>
         node: NodeRef,
         index: Index,
         newNode: ElementId,
+        copy: copy
+          .optional()
+          .describe(
+            'Split a leaf as a B+ tree does (protocol 1.1): at ⌊k/2⌋ of its k keys, every key stays in the two leaves, and a copy of the new leaf’s first key, a new key with this id, goes into `node` at `index`. The leaf needs at least 2 keys.',
+          ),
       })
       .describe(
-        'Split child `index` of `node` around its middle key, at ⌊(k − 1)/2⌋ of its k keys: the middle key rises into `node` at `index`, the keys and children right of it go to the new node `newNode`, child `index + 1`. The child needs at least 3 keys.',
+        'Split child `index` of `node` around its middle key, at ⌊(k − 1)/2⌋ of its k keys: the middle key rises into `node` at `index`, the keys and children right of it go to the new node `newNode`, child `index + 1`. The child needs at least 3 keys. With `copy`, a leaf splits as in a B+ tree instead.',
       ),
     z
       .strictObject({ type: z.literal('grow'), newRoot: ElementId })
@@ -240,9 +266,19 @@ const actions = <K extends z.ZodType>(key: K) =>
         'Put a new root with no keys above the root, with the old root as its one child; a split of that child follows.',
       ),
     z
-      .strictObject({ type: z.literal('merge'), node: NodeRef, index: Index })
+      .strictObject({
+        type: z.literal('merge'),
+        node: NodeRef,
+        index: Index,
+        drop: z
+          .literal(true)
+          .optional()
+          .describe(
+            'Merge two leaves as a B+ tree does (protocol 1.1): `node`’s key `index`, their separator, is removed instead of joining them.',
+          ),
+      })
       .describe(
-        'Merge child `index` of `node`, its key `index` and child `index + 1` into child `index`; child `index + 1` goes. Both children are leaves, or both have children.',
+        'Merge child `index` of `node`, its key `index` and child `index + 1` into child `index`; child `index + 1` goes. Both children are leaves, or both have children. With `drop`, two leaves merge without the key.',
       ),
     z
       .strictObject({ type: z.literal('shrink') })
@@ -255,6 +291,12 @@ const actions = <K extends z.ZodType>(key: K) =>
         node: NodeRef,
         child: Index,
         from: z.enum(['left', 'right']),
+        relabel: z
+          .literal(true)
+          .optional()
+          .describe(
+            'Borrow between leaves as a B+ tree does (protocol 1.1): the sibling’s nearest key moves straight into the child, and the separator between them stays, taking the value of the right leaf’s new first key.',
+          ),
       })
       .describe(
         'Child `child` of `node` takes a key from its sibling on the side `from`, through `node`. From "right": `node`’s key `child` falls to the end of the child, the right sibling’s first key rises in its place, and the sibling’s first child moves to the end of the child. From "left" it mirrors: key `child − 1` falls to the front, the left sibling’s last key rises, its last child moves to the front.',
@@ -264,8 +306,15 @@ const actions = <K extends z.ZodType>(key: K) =>
         type: z.literal('highlight'),
         keys: z.array(KeyRef).max(LIMITS.elementsPerStructure).optional(),
         nodes: z.array(NodeRef).max(LIMITS.elementsPerStructure).optional(),
+        links: z
+          .array(NodeRef)
+          .max(LIMITS.elementsPerStructure)
+          .optional()
+          .describe(
+            'Leaves whose link to the next leaf is highlighted; needs `leafLinks: true` (protocol 1.1).',
+          ),
       })
-      .describe('Highlight keys and nodes (this step only).'),
+      .describe('Highlight keys, nodes and leaf links (this step only).'),
     z
       .strictObject({ type: z.literal('settle'), key: KeyRef })
       .describe('Mark a key as found (persists).'),
@@ -285,10 +334,84 @@ const actions = <K extends z.ZodType>(key: K) =>
       .describe('Show a short note beside a node; null removes it.'),
   ]);
 
-export const BTreeAction = actions(Element);
+export const BTreeAction = actions(
+  Element,
+  ElementId.describe('The id of the new separator.'),
+);
 export type BTreeAction = z.infer<typeof BTreeAction>;
-export const BTreeActionInput = actions(ElementInput);
+export const BTreeActionInput = actions(
+  ElementInput,
+  z
+    .union([ElementId, z.literal(true)])
+    .describe('The id of the new separator, or true to generate one.'),
+);
 export type BTreeActionInput = z.infer<typeof BTreeActionInput>;
+
+/**
+ * What the feature predicates read of a document: its structures' kinds
+ * and its actions' targets, in either the authoring or the canonical form.
+ */
+interface FeatureDocument {
+  readonly structures: Readonly<Record<string, { readonly kind: string }>>;
+  readonly steps: readonly {
+    readonly actions: readonly { readonly target: string }[];
+  }[];
+}
+
+const isBTree = (d: FeatureDocument, name: string): boolean =>
+  Object.hasOwn(d.structures, name) && d.structures[name]!.kind === 'btree';
+
+/** Whether some action on a `btree` of the document passes `test`. */
+const anyBTreeAction = (
+  d: FeatureDocument,
+  test: (action: Readonly<Record<string, unknown>>) => boolean,
+): boolean =>
+  d.steps.some((step) =>
+    step.actions.some((action) => isBTree(d, action.target) && test(action)),
+  );
+
+/**
+ * The feature `leaf links` (protocol 1.1, ADR 0046): a `btree` declaration
+ * with `leafLinks`, either value, or a `highlight` with `links` on a
+ * `btree`.
+ */
+export const usesLeafLinks = (d: FeatureDocument): boolean =>
+  Object.values(d.structures).some(
+    (s) =>
+      s.kind === 'btree' &&
+      (s as { readonly leafLinks?: unknown }).leafLinks !== undefined,
+  ) ||
+  anyBTreeAction(
+    d,
+    (a) => a['type'] === 'highlight' && a['links'] !== undefined,
+  );
+
+/**
+ * The feature `B+ tree separators` (protocol 1.1, ADR 0046): a `split`
+ * with `copy`, a `merge` with `drop` or a `borrow` with `relabel` on a
+ * `btree`.
+ */
+export const usesBPlusSeparators = (d: FeatureDocument): boolean =>
+  anyBTreeAction(
+    d,
+    (a) =>
+      (a['type'] === 'split' && a['copy'] !== undefined) ||
+      (a['type'] === 'merge' && a['drop'] !== undefined) ||
+      (a['type'] === 'borrow' && a['relabel'] !== undefined),
+  );
+
+function normalizeBTreeAction(
+  input: BTreeActionInput,
+  ctx: ActionContext,
+): BTreeAction {
+  if (input.type === 'insertKey' && !isElement(input.key))
+    return { ...input, key: { id: ctx.allocateId('k'), value: input.key } };
+  // The generated copy avoids `newNode`, which is registered only after
+  // normalisation (ADR 0046).
+  if (input.type === 'split' && input.copy === true)
+    return { ...input, copy: ctx.allocateId('k', [input.newNode]) };
+  return input as BTreeAction;
+}
 
 export const btreeSpec: KindSpec<{
   decl: BTreeDecl;
@@ -312,15 +435,17 @@ export const btreeSpec: KindSpec<{
       })),
     ]),
   validateDecl: validateBTreeDecl,
-  normalizeAction: (input, ctx) =>
-    input.type === 'insertKey' && !isElement(input.key)
-      ? { ...input, key: { id: ctx.allocateId('k'), value: input.key } }
-      : (input as BTreeAction),
+  normalizeAction: normalizeBTreeAction,
   introducedIds: (action) =>
     action.type === 'insertKey'
       ? [{ id: action.key.id, path: ['key', 'id'] }]
       : action.type === 'split'
-        ? [{ id: action.newNode, path: ['newNode'] }]
+        ? [
+            { id: action.newNode, path: ['newNode'] },
+            ...(action.copy === undefined
+              ? []
+              : [{ id: action.copy, path: ['copy'] }]),
+          ]
         : action.type === 'grow'
           ? [{ id: action.newRoot, path: ['newRoot'] }]
           : [],

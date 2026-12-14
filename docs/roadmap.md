@@ -253,7 +253,8 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
   - [x] binomial heap (`binomial-heap`: insert, union, extract-min, decrease-key, delete) and pairing heap (`pairing-heap`: insert, union, extract-min, decrease-key).
   - [x] segment tree (`segment-tree`: query, update) and Fenwick tree (`fenwick-tree`: prefix-sum, update, range-sum).
   - [x] LRU cache (`lru-cache`: get, put).
-  - [ ] B+ tree, skip list.
+  - [x] B+ tree (`b-plus-tree`: search, range-search, insert, delete), the first addition of protocol 1.1 ([ADR 0046](adr/0046-b-plus-tree.md)).
+  - [ ] skip list.
 - An A2UI adapter.
 - Third-party structure kinds.
 - Links between structures, such as an array entry pointing at a tree node.

@@ -30,6 +30,7 @@ export { LANGUAGES } from './snippet.ts';
 export * from './structure.ts';
 export * from './text.ts';
 export * from './structures/avl/index.ts';
+export * from './structures/b-plus-tree/index.ts';
 export * from './structures/binomial-heap/index.ts';
 export * from './structures/bst/index.ts';
 export * from './structures/disjoint-set/index.ts';

@@ -1,5 +1,5 @@
 /**
- * Property tests of the recipes (recipe-properties.ts): Search trees: AVL, red-black, order-statistic, interval, B-trees, treaps and splay trees.
+ * Property tests of the recipes (recipe-properties.ts): Search trees: AVL, red-black, order-statistic, interval, B-trees, B+ trees, treaps and splay trees.
  * Random inputs from each recipe's domain must give a document that loads,
  * ends with the right answer (checked against independent reference
  * implementations), lays out inside a fixed-size scene in every frame,
@@ -11,6 +11,9 @@
 import fc from 'fast-check';
 import { expect } from 'vitest';
 
+import { leavesInOrder } from '@algomotion/core';
+
+import { bPlusProblems } from '../b-plus-tree-reference.ts';
 import { runOk, stateOf } from '../helpers.ts';
 import { recipe } from '../recipe-properties.ts';
 import {
@@ -188,6 +191,74 @@ recipe(
       ]);
     };
     expect(walk(s.data.root)).toEqual(ascending([...keys]));
+  },
+);
+
+type BPlusCall =
+  | { op: 'insert' | 'delete' | 'search'; key: number }
+  | { op: 'range-search'; lo: number; hi: number };
+
+recipe(
+  'b-plus-tree',
+  fc.record({
+    from: fc.record({
+      t: fc.integer({ min: 2, max: 5 }),
+      // At most 24 keys and 8 operations: never more than 32 keys.
+      keys: fc.uniqueArray(fc.integer({ min: -40, max: 60 }), {
+        maxLength: 24,
+      }),
+    }),
+    ops: fc.array(
+      fc.oneof(
+        fc.record({
+          op: fc.constantFrom('insert', 'delete', 'search'),
+          key: fc.integer({ min: -40, max: 60 }),
+        }),
+        fc
+          .tuple(
+            fc.integer({ min: -45, max: 65 }),
+            fc.integer({ min: 0, max: 50 }),
+          )
+          .map(([lo, span]) => ({
+            op: 'range-search' as const,
+            lo,
+            hi: lo + span,
+          })),
+      ) as fc.Arbitrary<BPlusCall>,
+      { minLength: 1, maxLength: 8 },
+    ),
+  }),
+  (input, locale) => runOk('b-plus-tree', input, locale).document,
+  (trace, input) => {
+    const { from, ops } = input;
+    const keys = new Set(from.keys);
+    const expected = ops.map((o) => {
+      if (o.op === 'insert') keys.add(o.key);
+      if (o.op === 'delete') keys.delete(o.key);
+      if (o.op === 'search') return keys.has(o.key);
+      if (o.op === 'range-search')
+        return ascending([...keys].filter((k) => k >= o.lo && k <= o.hi));
+      return null;
+    });
+    // `range-search` returns exactly the stored keys in [lo, hi], in order.
+    expect(runOk('b-plus-tree', input).results).toEqual(expected);
+    // After every operation: the leaf chain holds every key and no other,
+    // strictly increasing; separators bound their subtrees; leaves are
+    // level; key counts are within the bounds of t.
+    const after = new Set(from.keys);
+    const sections = trace.visualization.sections ?? [];
+    const frames = [...sections.slice(1).map((s) => s.start), trace.length];
+    ops.forEach((o, k) => {
+      if (o.op === 'insert') after.add(o.key);
+      if (o.op === 'delete') after.delete(o.key);
+      const s = stateOf(trace, 'T', 'btree', frames[k]);
+      expect(bPlusProblems(s, from.t)).toEqual([]);
+      const byId = new Map(s.data.nodes.map((n) => [n.id, n]));
+      const chain = leavesInOrder(s.data).flatMap((id) =>
+        byId.get(id)!.keys.map((key) => key.value),
+      );
+      expect(chain).toEqual(ascending([...after]));
+    });
   },
 );
 

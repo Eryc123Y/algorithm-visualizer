@@ -102,7 +102,7 @@ describe('validate', () => {
         code: 'UPGRADED_VERSION',
         path: '$.version',
         message: 'The document says version "0.4", which is read as "1.0"',
-        hint: 'Set "version" to "1.0": the protocol is 1.0, which holds everything 0.x had.',
+        hint: 'Set "version" to "1.0": protocol 1.0 holds everything 0.x had.',
       },
     ]);
     // As JSON text too, as models pass documents.

@@ -647,15 +647,16 @@ function hashAction(s: HashTableState, r: Dice): Fields {
 }
 
 /** The id an action introduces, if any: ids must be new for the whole trace. */
-export function introducedId(a: Fields): string | undefined {
+export function introducedIds(a: Fields): string[] {
   for (const key of ['element', 'node', 'edge', 'key', 'point', 'segment']) {
     const v = a[key];
-    if (typeof v === 'object' && v !== null && 'id' in v) return String(v.id);
+    if (typeof v === 'object' && v !== null && 'id' in v) return [String(v.id)];
   }
-  // A B-tree's split and grow name the node they make (ADR 0035).
-  for (const key of ['newNode', 'newRoot'])
-    if (typeof a[key] === 'string') return a[key];
-  return undefined;
+  // A B-tree's split and grow name the node they make (ADR 0035), and a
+  // split with `copy` the separator it makes too (ADR 0046).
+  return ['newNode', 'newRoot', 'copy'].flatMap((key) =>
+    typeof a[key] === 'string' ? [a[key]] : [],
+  );
 }
 
 /** Every id in a declaration. */

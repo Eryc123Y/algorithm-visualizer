@@ -91,7 +91,7 @@ const kinds = [
   {
     kind: 'btree',
     summary:
-      'Multiway trees with keys in each node. The kind checks shape, not sorted order or a minimum degree.',
+      'Multiway trees with keys in each node. The kind checks shape, not sorted order or a minimum degree. Protocol 1.1 adds B+ trees: leafLinks: true links the leaves left to right, copy on split copies a leaf\'s separator up, drop on merge and relabel on borrow treat the separator between two leaves as a B+ tree does, and links on highlight lights the leaf links a range search follows. A document that uses them says version "1.1".',
     example:
       '{\n  "version": "1.0",\n  "structures": {\n    "s": {\n      "kind": "btree"\n    }\n  },\n  "steps": [\n    {\n      "actions": [\n        {\n          "target": "s",\n          "type": "insertKey",\n          "node": "root",\n          "index": 0,\n          "key": 4\n        }\n      ],\n      "meta": {\n        "id": "change",\n        "narration": "Apply one action to the declared structure."\n      }\n    }\n  ]\n}',
     actions: [
@@ -99,12 +99,12 @@ const kinds = [
       'removeKey | key',
       'setKey | key, value',
       'lift | key, over',
-      'split | node, index, newNode',
+      'split | node, index, newNode, copy? (1.1)',
       'grow | newRoot',
-      'merge | node, index',
+      'merge | node, index, drop? (1.1)',
       'shrink | —',
-      'borrow | node, child, from',
-      'highlight | keys?, nodes?',
+      'borrow | node, child, from, relabel? (1.1)',
+      'highlight | keys?, nodes?, links? (1.1)',
       'settle | key',
       'pointer | name, node',
       'annotate | node, text',
@@ -219,7 +219,7 @@ export const documents: Guide = {
 <p>Start with an <a href="${root}algorithms/">algorithm</a> if one fits. It makes a complete document for your input. Write a document for a custom procedure, a partial trace, or a particular sequence of actions you want to teach. It describes what happens; it does not execute source code.</p>
 
 <h2 id="shape">The shape</h2>
-<p>Write <code>version: "1.0"</code>, a map of <code>structures</code>, and a list of <code>steps</code>. Each declaration has a <code>kind</code>. Each action names a declared structure in <code>target</code> and an operation in <code>type</code>. Actions in a step apply in order. Frame 0 is the initial state; frame n is the state after step n.</p>
+<p>Write <code>version: "1.0"</code> (or <code>"1.1"</code> when the document uses a B+ tree field of protocol 1.1), a map of <code>structures</code>, and a list of <code>steps</code>. Each declaration has a <code>kind</code>. Each action names a declared structure in <code>target</code> and an operation in <code>type</code>. Actions in a step apply in order. Frame 0 is the initial state; frame n is the state after step n.</p>
 ${code(
   JSON.stringify(
     {
@@ -331,11 +331,11 @@ ${k.actions
 ${code('algomotion validate stack.json\nalgomotion inspect stack.json 0 push -1', 'Check a hand-written document')}
 <p>Or call <code>algomotion_validate</code> with <code>{"document": ...}</code>, then <code>algomotion_inspect</code> with the document and <code>frames: [0, "push", -1]</code>. Validation checks both schema and replay. Inspection checks that valid actions produce the lesson you intended.</p>
 ${code('OUT_OF_RANGE at $.steps[3].actions[0].j: j=4 is out of range for an array of length 4 (hint: Valid values are 0 to 3.)', 'An action diagnostic')}
-<p>The path names the first action of the fourth step. Replay stops at the first failing action; fix it and validate again. The JSON Schema id is <code>urn:algomotion:schema:visualization:1.0</code>; retrieve it through <code>algomotion://schema</code> or <code>visualizationJsonSchema()</code> from <code>@algomotion/spec</code>.</p>
+<p>The path names the first action of the fourth step. Replay stops at the first failing action; fix it and validate again. The JSON Schema id is <code>urn:algomotion:schema:visualization:1.1</code>; retrieve it through <code>algomotion://schema</code> or <code>visualizationJsonSchema()</code> from <code>@algomotion/spec</code>.</p>
 
 <h2 id="limits">Limits and compatibility</h2>
 <p>A document may declare 16 structures and 10,000 steps, with 100 actions per step. General structure limits are 1,000 elements and 4,000 edges; tables have their own 100-row and 100-column limits. A plane has at most 64 points and 128 segments. Source listings are limited to eight, each at most 20,000 characters. Individual algorithms may use smaller inputs.</p>
 ${note('<p>Protocol 1.x only adds optional fields, actions, kinds, marks or wider limits. Every valid 1.0 document stays valid and keeps its meaning. A breaking change needs 2.0 and an upgrade. Unknown fields are errors: a future field needs its newer version and reader. Write the oldest version that covers the features you use.</p>')}
-<p>ADR 0043 defines that promise. Diagnostic codes keep their meaning across 1.x; wording may change. Layout, painting and player attributes are outside the protocol and can improve without a major version. Older 0.1–0.9 documents are upgraded to 1.0 with an <code>UPGRADED_VERSION</code> warning; new documents should say <code>1.0</code>.</p>
+<p>ADR 0043 defines that promise. Diagnostic codes keep their meaning across 1.x; wording may change. Layout, painting and player attributes are outside the protocol and can improve without a major version. Older 0.1–0.9 documents are upgraded to 1.0 with an <code>UPGRADED_VERSION</code> warning; new documents should say <code>1.0</code>, or <code>1.1</code> when they use a B+ tree field (ADR 0046). The schema id follows the newest version, <code>urn:algomotion:schema:visualization:1.1</code>.</p>
 `,
 };

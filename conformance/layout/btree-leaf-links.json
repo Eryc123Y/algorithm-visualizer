@@ -1,0 +1,171 @@
+{
+  "description": "Hand-computed layout of a two-level B+ tree with leaf links (ADR 0046) and the link out of leaf a highlighted, using the default options. Cells are the 52 minimum wide and round(52 × 0.75) = 39 high; the leaves, 2 cells each, sit 24 apart from x = 20 (a) and x = 148 (b), and the root is centred over them at x = 20 + (232 − 52) / 2 = 110. Levels are 39 + 44 = 83 apart, so the leaves are at y = 103 and end at y = 142. The link leaves a quarter cell in from the right end of a, at x = 20 + 104 − 13 = 111, runs down to the lane at 142 + 14 = 156, across, and up into b a quarter cell in from its left end, at x = 148 + 13 = 161. The block is 83 + 39 + 14 + 4 = 140 high, so the scene is 140 + 40 = 180 high and 232 + 40 = 272 wide.",
+  "input": {
+    "version": "1.1",
+    "structures": {
+      "T": {
+        "kind": "btree",
+        "leafLinks": true,
+        "nodes": [
+          {
+            "id": "r",
+            "keys": [
+              {
+                "id": "s",
+                "value": 30
+              }
+            ],
+            "children": ["a", "b"]
+          },
+          {
+            "id": "a",
+            "keys": [
+              {
+                "id": "k1",
+                "value": 10
+              },
+              {
+                "id": "k2",
+                "value": 20
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "keys": [
+              {
+                "id": "k3",
+                "value": 30
+              },
+              {
+                "id": "k4",
+                "value": 40
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "actions": [
+          {
+            "target": "T",
+            "type": "highlight",
+            "links": ["a"]
+          }
+        ]
+      }
+    ]
+  },
+  "frames": [
+    {
+      "index": 1,
+      "scene": {
+        "width": 272,
+        "height": 180,
+        "title": "Visualization",
+        "items": [
+          {
+            "type": "edge",
+            "key": "T/edge/a",
+            "x1": 110,
+            "y1": 59,
+            "x2": 72,
+            "y2": 103,
+            "role": "link",
+            "directed": false,
+            "fontSize": 12
+          },
+          {
+            "type": "edge",
+            "key": "T/edge/b",
+            "x1": 162,
+            "y1": 59,
+            "x2": 200,
+            "y2": 103,
+            "role": "link",
+            "directed": false,
+            "fontSize": 12
+          },
+          {
+            "type": "edge",
+            "key": "T/leaf-link/a",
+            "x1": 111,
+            "y1": 142,
+            "x2": 161,
+            "y2": 142,
+            "role": "highlight",
+            "directed": true,
+            "via": [
+              {
+                "x": 111,
+                "y": 156
+              },
+              {
+                "x": 161,
+                "y": 156
+              }
+            ],
+            "fontSize": 12
+          },
+          {
+            "type": "box",
+            "key": "T/key/s",
+            "x": 110,
+            "y": 20,
+            "width": 52,
+            "height": 39,
+            "role": "default",
+            "text": "30",
+            "fontSize": 20
+          },
+          {
+            "type": "box",
+            "key": "T/key/k1",
+            "x": 20,
+            "y": 103,
+            "width": 52,
+            "height": 39,
+            "role": "default",
+            "text": "10",
+            "fontSize": 20
+          },
+          {
+            "type": "box",
+            "key": "T/key/k2",
+            "x": 72,
+            "y": 103,
+            "width": 52,
+            "height": 39,
+            "role": "default",
+            "text": "20",
+            "fontSize": 20
+          },
+          {
+            "type": "box",
+            "key": "T/key/k3",
+            "x": 148,
+            "y": 103,
+            "width": 52,
+            "height": 39,
+            "role": "default",
+            "text": "30",
+            "fontSize": 20
+          },
+          {
+            "type": "box",
+            "key": "T/key/k4",
+            "x": 200,
+            "y": 103,
+            "width": 52,
+            "height": 39,
+            "role": "default",
+            "text": "40",
+            "fontSize": 20
+          }
+        ]
+      }
+    }
+  ]
+}
