@@ -68,6 +68,33 @@ const PUSH = listing('push', {
         s.top += 1
         s.cells[s.top] = x  # @push
   `,
+  cpp: `
+    void push(Stack& s, double x) {
+        if (s.top == int(s.cells.size()) - 1) {
+            throw overflow_error("stack overflow");
+        }
+        s.top++;
+        s.cells[s.top] = x; // @push
+    }
+  `,
+  java: `
+    static void push(Stack s, double x) {
+        if (s.top == s.cells.length - 1) {
+            throw new IllegalStateException("stack overflow");
+        }
+        s.top++;
+        s.cells[s.top] = x; // @push
+    }
+  `,
+  javascript: `
+    function push(s, x) {
+        if (s.top === s.cells.length - 1) {
+            throw new RangeError("stack overflow");
+        }
+        s.top++;
+        s.cells[s.top] = x; // @push
+    }
+  `,
 });
 
 const POP = listing('pop', {
@@ -84,6 +111,33 @@ const POP = listing('pop', {
             raise IndexError('stack underflow')
         s.top -= 1  # @pop
         return s.cells[s.top + 1]
+  `,
+  cpp: `
+    double pop(Stack& s) {
+        if (s.top == -1) {
+            throw underflow_error("stack underflow");
+        }
+        s.top--; // @pop
+        return s.cells[s.top + 1];
+    }
+  `,
+  java: `
+    static double pop(Stack s) {
+        if (s.top == -1) {
+            throw new IllegalStateException("stack underflow");
+        }
+        s.top--; // @pop
+        return s.cells[s.top + 1];
+    }
+  `,
+  javascript: `
+    function pop(s) {
+        if (s.top === -1) {
+            throw new RangeError("stack underflow");
+        }
+        s.top--; // @pop
+        return s.cells[s.top + 1];
+    }
   `,
 });
 

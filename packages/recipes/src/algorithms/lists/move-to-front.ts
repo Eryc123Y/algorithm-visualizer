@@ -105,6 +105,72 @@ export const moveToFront = defineAlgorithm({
                   L.head = x
           return total  # @done
     `,
+    cpp: `
+      int moveToFront(List& L, const vector<string>& requests) {
+          int total = 0;
+          for (const string& k : requests) { // @request
+              Node* prev = nullptr;
+              Node* x = L.head;
+              int r = 1;
+              while (x->key != k) { // @compare
+                  prev = x;
+                  x = x->next;
+                  r++;
+              }
+              total += r + (r - 1); // @found
+              if (r > 1) { // @front
+                  prev->next = x->next; // @move
+                  x->next = L.head;
+                  L.head = x;
+              }
+          }
+          return total; // @done
+      }
+    `,
+    java: `
+      static int moveToFront(List L, String[] requests) {
+          int total = 0;
+          for (String k : requests) { // @request
+              Node prev = null;
+              Node x = L.head;
+              int r = 1;
+              while (!x.key.equals(k)) { // @compare
+                  prev = x;
+                  x = x.next;
+                  r++;
+              }
+              total += r + (r - 1); // @found
+              if (r > 1) { // @front
+                  prev.next = x.next; // @move
+                  x.next = L.head;
+                  L.head = x;
+              }
+          }
+          return total; // @done
+      }
+    `,
+    javascript: `
+      function moveToFront(L, requests) {
+          let total = 0;
+          for (const k of requests) { // @request
+              let prev = null;
+              let x = L.head;
+              let r = 1;
+              while (String(x.key) !== String(k)) { // @compare
+                  prev = x;
+                  x = x.next;
+                  r++;
+              }
+              total += r + (r - 1); // @found
+              if (r > 1) { // @front
+                  prev.next = x.next; // @move
+                  x.next = L.head;
+                  L.head = x;
+              }
+          }
+          return total; // @done
+      }
+    `,
   },
   run({ list, requests }, trace) {
     const L = trace.add('L', { kind: 'linkedList', initial: [...list] });

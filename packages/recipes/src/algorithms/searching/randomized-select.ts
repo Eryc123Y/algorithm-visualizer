@@ -133,6 +133,109 @@ ${PARTITION_CODE.pseudocode}`,
               return randomized_select(a, p, q - 1, i)
           return randomized_select(a, q + 1, r, i - k)
 ${PARTITION_CODE.python}`,
+    cpp: `
+      int partition(vector<double>& a, int p, int r) {
+          double x = a[r]; // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) { // @compare
+                  i++;
+                  swap(a[i], a[j]); // @swap
+              }
+          }
+          swap(a[i + 1], a[r]); // @place
+          return i + 1;
+      }
+
+      double randomizedSelect(vector<double>& a, int p, int r, int i) {
+          if (i < 1 || i > r - p + 1) {
+              throw out_of_range("invalid rank");
+          }
+          if (p == r) {
+              return a[p]; // @single
+          }
+          static mt19937 rng(random_device{}());
+          int t = uniform_int_distribution<int>(p, r)(rng);
+          swap(a[r], a[t]); // @random
+          int q = partition(a, p, r);
+          int k = q - p + 1;
+          if (i == k) { // @rank
+              return a[q]; // @found
+          }
+          if (i < k) {
+              return randomizedSelect(a, p, q - 1, i);
+          }
+          return randomizedSelect(a, q + 1, r, i - k);
+      }
+    `,
+    java: `
+      static int partition(double[] a, int p, int r) {
+          double x = a[r]; // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) { // @compare
+                  i++;
+                  double tmp = a[i]; a[i] = a[j]; a[j] = tmp; // @swap
+              }
+          }
+          double tmp = a[i + 1]; a[i + 1] = a[r]; a[r] = tmp; // @place
+          return i + 1;
+      }
+
+      static double randomizedSelect(double[] a, int p, int r, int i) {
+          if (i < 1 || i > r - p + 1) {
+              throw new IllegalArgumentException("invalid rank");
+          }
+          if (p == r) {
+              return a[p]; // @single
+          }
+          int t = p + new Random().nextInt(r - p + 1);
+          double tmp = a[r]; a[r] = a[t]; a[t] = tmp; // @random
+          int q = partition(a, p, r);
+          int k = q - p + 1;
+          if (i == k) { // @rank
+              return a[q]; // @found
+          }
+          if (i < k) {
+              return randomizedSelect(a, p, q - 1, i);
+          }
+          return randomizedSelect(a, q + 1, r, i - k);
+      }
+    `,
+    javascript: `
+      function partition(a, p, r) {
+          const x = a[r]; // @pivot
+          let i = p - 1;
+          for (let j = p; j < r; j++) {
+              if (a[j] <= x) { // @compare
+                  i++;
+                  [a[i], a[j]] = [a[j], a[i]]; // @swap
+              }
+          }
+          [a[i + 1], a[r]] = [a[r], a[i + 1]]; // @place
+          return i + 1;
+      }
+
+      function randomizedSelect(a, p, r, i) {
+          if (i < 1 || i > r - p + 1) {
+              throw new RangeError("invalid rank");
+          }
+          if (p === r) {
+              return a[p]; // @single
+          }
+          const t = p + Math.floor(Math.random() * (r - p + 1));
+          [a[r], a[t]] = [a[t], a[r]]; // @random
+          const q = partition(a, p, r);
+          const k = q - p + 1;
+          if (i === k) { // @rank
+              return a[q]; // @found
+          }
+          if (i < k) {
+              return randomizedSelect(a, p, q - 1, i);
+          }
+          return randomizedSelect(a, q + 1, r, i - k);
+      }
+    `,
   },
   run({ values, i: rank, seed }, outer) {
     const a = [...values];

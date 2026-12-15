@@ -47,6 +47,78 @@ export const LRU_GET = listing('get', {
             cache.head = x
         return x.val  # @done
   `,
+  cpp: `
+    optional<long long> lruGet(Cache& cache, long long key) {
+        if (cache.capacity < 1) {
+            throw invalid_argument("capacity must be at least 1");
+        }
+        if (!cache.map.count(key)) { // @miss
+            return nullopt;
+        }
+        Node* x = cache.map.at(key); // @hit
+        if (x != cache.head) { // @promote
+            x->prev->next = x->next;
+            if (x->next != nullptr) {
+                x->next->prev = x->prev;
+            } else {
+                cache.tail = x->prev;
+            }
+            x->prev = nullptr;
+            x->next = cache.head;
+            cache.head->prev = x;
+            cache.head = x;
+        }
+        return x->val; // @done
+    }
+  `,
+  java: `
+    static Long lruGet(Cache cache, long key) {
+        if (cache.capacity < 1) {
+            throw new IllegalArgumentException("capacity must be at least 1");
+        }
+        if (!cache.map.containsKey(key)) { // @miss
+            return null;
+        }
+        Node x = cache.map.get(key); // @hit
+        if (x != cache.head) { // @promote
+            x.prev.next = x.next;
+            if (x.next != null) {
+                x.next.prev = x.prev;
+            } else {
+                cache.tail = x.prev;
+            }
+            x.prev = null;
+            x.next = cache.head;
+            cache.head.prev = x;
+            cache.head = x;
+        }
+        return x.val; // @done
+    }
+  `,
+  javascript: `
+    function lruGet(cache, key) {
+        if (cache.capacity < 1) {
+            throw new RangeError("capacity must be at least 1");
+        }
+        if (!cache.map.has(key)) { // @miss
+            return null;
+        }
+        const x = cache.map.get(key); // @hit
+        if (x !== cache.head) { // @promote
+            x.prev.next = x.next;
+            if (x.next !== null) {
+                x.next.prev = x.prev;
+            } else {
+                cache.tail = x.prev;
+            }
+            x.prev = null;
+            x.next = cache.head;
+            cache.head.prev = x;
+            cache.head = x;
+        }
+        return x.val; // @done
+    }
+  `,
 });
 
 export const LRU_PUT = listing('put', {
@@ -130,5 +202,135 @@ export const LRU_PUT = listing('put', {
             cache.tail = x
         cache.head = x
         cache.map[key] = x
+  `,
+  cpp: `
+    void lruPut(Cache& cache, long long key, long long val) {
+        if (cache.capacity < 1) {
+            throw invalid_argument("capacity must be at least 1");
+        }
+        if (cache.map.count(key)) { // @update
+            Node* x = cache.map.at(key);
+            x->val = val;
+            if (x != cache.head) { // @promote
+                x->prev->next = x->next;
+                if (x->next != nullptr) {
+                    x->next->prev = x->prev;
+                } else {
+                    cache.tail = x->prev;
+                }
+                x->prev = nullptr;
+                x->next = cache.head;
+                cache.head->prev = x;
+                cache.head = x;
+            }
+            return; // @done
+        }
+        if (int(cache.map.size()) == cache.capacity) { // @evict
+            Node* old = cache.tail;
+            cache.tail = old->prev;
+            if (cache.tail != nullptr) {
+                cache.tail->next = nullptr;
+            } else {
+                cache.head = nullptr;
+            }
+            cache.map.erase(old->key);
+            delete old;
+        }
+        Node* x = new Node(key, val); // @insert
+        x->next = cache.head;
+        if (cache.head != nullptr) {
+            cache.head->prev = x;
+        } else {
+            cache.tail = x;
+        }
+        cache.head = x;
+        cache.map[key] = x;
+    }
+  `,
+  java: `
+    static void lruPut(Cache cache, long key, long val) {
+        if (cache.capacity < 1) {
+            throw new IllegalArgumentException("capacity must be at least 1");
+        }
+        if (cache.map.containsKey(key)) { // @update
+            Node x = cache.map.get(key);
+            x.val = val;
+            if (x != cache.head) { // @promote
+                x.prev.next = x.next;
+                if (x.next != null) {
+                    x.next.prev = x.prev;
+                } else {
+                    cache.tail = x.prev;
+                }
+                x.prev = null;
+                x.next = cache.head;
+                cache.head.prev = x;
+                cache.head = x;
+            }
+            return; // @done
+        }
+        if (cache.map.size() == cache.capacity) { // @evict
+            Node old = cache.tail;
+            cache.tail = old.prev;
+            if (cache.tail != null) {
+                cache.tail.next = null;
+            } else {
+                cache.head = null;
+            }
+            cache.map.remove(old.key);
+        }
+        Node x = new Node(key, val); // @insert
+        x.next = cache.head;
+        if (cache.head != null) {
+            cache.head.prev = x;
+        } else {
+            cache.tail = x;
+        }
+        cache.head = x;
+        cache.map.put(key, x);
+    }
+  `,
+  javascript: `
+    function lruPut(cache, key, val) {
+        if (cache.capacity < 1) {
+            throw new RangeError("capacity must be at least 1");
+        }
+        if (cache.map.has(key)) { // @update
+            const x = cache.map.get(key);
+            x.val = val;
+            if (x !== cache.head) { // @promote
+                x.prev.next = x.next;
+                if (x.next !== null) {
+                    x.next.prev = x.prev;
+                } else {
+                    cache.tail = x.prev;
+                }
+                x.prev = null;
+                x.next = cache.head;
+                cache.head.prev = x;
+                cache.head = x;
+            }
+            return; // @done
+        }
+        if (cache.map.size === cache.capacity) { // @evict
+            const old = cache.tail;
+            cache.tail = old.prev;
+            if (cache.tail !== null) {
+                cache.tail.next = null;
+            } else {
+                cache.head = null;
+            }
+            cache.map.delete(old.key);
+        }
+        const x = { key, val, prev: null, next: null }; // @insert
+        x.next = cache.head;
+        if (cache.head !== null) {
+            cache.head.prev = x;
+        } else {
+            cache.tail = x;
+        }
+        cache.head = x;
+        cache.map.set(key, x);
+    }
   `,
 });

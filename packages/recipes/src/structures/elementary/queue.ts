@@ -53,6 +53,36 @@ const ENQUEUE = listing('enqueue', {
         q.cells[q.tail] = x  # @enqueue
         q.tail = (q.tail + 1) % n
   `,
+  cpp: `
+    void enqueue(Queue& q, double x) {
+        int n = int(q.cells.size());
+        if (q.head == (q.tail + 1) % n) {
+            throw overflow_error("queue overflow");
+        }
+        q.cells[q.tail] = x; // @enqueue
+        q.tail = (q.tail + 1) % n;
+    }
+  `,
+  java: `
+    static void enqueue(Queue q, double x) {
+        int n = q.cells.length;
+        if (q.head == (q.tail + 1) % n) {
+            throw new IllegalStateException("queue overflow");
+        }
+        q.cells[q.tail] = x; // @enqueue
+        q.tail = (q.tail + 1) % n;
+    }
+  `,
+  javascript: `
+    function enqueue(q, x) {
+        const n = q.cells.length;
+        if (q.head === (q.tail + 1) % n) {
+            throw new RangeError("queue overflow");
+        }
+        q.cells[q.tail] = x; // @enqueue
+        q.tail = (q.tail + 1) % n;
+    }
+  `,
 });
 
 const DEQUEUE = listing('dequeue', {
@@ -71,6 +101,36 @@ const DEQUEUE = listing('dequeue', {
         x = q.cells[q.head]  # @dequeue
         q.head = (q.head + 1) % len(q.cells)
         return x
+  `,
+  cpp: `
+    double dequeue(Queue& q) {
+        if (q.head == q.tail) {
+            throw underflow_error("queue underflow");
+        }
+        double x = q.cells[q.head]; // @dequeue
+        q.head = (q.head + 1) % int(q.cells.size());
+        return x;
+    }
+  `,
+  java: `
+    static double dequeue(Queue q) {
+        if (q.head == q.tail) {
+            throw new IllegalStateException("queue underflow");
+        }
+        double x = q.cells[q.head]; // @dequeue
+        q.head = (q.head + 1) % q.cells.length;
+        return x;
+    }
+  `,
+  javascript: `
+    function dequeue(q) {
+        if (q.head === q.tail) {
+            throw new RangeError("queue underflow");
+        }
+        const x = q.cells[q.head]; // @dequeue
+        q.head = (q.head + 1) % q.cells.length;
+        return x;
+    }
   `,
 });
 

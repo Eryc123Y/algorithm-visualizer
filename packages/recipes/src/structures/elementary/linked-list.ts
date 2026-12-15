@@ -64,6 +64,33 @@ const SEARCH_PYTHON = `
 const SEARCH = listing('search', {
   pseudocode: SEARCH_PSEUDO,
   python: SEARCH_PYTHON,
+  cpp: `
+    Node* listSearch(List& L, double k) {
+        Node* x = L.head; // @start
+        while (x != nullptr && x->key != k) {
+            x = x->next; // @next
+        }
+        return x; // @result
+    }
+  `,
+  java: `
+    static Node listSearch(List L, double k) {
+        Node x = L.head; // @start
+        while (x != null && x.key != k) {
+            x = x.next; // @next
+        }
+        return x; // @result
+    }
+  `,
+  javascript: `
+    function listSearch(L, k) {
+        let x = L.head; // @start
+        while (x !== null && x.key !== k) {
+            x = x.next; // @next
+        }
+        return x; // @result
+    }
+  `,
 });
 
 const PREPEND = listing('prepend', {
@@ -82,6 +109,36 @@ const PREPEND = listing('prepend', {
           if l.head is not None:
               l.head.prev = x  # @back
           l.head = x  # @head
+  `,
+  cpp: `
+    void listPrepend(List& L, Node* x) {
+        x->next = L.head; // @link
+        x->prev = nullptr;
+        if (L.head != nullptr) {
+            L.head->prev = x; // @back
+        }
+        L.head = x; // @head
+    }
+  `,
+  java: `
+    static void listPrepend(List L, Node x) {
+        x.next = L.head; // @link
+        x.prev = null;
+        if (L.head != null) {
+            L.head.prev = x; // @back
+        }
+        L.head = x; // @head
+    }
+  `,
+  javascript: `
+    function listPrepend(L, x) {
+        x.next = L.head; // @link
+        x.prev = null;
+        if (L.head !== null) {
+            L.head.prev = x; // @back
+        }
+        L.head = x; // @head
+    }
   `,
 });
 
@@ -102,6 +159,60 @@ const INSERT = listing('insert', {
               y.next.prev = x  # @back
           y.next = x  # @after
   `,
+  cpp: `
+    Node* findForInsert(List& L, double k) {
+        Node* x = L.head; // @start
+        while (x != nullptr && x->key != k) {
+            x = x->next; // @next
+        }
+        return x; // @result
+    }
+
+    void listInsert(Node* x, Node* y) {
+        x->next = y->next; // @link
+        x->prev = y;
+        if (y->next != nullptr) {
+            y->next->prev = x; // @back
+        }
+        y->next = x; // @after
+    }
+  `,
+  java: `
+    static Node findForInsert(List L, double k) {
+        Node x = L.head; // @start
+        while (x != null && x.key != k) {
+            x = x.next; // @next
+        }
+        return x; // @result
+    }
+
+    static void listInsert(Node x, Node y) {
+        x.next = y.next; // @link
+        x.prev = y;
+        if (y.next != null) {
+            y.next.prev = x; // @back
+        }
+        y.next = x; // @after
+    }
+  `,
+  javascript: `
+    function findForInsert(L, k) {
+        let x = L.head; // @start
+        while (x !== null && x.key !== k) {
+            x = x.next; // @next
+        }
+        return x; // @result
+    }
+
+    function listInsert(x, y) {
+        x.next = y.next; // @link
+        x.prev = y;
+        if (y.next !== null) {
+            y.next.prev = x; // @back
+        }
+        y.next = x; // @after
+    }
+  `,
 });
 
 const DELETE = listing('delete', {
@@ -121,6 +232,66 @@ const DELETE = listing('delete', {
               l.head = x.next  # @behead
           if x.next is not None:
               x.next.prev = x.prev  # @back
+  `,
+  cpp: `
+    Node* findForDelete(List& L, double k) {
+        Node* x = L.head; // @start
+        while (x != nullptr && x->key != k) {
+            x = x->next; // @next
+        }
+        return x; // @result
+    }
+
+    void listDelete(List& L, Node* x) {
+        if (x->prev != nullptr) {
+            x->prev->next = x->next; // @unlink
+        } else {
+            L.head = x->next; // @behead
+        }
+        if (x->next != nullptr) {
+            x->next->prev = x->prev; // @back
+        }
+    }
+  `,
+  java: `
+    static Node findForDelete(List L, double k) {
+        Node x = L.head; // @start
+        while (x != null && x.key != k) {
+            x = x.next; // @next
+        }
+        return x; // @result
+    }
+
+    static void listDelete(List L, Node x) {
+        if (x.prev != null) {
+            x.prev.next = x.next; // @unlink
+        } else {
+            L.head = x.next; // @behead
+        }
+        if (x.next != null) {
+            x.next.prev = x.prev; // @back
+        }
+    }
+  `,
+  javascript: `
+    function findForDelete(L, k) {
+        let x = L.head; // @start
+        while (x !== null && x.key !== k) {
+            x = x.next; // @next
+        }
+        return x; // @result
+    }
+
+    function listDelete(L, x) {
+        if (x.prev !== null) {
+            x.prev.next = x.next; // @unlink
+        } else {
+            L.head = x.next; // @behead
+        }
+        if (x.next !== null) {
+            x.next.prev = x.prev; // @back
+        }
+    }
   `,
 });
 

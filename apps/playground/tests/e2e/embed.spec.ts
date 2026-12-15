@@ -649,66 +649,79 @@ test.describe('an algorithm and its input (ADR 0032)', () => {
 });
 
 for (const locale of ['en', 'zh'] as const) {
-  test(
-    'follows the same sorting anchor in five languages in ' + locale,
-    async ({ page }) => {
-      const zh = locale === 'zh';
-      await open(
-        page,
-        '<algo-player id="p" algorithm="bubble-sort" input="4 2 3 1" frame="1" lang="' +
-          locale +
-          '"></algo-player>',
-      );
-      const player = page.locator('#p');
-      const menu = player.getByRole('combobox', {
-        name: zh ? '代码语言' : 'Code language',
-      });
-      const names = [
-        zh ? '伪代码' : 'Pseudocode',
-        'Python',
-        'C++',
-        'Java',
-        'JavaScript',
-      ];
-      await expect(menu.locator('option')).toHaveText(names);
-      const ids = ['pseudocode', 'python', 'cpp', 'java', 'javascript'];
-      await expect(
-        menu
-          .locator('option')
-          .evaluateAll((options) =>
-            options.map((o) => o.getAttribute('value')),
-          ),
-      ).resolves.toEqual(ids);
-      const narration = await player.locator('.narration').innerText();
-      for (const [i, id] of ids.entries()) {
-        await menu.selectOption(id);
-        await expect(menu).toHaveValue(id);
+  for (const algorithm of ['bubble-sort', 'reverse-linked-list']) {
+    const sorting = algorithm === 'bubble-sort';
+    const frame = sorting ? '1' : '14';
+    test(
+      'follows the same ' +
+        algorithm +
+        ' anchor in five languages in ' +
+        locale,
+      async ({ page }) => {
+        const zh = locale === 'zh';
+        await open(
+          page,
+          '<algo-player id="p" algorithm="' +
+            algorithm +
+            '" input="4 2 3 1" frame="' +
+            frame +
+            '" lang="' +
+            locale +
+            '"></algo-player>',
+        );
+        const player = page.locator('#p');
+        const menu = player.getByRole('combobox', {
+          name: zh ? '代码语言' : 'Code language',
+        });
+        const names = [
+          zh ? '伪代码' : 'Pseudocode',
+          'Python',
+          'C++',
+          'Java',
+          'JavaScript',
+        ];
+        await expect(menu.locator('option')).toHaveText(names);
+        const ids = ['pseudocode', 'python', 'cpp', 'java', 'javascript'];
         await expect(
-          player.getByRole('region', {
-            name: (zh ? '源代码：' : 'Source code, ') + names[i]!,
-          }),
-        ).toBeVisible();
-        await expect(player.locator('.narration')).toHaveText(narration);
-        await expect(player.locator('.line.current .tok-keyword')).toHaveText(
-          'if',
-        );
+          menu
+            .locator('option')
+            .evaluateAll((options) =>
+              options.map((o) => o.getAttribute('value')),
+            ),
+        ).resolves.toEqual(ids);
+        const narration = await player.locator('.narration').innerText();
+        for (const [i, id] of ids.entries()) {
+          await menu.selectOption(id);
+          await expect(menu).toHaveValue(id);
+          await expect(
+            player.getByRole('region', {
+              name: (zh ? '源代码：' : 'Source code, ') + names[i]!,
+            }),
+          ).toBeVisible();
+          await expect(player.locator('.narration')).toHaveText(narration);
+          await expect(player.locator('.line.current .tok-keyword')).toHaveText(
+            sorting ? 'if' : 'return',
+          );
+          await expect(player.locator('.line.current')).toContainText(
+            sorting ? 'a[j] < a[j - 1]' : 'return prev',
+          );
+          if (sorting)
+            await expect(
+              player.locator('.line.current .tok-number'),
+            ).toHaveText('1');
+          await expect(player).toHaveJSProperty('currentLanguage', id);
+          await expect(player).toHaveAttribute('frame', frame);
+        }
+        if (!sorting) return;
+        await player
+          .getByRole('button', { name: zh ? '下一步' : 'Next step' })
+          .click();
         await expect(player.locator('.line.current')).toContainText(
-          'a[j] < a[j - 1]',
+          '[a[j], a[j - 1]]',
         );
-        await expect(player.locator('.line.current .tok-number')).toHaveText(
-          '1',
-        );
-        await expect(player).toHaveJSProperty('currentLanguage', id);
-        await expect(player).toHaveAttribute('frame', '1');
-      }
-      await player
-        .getByRole('button', { name: zh ? '下一步' : 'Next step' })
-        .click();
-      await expect(player.locator('.line.current')).toContainText(
-        '[a[j], a[j - 1]]',
-      );
-    },
-  );
+      },
+    );
+  }
 }
 
 test('keeps the menu in sync when source lists change with storage denied', async ({
