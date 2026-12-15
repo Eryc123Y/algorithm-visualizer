@@ -99,6 +99,117 @@ export const offlineCaching = defineAlgorithm({
                       cache[cache.index(z)] = r[i]
           return misses  # @done
     `,
+    cpp: `
+      int nextUse(const vector<string>& r, int i, const string& block) {
+          for (int j = i + 1; j < (int)r.size(); j++) {
+              if (r[j] == block) {
+                  return j;
+              }
+          }
+          return (int)r.size();
+      }
+
+      int victim(const vector<string>& r, int i, const vector<string>& cache) {
+          int z = 0;
+          for (int j = 1; j < (int)cache.size(); j++) {
+              if (nextUse(r, i, cache[j]) > nextUse(r, i, cache[z])) {
+                  z = j;
+              }
+          }
+          return z;
+      }
+
+      int furthestInFuture(const vector<string>& r, int k) {
+          vector<string> cache;
+          int misses = 0;
+          for (int i = 0; i < (int)r.size(); i++) {
+              if (find(cache.begin(), cache.end(), r[i]) == cache.end()) {  // @check
+                  misses++;
+                  if ((int)cache.size() < k) {
+                      cache.push_back(r[i]);  // @miss
+                  } else {
+                      int z = victim(r, i, cache);  // @evict
+                      cache[z] = r[i];
+                  }
+              }
+          }
+          return misses;  // @done
+      }
+    `,
+    java: `
+      static int nextUse(String[] r, int i, String block) {
+          for (int j = i + 1; j < r.length; j++) {
+              if (r[j].equals(block)) {
+                  return j;
+              }
+          }
+          return r.length;
+      }
+
+      static int victim(String[] r, int i, List<String> cache) {
+          int z = 0;
+          for (int j = 1; j < cache.size(); j++) {
+              if (nextUse(r, i, cache.get(j)) > nextUse(r, i, cache.get(z))) {
+                  z = j;
+              }
+          }
+          return z;
+      }
+
+      static int furthestInFuture(String[] r, int k) {
+          List<String> cache = new ArrayList<>();
+          int misses = 0;
+          for (int i = 0; i < r.length; i++) {
+              if (!cache.contains(r[i])) {  // @check
+                  misses++;
+                  if (cache.size() < k) {
+                      cache.add(r[i]);  // @miss
+                  } else {
+                      int z = victim(r, i, cache);  // @evict
+                      cache.set(z, r[i]);
+                  }
+              }
+          }
+          return misses;  // @done
+      }
+    `,
+    javascript: `
+      function nextUse(r, i, block) {
+          for (let j = i + 1; j < r.length; j++) {
+              if (r[j] === block) {
+                  return j;
+              }
+          }
+          return r.length;
+      }
+
+      function victim(r, i, cache) {
+          let z = 0;
+          for (let j = 1; j < cache.length; j++) {
+              if (nextUse(r, i, cache[j]) > nextUse(r, i, cache[z])) {
+                  z = j;
+              }
+          }
+          return z;
+      }
+
+      function furthestInFuture(r, k) {
+          const cache = [];
+          let misses = 0;
+          for (let i = 0; i < r.length; i++) {
+              if (!cache.includes(r[i])) {  // @check
+                  misses++;
+                  if (cache.length < k) {
+                      cache.push(r[i]);  // @miss
+                  } else {
+                      const z = victim(r, i, cache);  // @evict
+                      cache[z] = r[i];
+                  }
+              }
+          }
+          return misses;  // @done
+      }
+    `,
   },
   run({ requests, k: size }, trace) {
     const k = size ?? 3;
