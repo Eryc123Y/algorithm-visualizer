@@ -182,6 +182,248 @@ export const strassen = defineAlgorithm({
           top = [l + r for l, r in zip(c11, c12)]
           return top + [l + r for l, r in zip(c21, c22)]
     `,
+    cpp: `
+      using Matrix = std::vector<std::vector<double>>;
+
+      Matrix add(const Matrix& x, const Matrix& y) {
+          int n = static_cast<int>(x.size());
+          Matrix z = Matrix(n, std::vector<double>(n));
+          for (int i = 0; i < n; i++) {
+              for (int j = 0; j < n; j++) {
+                  z[i][j] = x[i][j] + y[i][j];
+              }
+          }
+          return z;
+      }
+
+      Matrix sub(const Matrix& x, const Matrix& y) {
+          int n = static_cast<int>(x.size());
+          Matrix z = Matrix(n, std::vector<double>(n));
+          for (int i = 0; i < n; i++) {
+              for (int j = 0; j < n; j++) {
+                  z[i][j] = x[i][j] - y[i][j];
+              }
+          }
+          return z;
+      }
+
+      Matrix quarter(const Matrix& m, int row, int col, int h) {
+          Matrix q = Matrix(h, std::vector<double>(h));
+          for (int i = 0; i < h; i++) {
+              for (int j = 0; j < h; j++) {
+                  q[i][j] = m[row + i][col + j];
+              }
+          }
+          return q;
+      }
+
+      Matrix strassen(const Matrix& a, const Matrix& b) {
+          int n = static_cast<int>(a.size());
+          if (n == 1) {
+              return {{a[0][0] * b[0][0]}};  // @base
+          }
+          int h = n / 2;  // @divide
+          Matrix a11 = quarter(a, 0, 0, h);
+          Matrix a12 = quarter(a, 0, h, h);
+          Matrix a21 = quarter(a, h, 0, h);
+          Matrix a22 = quarter(a, h, h, h);
+          Matrix b11 = quarter(b, 0, 0, h);
+          Matrix b12 = quarter(b, 0, h, h);
+          Matrix b21 = quarter(b, h, 0, h);
+          Matrix b22 = quarter(b, h, h, h);
+          Matrix s1 = sub(b12, b22);  // @s1
+          Matrix s2 = add(a11, a12);  // @s2
+          Matrix s3 = add(a21, a22);  // @s3
+          Matrix s4 = sub(b21, b11);  // @s4
+          Matrix s5 = add(a11, a22);  // @s5
+          Matrix s6 = add(b11, b22);  // @s6
+          Matrix s7 = sub(a12, a22);  // @s7
+          Matrix s8 = add(b21, b22);  // @s8
+          Matrix s9 = sub(a11, a21);  // @s9
+          Matrix s10 = add(b11, b12);  // @s10
+          Matrix p1 = strassen(a11, s1);  // @p1
+          Matrix p2 = strassen(s2, b22);  // @p2
+          Matrix p3 = strassen(s3, b11);  // @p3
+          Matrix p4 = strassen(a22, s4);  // @p4
+          Matrix p5 = strassen(s5, s6);  // @p5
+          Matrix p6 = strassen(s7, s8);  // @p6
+          Matrix p7 = strassen(s9, s10);  // @p7
+          Matrix c11 = add(sub(add(p5, p4), p2), p6);  // @c11
+          Matrix c12 = add(p1, p2);  // @c12
+          Matrix c21 = add(p3, p4);  // @c21
+          Matrix c22 = sub(sub(add(p5, p1), p3), p7);  // @c22
+          Matrix c = Matrix(n, std::vector<double>(n));
+          for (int i = 0; i < h; i++) {
+              for (int j = 0; j < h; j++) {
+                  c[i][j] = c11[i][j];
+                  c[i][j + h] = c12[i][j];
+                  c[i + h][j] = c21[i][j];
+                  c[i + h][j + h] = c22[i][j];
+              }
+          }
+          return c;
+      }
+    `,
+    java: `
+      static double[][] add(double[][] x, double[][] y) {
+          int n = x.length;
+          double[][] z = new double[n][n];
+          for (int i = 0; i < n; i++) {
+              for (int j = 0; j < n; j++) {
+                  z[i][j] = x[i][j] + y[i][j];
+              }
+          }
+          return z;
+      }
+
+      static double[][] sub(double[][] x, double[][] y) {
+          int n = x.length;
+          double[][] z = new double[n][n];
+          for (int i = 0; i < n; i++) {
+              for (int j = 0; j < n; j++) {
+                  z[i][j] = x[i][j] - y[i][j];
+              }
+          }
+          return z;
+      }
+
+      static double[][] quarter(double[][] m, int row, int col, int h) {
+          double[][] q = new double[h][h];
+          for (int i = 0; i < h; i++) {
+              for (int j = 0; j < h; j++) {
+                  q[i][j] = m[row + i][col + j];
+              }
+          }
+          return q;
+      }
+
+      static double[][] strassen(double[][] a, double[][] b) {
+          int n = a.length;
+          if (n == 1) {
+              return new double[][] {{a[0][0] * b[0][0]}};  // @base
+          }
+          int h = n / 2;  // @divide
+          double[][] a11 = quarter(a, 0, 0, h);
+          double[][] a12 = quarter(a, 0, h, h);
+          double[][] a21 = quarter(a, h, 0, h);
+          double[][] a22 = quarter(a, h, h, h);
+          double[][] b11 = quarter(b, 0, 0, h);
+          double[][] b12 = quarter(b, 0, h, h);
+          double[][] b21 = quarter(b, h, 0, h);
+          double[][] b22 = quarter(b, h, h, h);
+          double[][] s1 = sub(b12, b22);  // @s1
+          double[][] s2 = add(a11, a12);  // @s2
+          double[][] s3 = add(a21, a22);  // @s3
+          double[][] s4 = sub(b21, b11);  // @s4
+          double[][] s5 = add(a11, a22);  // @s5
+          double[][] s6 = add(b11, b22);  // @s6
+          double[][] s7 = sub(a12, a22);  // @s7
+          double[][] s8 = add(b21, b22);  // @s8
+          double[][] s9 = sub(a11, a21);  // @s9
+          double[][] s10 = add(b11, b12);  // @s10
+          double[][] p1 = strassen(a11, s1);  // @p1
+          double[][] p2 = strassen(s2, b22);  // @p2
+          double[][] p3 = strassen(s3, b11);  // @p3
+          double[][] p4 = strassen(a22, s4);  // @p4
+          double[][] p5 = strassen(s5, s6);  // @p5
+          double[][] p6 = strassen(s7, s8);  // @p6
+          double[][] p7 = strassen(s9, s10);  // @p7
+          double[][] c11 = add(sub(add(p5, p4), p2), p6);  // @c11
+          double[][] c12 = add(p1, p2);  // @c12
+          double[][] c21 = add(p3, p4);  // @c21
+          double[][] c22 = sub(sub(add(p5, p1), p3), p7);  // @c22
+          double[][] c = new double[n][n];
+          for (int i = 0; i < h; i++) {
+              for (int j = 0; j < h; j++) {
+                  c[i][j] = c11[i][j];
+                  c[i][j + h] = c12[i][j];
+                  c[i + h][j] = c21[i][j];
+                  c[i + h][j + h] = c22[i][j];
+              }
+          }
+          return c;
+      }
+    `,
+    javascript: `
+      function add(x, y) {
+          const n = x.length;
+          const z = Array.from({ length: n }, () => Array(n));
+          for (let i = 0; i < n; i++) {
+              for (let j = 0; j < n; j++) {
+                  z[i][j] = x[i][j] + y[i][j];
+              }
+          }
+          return z;
+      }
+
+      function sub(x, y) {
+          const n = x.length;
+          const z = Array.from({ length: n }, () => Array(n));
+          for (let i = 0; i < n; i++) {
+              for (let j = 0; j < n; j++) {
+                  z[i][j] = x[i][j] - y[i][j];
+              }
+          }
+          return z;
+      }
+
+      function quarter(m, row, col, h) {
+          const q = Array.from({ length: h }, () => Array(h));
+          for (let i = 0; i < h; i++) {
+              for (let j = 0; j < h; j++) {
+                  q[i][j] = m[row + i][col + j];
+              }
+          }
+          return q;
+      }
+
+      function strassen(a, b) {
+          const n = a.length;
+          if (n === 1) {
+              return [[a[0][0] * b[0][0]]];  // @base
+          }
+          const h = Math.floor(n / 2);  // @divide
+          const a11 = quarter(a, 0, 0, h);
+          const a12 = quarter(a, 0, h, h);
+          const a21 = quarter(a, h, 0, h);
+          const a22 = quarter(a, h, h, h);
+          const b11 = quarter(b, 0, 0, h);
+          const b12 = quarter(b, 0, h, h);
+          const b21 = quarter(b, h, 0, h);
+          const b22 = quarter(b, h, h, h);
+          const s1 = sub(b12, b22);  // @s1
+          const s2 = add(a11, a12);  // @s2
+          const s3 = add(a21, a22);  // @s3
+          const s4 = sub(b21, b11);  // @s4
+          const s5 = add(a11, a22);  // @s5
+          const s6 = add(b11, b22);  // @s6
+          const s7 = sub(a12, a22);  // @s7
+          const s8 = add(b21, b22);  // @s8
+          const s9 = sub(a11, a21);  // @s9
+          const s10 = add(b11, b12);  // @s10
+          const p1 = strassen(a11, s1);  // @p1
+          const p2 = strassen(s2, b22);  // @p2
+          const p3 = strassen(s3, b11);  // @p3
+          const p4 = strassen(a22, s4);  // @p4
+          const p5 = strassen(s5, s6);  // @p5
+          const p6 = strassen(s7, s8);  // @p6
+          const p7 = strassen(s9, s10);  // @p7
+          const c11 = add(sub(add(p5, p4), p2), p6);  // @c11
+          const c12 = add(p1, p2);  // @c12
+          const c21 = add(p3, p4);  // @c21
+          const c22 = sub(sub(add(p5, p1), p3), p7);  // @c22
+          const c = Array.from({ length: n }, () => Array(n));
+          for (let i = 0; i < h; i++) {
+              for (let j = 0; j < h; j++) {
+                  c[i][j] = c11[i][j];
+                  c[i][j + h] = c12[i][j];
+                  c[i + h][j] = c21[i][j];
+                  c[i + h][j + h] = c22[i][j];
+              }
+          }
+          return c;
+      }
+    `,
   },
   run({ a, b }, outer) {
     const n = a.length;

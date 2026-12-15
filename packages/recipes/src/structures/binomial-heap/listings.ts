@@ -1,6 +1,5 @@
 /**
- * Code listings for binomial heap operations in CLRS-style pseudocode and
- * Python, written for this project with matching anchors across both
+ * Code listings for binomial heap operations with matching anchors in five
  * languages. Nodes maintain parent (`p`), leftmost child (`child`), right
  * sibling (`sibling`), and `degree` pointers; heaps wrap `H.head`. The Python
  * listings leave out the sorted root-list helper (`merge_roots`), which merges
@@ -55,6 +54,205 @@ const UNION_BODY_PYTHON = `        prev, x, nxt = None, H.head, H.head.sibling
         z.degree += 1
 `;
 
+// Keep helpers distinct when a sequence joins several operations.
+type UnionUse = 'insert' | 'union' | 'extract-min';
+function unionLabels(op: UnionUse) {
+  return {
+    suffix: op === 'insert' ? 'Insert' : op === 'union' ? '' : 'Extract',
+    second: op === 'union' ? '  // @second' : '',
+    merge: op === 'insert' ? '' : '  // @merge',
+  };
+}
+
+const UNION_CPP = (op: UnionUse) => {
+  const { suffix, second, merge } = unionLabels(op);
+  return `
+    Node* mergeRoots${suffix}(Node* a, Node* b) {
+        Node* head = nullptr;
+        Node* tail = nullptr;
+        while (a != nullptr || b != nullptr) {
+            Node* next;
+            if (b == nullptr || (a != nullptr && a->degree <= b->degree)) {
+                next = a;
+                a = a->sibling;
+            } else {
+                next = b;
+                b = b->sibling;
+            }
+            if (tail == nullptr) {
+                head = next;
+            } else {
+                tail->sibling = next;
+            }
+            tail = next;
+        }
+        return head;
+    }
+
+    void link${suffix}(Node* y, Node* z) {
+        y->p = z;
+        y->sibling = z->child;
+        z->child = y;
+        z->degree++;
+    }
+
+    Heap& binomUnion${suffix}(Heap& H, Heap& H2) {${second}
+        H.head = mergeRoots${suffix}(H.head, H2.head);${merge}
+        H2.head = nullptr;
+        if (H.head == nullptr) {
+            return H;
+        }
+        Node* prev = nullptr;
+        Node* x = H.head;
+        Node* next = x->sibling;
+        while (next != nullptr) {
+            if (x->degree != next->degree || (next->sibling != nullptr && next->sibling->degree == x->degree)) {
+                prev = x;
+                x = next;  // @advance
+            } else if (x->key <= next->key) {
+                x->sibling = next->sibling;
+                link${suffix}(next, x);  // @link-right
+            } else {
+                if (prev == nullptr) {
+                    H.head = next;
+                } else {
+                    prev->sibling = next;
+                }
+                link${suffix}(x, next);  // @link-left
+                x = next;
+            }
+            next = x->sibling;
+        }
+        return H;
+    }
+`;
+};
+const UNION_JAVA = (op: UnionUse) => {
+  const { suffix, second, merge } = unionLabels(op);
+  return `
+    static Node mergeRoots${suffix}(Node a, Node b) {
+        Node head = null;
+        Node tail = null;
+        while (a != null || b != null) {
+            Node next;
+            if (b == null || (a != null && a.degree <= b.degree)) {
+                next = a;
+                a = a.sibling;
+            } else {
+                next = b;
+                b = b.sibling;
+            }
+            if (tail == null) {
+                head = next;
+            } else {
+                tail.sibling = next;
+            }
+            tail = next;
+        }
+        return head;
+    }
+
+    static void link${suffix}(Node y, Node z) {
+        y.p = z;
+        y.sibling = z.child;
+        z.child = y;
+        z.degree++;
+    }
+
+    static Heap binomUnion${suffix}(Heap H, Heap H2) {${second}
+        H.head = mergeRoots${suffix}(H.head, H2.head);${merge}
+        H2.head = null;
+        if (H.head == null) {
+            return H;
+        }
+        Node prev = null;
+        Node x = H.head;
+        Node next = x.sibling;
+        while (next != null) {
+            if (x.degree != next.degree || (next.sibling != null && next.sibling.degree == x.degree)) {
+                prev = x;
+                x = next;  // @advance
+            } else if (x.key <= next.key) {
+                x.sibling = next.sibling;
+                link${suffix}(next, x);  // @link-right
+            } else {
+                if (prev == null) {
+                    H.head = next;
+                } else {
+                    prev.sibling = next;
+                }
+                link${suffix}(x, next);  // @link-left
+                x = next;
+            }
+            next = x.sibling;
+        }
+        return H;
+    }
+`;
+};
+const UNION_JAVASCRIPT = (op: UnionUse) => {
+  const { suffix, second, merge } = unionLabels(op);
+  return `
+    function mergeRoots${suffix}(a, b) {
+        let head = null;
+        let tail = null;
+        while (a !== null || b !== null) {
+            let next;
+            if (b === null || (a !== null && a.degree <= b.degree)) {
+                next = a;
+                a = a.sibling;
+            } else {
+                next = b;
+                b = b.sibling;
+            }
+            if (tail === null) {
+                head = next;
+            } else {
+                tail.sibling = next;
+            }
+            tail = next;
+        }
+        return head;
+    }
+
+    function link${suffix}(y, z) {
+        y.p = z;
+        y.sibling = z.child;
+        z.child = y;
+        z.degree++;
+    }
+
+    function binomUnion${suffix}(H, H2) {${second}
+        H.head = mergeRoots${suffix}(H.head, H2.head);${merge}
+        H2.head = null;
+        if (H.head === null) {
+            return H;
+        }
+        let prev = null;
+        let x = H.head;
+        let next = x.sibling;
+        while (next !== null) {
+            if (x.degree !== next.degree || (next.sibling !== null && next.sibling.degree === x.degree)) {
+                prev = x;
+                x = next;  // @advance
+            } else if (x.key <= next.key) {
+                x.sibling = next.sibling;
+                link${suffix}(next, x);  // @link-right
+            } else {
+                if (prev === null) {
+                    H.head = next;
+                } else {
+                    prev.sibling = next;
+                }
+                link${suffix}(x, next);  // @link-left
+                x = next;
+            }
+            next = x.sibling;
+        }
+        return H;
+    }
+`;
+};
 export const BINOMIAL_INSERT = listing('insert', {
   pseudocode: `
     BINOMIAL-HEAP-INSERT(H, key)
@@ -82,6 +280,33 @@ ${UNION_BODY_PSEUDOCODE}
             return H
 ${UNION_BODY_PYTHON}
   `,
+  cpp: `
+    ${UNION_CPP('insert')}
+
+    void insert(Heap& H, double key) {
+        Heap H2;
+        H2.head = new Node(key);  // @new
+        binomUnionInsert(H, H2);
+    }
+  `,
+  java: `
+    ${UNION_JAVA('insert')}
+
+    static void insert(Heap H, double key) {
+        Heap H2 = new Heap();
+        H2.head = new Node(key);  // @new
+        binomUnionInsert(H, H2);
+    }
+  `,
+  javascript: `
+    ${UNION_JAVASCRIPT('insert')}
+
+    function insert(H, key) {
+        const H2 = new Heap();
+        H2.head = new Node(key);  // @new
+        binomUnionInsert(H, H2);
+    }
+  `,
 });
 
 export const BINOMIAL_UNION = listing('union', {
@@ -101,6 +326,9 @@ ${UNION_BODY_PSEUDOCODE}
             return H
 ${UNION_BODY_PYTHON}
   `,
+  cpp: UNION_CPP('union'),
+  java: UNION_JAVA('union'),
+  javascript: UNION_JAVASCRIPT('union'),
 });
 
 export const BINOMIAL_EXTRACT_MIN = listing('extract-min', {
@@ -156,6 +384,129 @@ ${UNION_BODY_PSEUDOCODE}
             return H
 ${UNION_BODY_PYTHON}
   `,
+  cpp: `
+    ${UNION_CPP('extract-min')}
+
+    Node* extractMin(Heap& H) {
+        if (H.head == nullptr) {
+            return nullptr;
+        }
+        Node* prev = nullptr;
+        Node* cur = H.head;
+        Node* minPrev = nullptr;
+        Node* z = cur;
+        while (cur != nullptr) {  // @find-min
+            if (cur->key < z->key) {
+                minPrev = prev;
+                z = cur;
+            }
+            prev = cur;
+            cur = cur->sibling;
+        }
+        if (minPrev == nullptr) {  // @remove
+            H.head = z->sibling;
+        } else {
+            minPrev->sibling = z->sibling;
+        }
+        Node* child = z->child;
+        Node* rev = nullptr;
+        while (child != nullptr) {
+            Node* next = child->sibling;
+            child->p = nullptr;
+            child->sibling = rev;
+            rev = child;
+            child = next;
+        }
+        z->p = z->child = z->sibling = nullptr;
+        z->degree = 0;
+        Heap H2;
+        H2.head = rev;
+        binomUnionExtract(H, H2);
+        return z;
+    }
+  `,
+  java: `
+    ${UNION_JAVA('extract-min')}
+
+    static Node extractMin(Heap H) {
+        if (H.head == null) {
+            return null;
+        }
+        Node prev = null;
+        Node cur = H.head;
+        Node minPrev = null;
+        Node z = cur;
+        while (cur != null) {  // @find-min
+            if (cur.key < z.key) {
+                minPrev = prev;
+                z = cur;
+            }
+            prev = cur;
+            cur = cur.sibling;
+        }
+        if (minPrev == null) {  // @remove
+            H.head = z.sibling;
+        } else {
+            minPrev.sibling = z.sibling;
+        }
+        Node child = z.child;
+        Node rev = null;
+        while (child != null) {
+            Node next = child.sibling;
+            child.p = null;
+            child.sibling = rev;
+            rev = child;
+            child = next;
+        }
+        z.p = z.child = z.sibling = null;
+        z.degree = 0;
+        Heap H2 = new Heap();
+        H2.head = rev;
+        binomUnionExtract(H, H2);
+        return z;
+    }
+  `,
+  javascript: `
+    ${UNION_JAVASCRIPT('extract-min')}
+
+    function extractMin(H) {
+        if (H.head === null) {
+            return null;
+        }
+        let prev = null;
+        let cur = H.head;
+        let minPrev = null;
+        let z = cur;
+        while (cur !== null) {  // @find-min
+            if (cur.key < z.key) {
+                minPrev = prev;
+                z = cur;
+            }
+            prev = cur;
+            cur = cur.sibling;
+        }
+        if (minPrev === null) {  // @remove
+            H.head = z.sibling;
+        } else {
+            minPrev.sibling = z.sibling;
+        }
+        let child = z.child;
+        let rev = null;
+        while (child !== null) {
+            const next = child.sibling;
+            child.p = null;
+            child.sibling = rev;
+            rev = child;
+            child = next;
+        }
+        z.p = z.child = z.sibling = null;
+        z.degree = 0;
+        const H2 = new Heap();
+        H2.head = rev;
+        binomUnionExtract(H, H2);
+        return z;
+    }
+  `,
 });
 
 export const BINOMIAL_DECREASE_KEY = listing('decrease-key', {
@@ -179,6 +530,57 @@ export const BINOMIAL_DECREASE_KEY = listing('decrease-key', {
             y.key, z.key = z.key, y.key  # @bubble
             y, z = z, z.p
   `,
+  cpp: `
+    void decreaseKey(Heap& H, Node* x, double k) {
+        if (k >= x->key) {
+            throw std::invalid_argument("new key must be smaller");
+        }
+        x->key = k;  // @decrease
+        Node* y = x;
+        Node* z = y->p;
+        while (z != nullptr && y->key < z->key) {
+            double tmp = y->key;
+            y->key = z->key;  // @bubble
+            z->key = tmp;
+            y = z;
+            z = z->p;
+        }
+    }
+  `,
+  java: `
+    static void decreaseKey(Heap H, Node x, double k) {
+        if (k >= x.key) {
+            throw new IllegalArgumentException("new key must be smaller");
+        }
+        x.key = k;  // @decrease
+        Node y = x;
+        Node z = y.p;
+        while (z != null && y.key < z.key) {
+            double tmp = y.key;
+            y.key = z.key;  // @bubble
+            z.key = tmp;
+            y = z;
+            z = z.p;
+        }
+    }
+  `,
+  javascript: `
+    function decreaseKey(H, x, k) {
+        if (k >= x.key) {
+            throw new RangeError("new key must be smaller");
+        }
+        x.key = k;  // @decrease
+        let y = x;
+        let z = y.p;
+        while (z !== null && y.key < z.key) {
+            const tmp = y.key;
+            y.key = z.key;  // @bubble
+            z.key = tmp;
+            y = z;
+            z = z.p;
+        }
+    }
+  `,
 });
 
 export const BINOMIAL_DELETE = listing('delete', {
@@ -191,6 +593,27 @@ export const BINOMIAL_DELETE = listing('delete', {
     def delete(H, x):
         decrease_key(H, x, float('-inf'))  # @decrease
         extract_min(H)  # @extract
+  `,
+  cpp: `
+    void decreaseKey(Heap&, Node*, double);
+    Node* extractMin(Heap&);
+
+    void binomDelete(Heap& H, Node* x) {
+        decreaseKey(H, x, -std::numeric_limits<double>::infinity());  // @decrease
+        extractMin(H);  // @extract
+    }
+  `,
+  java: `
+    static void binomDelete(Heap H, Node x) {
+        decreaseKey(H, x, Double.NEGATIVE_INFINITY);  // @decrease
+        extractMin(H);  // @extract
+    }
+  `,
+  javascript: `
+    function binomDelete(H, x) {
+        decreaseKey(H, x, -Infinity);  // @decrease
+        extractMin(H);  // @extract
+    }
   `,
 });
 

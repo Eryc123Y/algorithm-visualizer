@@ -114,7 +114,7 @@ A selector names frames, in `algomotion_inspect`, `algomotion_render` and `algom
 
 ## Code in two languages
 
-Every registry module, including dotted operations, offers pseudocode and Python. The 91 modules covering sorting, lists, searching, amortized analysis, trees and greedy algorithms also offer C++, Java and JavaScript. The example below uses two listings.
+Every registry module, including dotted operations, offers pseudocode and Python. The 119 modules covering sorting, lists, searching, amortized analysis, trees, greedy algorithms, heaps and foundations also offer C++, Java and JavaScript. The example below uses two listings.
 
 Readers choose between pseudocode and Python in the player, which keeps the frame when they switch. To offer both, give `sources` instead of `source`: a list of `{ "language", "code", "anchors" }`, one per language.
 

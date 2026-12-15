@@ -150,7 +150,7 @@ export const tools: readonly ToolDefinition[] = [
   tool({
     name: 'algomotion_list_recipes',
     title: 'List recipes',
-    description: `Lists ready-made visualizations (${recipeCatalog.length}): classic algorithms, and single operations on data structures such as "bst.delete" or "min-heap.pop". Each has an id, a title, a topic (${TOPICS.join(', ')}), a one-sentence summary and the JSON Schema of its input. A recipe produces a complete, narrated document for your own input; prefer one when it matches what is asked. Every recipe, including dotted operation ids, shows pseudocode and Python. The 91 modules covering sorting, lists, searching, amortized analysis, trees and greedy algorithms also offer C++, Java and JavaScript.`,
+    description: `Lists ready-made visualizations (${recipeCatalog.length}): classic algorithms, and single operations on data structures such as "bst.delete" or "min-heap.pop". Each has an id, a title, a topic (${TOPICS.join(', ')}), a one-sentence summary and the JSON Schema of its input. A recipe produces a complete, narrated document for your own input; prefer one when it matches what is asked. Every recipe, including dotted operation ids, shows pseudocode and Python. The 119 modules covering sorting, lists, searching, amortized analysis, trees, greedy algorithms, heaps and foundations also offer C++, Java and JavaScript.`,
     input: z.strictObject({}),
     run() {
       return { text: JSON.stringify(listRecipes()) };

@@ -654,6 +654,7 @@ for (const locale of ['en', 'zh'] as const) {
     ['reverse-linked-list', '14', 'return prev'],
     ['bst.search', '4', 'return node'],
     ['treap.search', '3', 'return x'],
+    ['random-permutation', '9', 'return a'],
   ] as const) {
     const sorting = algorithm === 'bubble-sort';
     const input = algorithm.endsWith('.search') ? '' : ' input="4 2 3 1"';

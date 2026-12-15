@@ -5,8 +5,7 @@
  * them. A min-heap and a max-heap are two structures, `min-heap` and
  * `max-heap`. The heap is an array, drawn as a tree with the row under it
  * (ADR 0029).
- * The code is in pseudocode and Python (ADR 0017), both with indices from
- * 0.
+ * The code is in five languages with indices from 0 (ADR 0048).
  */
 import { z } from 'zod';
 
@@ -147,6 +146,33 @@ const SIFT_UP = {
                     break
                 h[i], h[p] = h[p], h[i]  # @swap
                 i = p`,
+  cpp: (o: Order) => `
+            while (i > 0) {
+                int p = (i - 1) / 2;
+                if (h[p] ${o.lessEq} h[i]) {  // @compare
+                    break;
+                }
+                std::swap(h[i], h[p]);  // @swap
+                i = p;
+            }`,
+  java: (o: Order) => `
+            while (i > 0) {
+                int p = (i - 1) / 2;
+                if (h.get(p) ${o.lessEq} h.get(i)) {  // @compare
+                    break;
+                }
+                Collections.swap(h, i, p);  // @swap
+                i = p;
+            }`,
+  javascript: (o: Order) => `
+            while (i > 0) {
+                const p = Math.floor((i - 1) / 2);
+                if (h[p] ${o.lessEq} h[i]) {  // @compare
+                    break;
+                }
+                [h[i], h[p]] = [h[p], h[i]];  // @swap
+                i = p;
+            }`,
 };
 
 const codes = (o: Order) => {
@@ -164,6 +190,24 @@ const codes = (o: Order) => {
         def push(h, x):
             h.append(x)  # @append
             i = len(h) - 1${SIFT_UP.python(o)}
+      `,
+      cpp: `
+        void push(std::vector<double>& h, double x) {
+            h.push_back(x);  // @append
+            int i = static_cast<int>(h.size()) - 1;${SIFT_UP.cpp(o)}
+        }
+      `,
+      java: `
+        static void push(List<Double> h, double x) {
+            h.add(x);  // @append
+            int i = h.size() - 1;${SIFT_UP.java(o)}
+        }
+      `,
+      javascript: `
+        function push(h, x) {
+            h.push(x);  // @append
+            let i = h.length - 1;${SIFT_UP.javascript(o)}
+        }
       `,
     }),
     pop: listing('pop', {
@@ -198,6 +242,73 @@ const codes = (o: Order) => {
                 i = c
             return top
       `,
+      cpp: `
+        double pop(std::vector<double>& h) {
+            if (static_cast<int>(h.size()) == 0) {
+                throw std::invalid_argument("empty heap");
+            }
+            std::swap(h[0], h[h.size() - 1]);  // @swap-last
+            double top = h.back();
+            h.pop_back();  // @remove
+            int i = 0;
+            while (2 * i + 1 < static_cast<int>(h.size())) {
+                int c = 2 * i + 1;
+                if (c + 1 < static_cast<int>(h.size()) && h[c + 1] ${o.less} h[c]) {
+                    c++;
+                }
+                if (h[i] ${o.lessEq} h[c]) {  // @compare
+                    break;
+                }
+                std::swap(h[i], h[c]);  // @swap
+                i = c;
+            }
+            return top;
+        }
+      `,
+      java: `
+        static double pop(List<Double> h) {
+            if (h.size() == 0) {
+                throw new IllegalArgumentException("empty heap");
+            }
+            Collections.swap(h, 0, h.size() - 1);  // @swap-last
+            double top = h.remove(h.size() - 1);  // @remove
+            int i = 0;
+            while (2 * i + 1 < h.size()) {
+                int c = 2 * i + 1;
+                if (c + 1 < h.size() && h.get(c + 1) ${o.less} h.get(c)) {
+                    c++;
+                }
+                if (h.get(i) ${o.lessEq} h.get(c)) {  // @compare
+                    break;
+                }
+                Collections.swap(h, i, c);  // @swap
+                i = c;
+            }
+            return top;
+        }
+      `,
+      javascript: `
+        function pop(h) {
+            if (h.length === 0) {
+                throw new RangeError("empty heap");
+            }
+            [h[0], h[h.length - 1]] = [h[h.length - 1], h[0]];  // @swap-last
+            const top = h.pop();  // @remove
+            let i = 0;
+            while (2 * i + 1 < h.length) {
+                let c = 2 * i + 1;
+                if (c + 1 < h.length && h[c + 1] ${o.less} h[c]) {
+                    c++;
+                }
+                if (h[i] ${o.lessEq} h[c]) {  // @compare
+                    break;
+                }
+                [h[i], h[c]] = [h[c], h[i]];  // @swap
+                i = c;
+            }
+            return top;
+        }
+      `,
     }),
     change: listing(`${change}-key`, {
       pseudocode: `
@@ -211,6 +322,30 @@ const codes = (o: Order) => {
             if x ${o.wrongWay} h[i]:
                 raise ValueError("x is ${way} than h[i]")
             h[i] = x  # @set${SIFT_UP.python(o)}
+      `,
+      cpp: `
+        void ${change}Key(std::vector<double>& h, int i, double x) {
+            if (x ${o.wrongWay} h[i]) {
+                throw std::invalid_argument("x is ${way} than h[i]");
+            }
+            h[i] = x;  // @set${SIFT_UP.cpp(o)}
+        }
+      `,
+      java: `
+        static void ${change}Key(List<Double> h, int i, double x) {
+            if (x ${o.wrongWay} h.get(i)) {
+                throw new IllegalArgumentException("x is ${way} than h.get(i)");
+            }
+            h.set(i, x);  // @set${SIFT_UP.java(o)}
+        }
+      `,
+      javascript: `
+        function ${change}Key(h, i, x) {
+            if (x ${o.wrongWay} h[i]) {
+                throw new RangeError("x is ${way} than h[i]");
+            }
+            h[i] = x;  // @set${SIFT_UP.javascript(o)}
+        }
       `,
     }),
   };
