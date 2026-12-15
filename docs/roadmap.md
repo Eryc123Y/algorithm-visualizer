@@ -247,7 +247,7 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
 
 ## After 1.0
 
-- More languages ([ADR 0048](adr/0048-more-languages.md)): C++, Java and JavaScript for sorting, lists, searching, amortized analysis and trees from `bst` through `b-plus-tree` (63 of 170 modules through batch 11b), then the remaining 107 modules in batches 11c to 11f.
+- More languages ([ADR 0048](adr/0048-more-languages.md)): C++, Java and JavaScript for sorting, lists, searching, amortized analysis, trees and greedy algorithms (91 of 170 modules through batch 11c), then the remaining 79 modules in batches 11d to 11f.
 - More structures:
   - [x] treap (`treap`: search, insert, delete) and splay tree (`splay-tree`: search, insert, delete).
   - [x] binomial heap (`binomial-heap`: insert, union, extract-min, decrease-key, delete) and pairing heap (`pairing-heap`: insert, union, extract-min, decrease-key).

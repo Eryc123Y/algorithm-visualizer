@@ -188,6 +188,109 @@ export const huffman = defineAlgorithm({
           left, right = x
           return codewords(left, path + '0') | codewords(right, path + '1')
     `,
+    cpp: `
+      // Leaves arrive in input order. Each node stores its frequency and creation order.
+      Node* huffman(const vector<Node*>& leaves) {
+          auto later = [](Node* a, Node* b) {
+              if (a->freq == b->freq) {
+                  return a->age > b->age;
+              }
+              return a->freq > b->freq;
+          };
+          priority_queue<Node*, vector<Node*>, decltype(later)> Q(later);
+          int age = 0;
+          for (Node* leaf : leaves) {
+              leaf->age = age++;
+              Q.push(leaf);
+          }
+          while (Q.size() > 1) {
+              Node* x = Q.top(); Q.pop();  // @extract
+              Node* y = Q.top(); Q.pop();
+              Node* z = new Node(x->freq + y->freq, x, y);  // @merge
+              z->age = age++;
+              Q.push(z);
+          }
+          return Q.top();  // @done
+      }
+
+      void codewords(Node* x, string path, map<string, string>& out) {
+          if (x->left == nullptr) {
+              out[x->symbol] = path;  // @code
+              return;
+          }
+          codewords(x->left, path + "0", out);
+          codewords(x->right, path + "1", out);
+      }
+    `,
+    java: `
+      // Leaves arrive in input order. Each node stores its frequency and creation order.
+      static Node huffman(List<Node> leaves) {
+          Comparator<Node> order = (a, b) -> {
+              if (a.freq == b.freq) {
+                  return a.age - b.age;
+              }
+              return Double.compare(a.freq, b.freq);
+          };
+          PriorityQueue<Node> Q = new PriorityQueue<>(order);
+          int age = 0;
+          for (Node leaf : leaves) {
+              leaf.age = age++;
+              Q.add(leaf);
+          }
+          while (Q.size() > 1) {
+              Node x = Q.remove();  // @extract
+              Node y = Q.remove();
+              Node z = new Node(x.freq + y.freq, x, y);  // @merge
+              z.age = age++;
+              Q.add(z);
+          }
+          return Q.element();  // @done
+      }
+
+      static void codewords(Node x, String path, Map<String, String> out) {
+          if (x.left == null) {
+              out.put(x.symbol, path);  // @code
+              return;
+          }
+          codewords(x.left, path + "0", out);
+          codewords(x.right, path + "1", out);
+      }
+    `,
+    javascript: `
+      // Leaves arrive in input order. Each node stores its frequency and creation order.
+      function huffman(leaves) {
+          const order = (a, b) => {
+              if (a.freq === b.freq) {
+                  return a.age - b.age;
+              }
+              return a.freq - b.freq;
+          };
+          const Q = [];
+          let age = 0;
+          for (const leaf of leaves) {
+              leaf.age = age++;
+              Q.push(leaf);
+          }
+          while (Q.length > 1) {
+              Q.sort(order);
+              const x = Q.shift();  // @extract
+              const y = Q.shift();
+              const z = new Node(x.freq + y.freq, x, y);  // @merge
+              z.age = age++;
+              Q.push(z);
+          }
+          return Q[0];  // @done
+      }
+
+      function codewords(x, path, out) {
+          if (x.left === null) {
+              out.set(x.symbol, path);  // @code
+              return;
+          }
+          codewords(x.left, path + "0", out);
+          codewords(x.right, path + "1", out);
+      }
+    `,
   },
   run({ frequencies }, trace) {
     const n = frequencies.length;

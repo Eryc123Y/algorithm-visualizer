@@ -653,9 +653,10 @@ for (const locale of ['en', 'zh'] as const) {
     ['bubble-sort', '1', 'a[j] < a[j - 1]'],
     ['reverse-linked-list', '14', 'return prev'],
     ['bst.search', '4', 'return node'],
+    ['treap.search', '3', 'return x'],
   ] as const) {
     const sorting = algorithm === 'bubble-sort';
-    const input = algorithm === 'bst.search' ? '' : ' input="4 2 3 1"';
+    const input = algorithm.endsWith('.search') ? '' : ' input="4 2 3 1"';
     test(
       'follows the same ' +
         algorithm +

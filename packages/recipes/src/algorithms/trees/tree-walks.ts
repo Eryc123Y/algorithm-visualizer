@@ -81,6 +81,36 @@ function code(order: Order) {
       '    if x is not None:  # @enter',
       ...body((side) => `${order}(x.${side})`, 'print(x.key)  # @visit'),
     ].join('\n'),
+    cpp: [
+      `void ${order}(Node* x) {`,
+      '    if (x != nullptr) {  // @enter',
+      ...body(
+        (side) => `${order}(x->${side});`,
+        'cout << x->key << endl;  // @visit',
+      ),
+      '    }',
+      '}',
+    ].join('\n'),
+    java: [
+      `static void ${order}(Node x) {`,
+      '    if (x != null) {  // @enter',
+      ...body(
+        (side) => `${order}(x.${side});`,
+        'System.out.println(x.key);  // @visit',
+      ),
+      '    }',
+      '}',
+    ].join('\n'),
+    javascript: [
+      `function ${order}(x) {`,
+      '    if (x !== null) {  // @enter',
+      ...body(
+        (side) => `${order}(x.${side});`,
+        'console.log(x.key);  // @visit',
+      ),
+      '    }',
+      '}',
+    ].join('\n'),
   };
 }
 

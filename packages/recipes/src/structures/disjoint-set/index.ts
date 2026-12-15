@@ -95,6 +95,78 @@ const CODE = listing('sets', {
             if rank[a] == rank[b]:
                 rank[b] += 1  # @rank
   `,
+  cpp: `
+    int findSet(int x) {
+        if (parent[x] != x) {  // @up
+            parent[x] = findSet(parent[x]);  // @compress
+        }
+        return parent[x];  // @root
+    }
+
+    void unite(int x, int y) {
+        int a = findSet(x);  // @find-x
+        int b = findSet(y);  // @find-y
+        if (a == b) {
+            return;  // @same
+        }
+        if (ranks[a] > ranks[b]) {
+            parent[b] = a;  // @hang-b
+        } else {
+            parent[a] = b;  // @hang-a
+            if (ranks[a] == ranks[b]) {
+                ranks[b]++;  // @rank
+            }
+        }
+    }
+  `,
+  java: `
+    static int findSet(int x) {
+        if (parent[x] != x) {  // @up
+            parent[x] = findSet(parent[x]);  // @compress
+        }
+        return parent[x];  // @root
+    }
+
+    static void unite(int x, int y) {
+        int a = findSet(x);  // @find-x
+        int b = findSet(y);  // @find-y
+        if (a == b) {
+            return;  // @same
+        }
+        if (ranks[a] > ranks[b]) {
+            parent[b] = a;  // @hang-b
+        } else {
+            parent[a] = b;  // @hang-a
+            if (ranks[a] == ranks[b]) {
+                ranks[b]++;  // @rank
+            }
+        }
+    }
+  `,
+  javascript: `
+    function findSet(x) {
+        if (parent[x] !== x) {  // @up
+            parent[x] = findSet(parent[x]);  // @compress
+        }
+        return parent[x];  // @root
+    }
+
+    function unite(x, y) {
+        const a = findSet(x);  // @find-x
+        const b = findSet(y);  // @find-y
+        if (a === b) {
+            return;  // @same
+        }
+        if (ranks[a] > ranks[b]) {
+            parent[b] = a;  // @hang-b
+        } else {
+            parent[a] = b;  // @hang-a
+            if (ranks[a] === ranks[b]) {
+                ranks[b]++;  // @rank
+            }
+        }
+    }
+  `,
 });
 
 interface Found {

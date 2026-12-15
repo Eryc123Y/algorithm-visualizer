@@ -107,6 +107,42 @@ const INSERT = listing('insert', {
             x = x.children[c]  # @follow
         x.is_word = True  # @mark
   `,
+  cpp: `
+    void insert(Node* root, const u32string& word) {
+        Node* x = root;  // @start
+        for (char32_t c : word) {
+            if (!x->children.count(c)) {
+                x->children[c] = new Node();  // @add
+            }
+            x = x->children[c];  // @follow
+        }
+        x->isWord = true;  // @mark
+    }
+  `,
+  java: `
+    static void insert(Node root, String word) {
+        Node x = root;  // @start
+        for (int c : word.codePoints().toArray()) {
+            if (!x.children.containsKey(c)) {
+                x.children.put(c, new Node());  // @add
+            }
+            x = x.children.get(c);  // @follow
+        }
+        x.isWord = true;  // @mark
+    }
+  `,
+  javascript: `
+    function insert(root, word) {
+        let x = root;  // @start
+        for (const c of word) {
+            if (!x.children.has(c)) {
+                x.children.set(c, new Node());  // @add
+            }
+            x = x.children.get(c);  // @follow
+        }
+        x.isWord = true;  // @mark
+    }
+  `,
 });
 
 function insert(
@@ -195,6 +231,42 @@ const SEARCH = listing('search', {
                 return False  # @missing
             x = x.children[c]  # @follow
         return x.is_word  # @end
+  `,
+  cpp: `
+    bool search(Node* root, const u32string& word) {
+        Node* x = root;  // @start
+        for (char32_t c : word) {
+            if (!x->children.count(c)) {
+                return false;  // @missing
+            }
+            x = x->children[c];  // @follow
+        }
+        return x->isWord;  // @end
+    }
+  `,
+  java: `
+    static boolean search(Node root, String word) {
+        Node x = root;  // @start
+        for (int c : word.codePoints().toArray()) {
+            if (!x.children.containsKey(c)) {
+                return false;  // @missing
+            }
+            x = x.children.get(c);  // @follow
+        }
+        return x.isWord;  // @end
+    }
+  `,
+  javascript: `
+    function search(root, word) {
+        let x = root;  // @start
+        for (const c of word) {
+            if (!x.children.has(c)) {
+                return false;  // @missing
+            }
+            x = x.children.get(c);  // @follow
+        }
+        return x.isWord;  // @end
+    }
   `,
 });
 

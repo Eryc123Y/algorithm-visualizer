@@ -147,6 +147,88 @@ export const greedySetCover = defineAlgorithm({
               chosen.append(s)
           return chosen  # @done
     `,
+    cpp: `
+      // Traverse the family in input order. Each subset has a name and a set of members.
+      vector<string> greedySetCover(const set<string>& x, const vector<Subset>& family) {
+          auto left = x;  // @start
+          vector<string> chosen;
+          while (!left.empty()) {
+              const Subset* best = nullptr;
+              int gain = 0;
+              for (const auto& s : family) {
+                  int count = 0;
+                  for (const auto& e : s.members) {
+                      if (left.count(e)) {
+                          count++;
+                      }
+                  }
+                  if (count > gain) {
+                      best = &s;  // @pick
+                      gain = count;
+                  }
+              }
+              for (const auto& e : best->members) {
+                  left.erase(e);  // @cover
+              }
+              chosen.push_back(best->name);
+          }
+          return chosen;  // @done
+      }
+    `,
+    java: `
+      // Traverse the family in input order. Each subset has a name and a set of members.
+      static List<String> greedySetCover(Set<String> x, List<Subset> family) {
+          Set<String> left = new HashSet<>(x);  // @start
+          List<String> chosen = new ArrayList<>();
+          while (!left.isEmpty()) {
+              Subset best = null;
+              int gain = 0;
+              for (Subset s : family) {
+                  int count = 0;
+                  for (String e : s.members) {
+                      if (left.contains(e)) {
+                          count++;
+                      }
+                  }
+                  if (count > gain) {
+                      best = s;  // @pick
+                      gain = count;
+                  }
+              }
+              left.removeAll(best.members);  // @cover
+              chosen.add(best.name);
+          }
+          return chosen;  // @done
+      }
+    `,
+    javascript: `
+      // Traverse the family in input order. Each subset has a name and a set of members.
+      function greedySetCover(x, family) {
+          const left = new Set(x);  // @start
+          const chosen = [];
+          while (left.size > 0) {
+              let best = null;
+              let gain = 0;
+              for (const s of family) {
+                  let count = 0;
+                  for (const e of s.members) {
+                      if (left.has(e)) {
+                          count++;
+                      }
+                  }
+                  if (count > gain) {
+                      best = s;  // @pick
+                      gain = count;
+                  }
+              }
+              for (const e of best.members) {
+                  left.delete(e);  // @cover
+              }
+              chosen.push(best.name);
+          }
+          return chosen;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const sets = input.subsets;

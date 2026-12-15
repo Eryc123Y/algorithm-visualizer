@@ -82,6 +82,45 @@ export const activitySelection = defineAlgorithm({
                   k = m
           return a  # @done
     `,
+    cpp: `
+      vector<int> selectActivities(const vector<int>& s, const vector<int>& f) {
+          vector<int> a{0};  // @first
+          int k = 0;
+          for (int m = 1; m < (int)s.size(); m++) {
+              if (s[m] >= f[k]) {  // @check
+                  a.push_back(m);
+                  k = m;
+              }
+          }
+          return a;  // @done
+      }
+    `,
+    java: `
+      static List<Integer> selectActivities(int[] s, int[] f) {
+          List<Integer> a = new ArrayList<>(List.of(0));  // @first
+          int k = 0;
+          for (int m = 1; m < s.length; m++) {
+              if (s[m] >= f[k]) {  // @check
+                  a.add(m);
+                  k = m;
+              }
+          }
+          return a;  // @done
+      }
+    `,
+    javascript: `
+      function selectActivities(s, f) {
+          const a = [0];  // @first
+          let k = 0;
+          for (let m = 1; m < s.length; m++) {
+              if (s[m] >= f[k]) {  // @check
+                  a.push(m);
+                  k = m;
+              }
+          }
+          return a;  // @done
+      }
+    `,
   },
   run({ activities }, trace) {
     // Sorted by finish time, ties by start, as GREEDY-ACTIVITY-SELECTOR
