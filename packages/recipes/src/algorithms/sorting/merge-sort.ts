@@ -66,6 +66,81 @@ export const mergeSort = defineAlgorithm({
                   a[k] = aux[j]  # @take-right
                   j += 1
     `,
+    cpp: `
+      void merge(vector<double>& a, vector<double>& aux, int p, int q, int r) {
+          for (int k = p; k <= r; k++) {
+              aux[k] = a[k];  // @copy
+          }
+          int i = p, j = q + 1;
+          for (int k = p; k <= r; k++) {  // @merged
+              if (j > r || (i <= q && aux[i] <= aux[j])) {
+                  a[k] = aux[i++];  // @take-left
+              } else {
+                  a[k] = aux[j++];  // @take-right
+              }
+          }
+      }
+
+      void mergeSort(vector<double>& a, vector<double>& aux, int p, int r) {
+          if (p >= r) {
+              return;  // @single
+          }
+          int q = p + (r - p) / 2;  // @split
+          mergeSort(a, aux, p, q);
+          mergeSort(a, aux, q + 1, r);
+          merge(a, aux, p, q, r);
+      }
+    `,
+    java: `
+      static void merge(double[] a, double[] aux, int p, int q, int r) {
+          for (int k = p; k <= r; k++) {
+              aux[k] = a[k];  // @copy
+          }
+          int i = p, j = q + 1;
+          for (int k = p; k <= r; k++) {  // @merged
+              if (j > r || (i <= q && aux[i] <= aux[j])) {
+                  a[k] = aux[i++];  // @take-left
+              } else {
+                  a[k] = aux[j++];  // @take-right
+              }
+          }
+      }
+
+      static void mergeSort(double[] a, double[] aux, int p, int r) {
+          if (p >= r) {
+              return;  // @single
+          }
+          int q = p + (r - p) / 2;  // @split
+          mergeSort(a, aux, p, q);
+          mergeSort(a, aux, q + 1, r);
+          merge(a, aux, p, q, r);
+      }
+    `,
+    javascript: `
+      function merge(a, aux, p, q, r) {
+          for (let k = p; k <= r; k++) {
+              aux[k] = a[k];  // @copy
+          }
+          let i = p, j = q + 1;
+          for (let k = p; k <= r; k++) {  // @merged
+              if (j > r || (i <= q && aux[i] <= aux[j])) {
+                  a[k] = aux[i++];  // @take-left
+              } else {
+                  a[k] = aux[j++];  // @take-right
+              }
+          }
+      }
+
+      function mergeSort(a, aux, p, r) {
+          if (p >= r) {
+              return;  // @single
+          }
+          const q = p + Math.floor((r - p) / 2);  // @split
+          mergeSort(a, aux, p, q);
+          mergeSort(a, aux, q + 1, r);
+          merge(a, aux, p, q, r);
+      }
+    `,
   },
   run({ values }, outer) {
     const a = [...values];

@@ -2,7 +2,7 @@
  * Checks a document the way a player would load it, and reports what an
  * author needs to fix or improve.
  */
-import { isCodeLine, type Trace } from '@algomotion/core';
+import { highlightCode, hasCode, type Trace } from '@algomotion/core';
 import {
   formatErrors,
   formatPath,
@@ -122,12 +122,9 @@ function codeWarnings({ steps, source, sources }: Visualization): Diagnostic[] {
       },
     ];
   return sources.flatMap(({ language, code, anchors }, k) => {
-    const lines = code.split('\n');
+    const lines = highlightCode(code, language);
     return Object.entries(anchors)
-      .filter(
-        ([name, line]) =>
-          used.has(name) && !isCodeLine(lines[line - 1] ?? '', language),
-      )
+      .filter(([name, line]) => used.has(name) && !hasCode(lines[line - 1]))
       .map(([name, line]) => ({
         code: 'ANCHOR_NOT_ON_CODE',
         path: formatPath(['sources', k, 'anchors', name]),

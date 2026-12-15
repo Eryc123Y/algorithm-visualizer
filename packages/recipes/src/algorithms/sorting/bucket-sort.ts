@@ -69,6 +69,95 @@ export const bucketSort = defineAlgorithm({
                   i -= 1
               chain[i + 1] = key
     `,
+    cpp: `
+      void insertionSort(vector<double>& chain) {
+          for (int j = 1; j < static_cast<int>(chain.size()); j++) {
+              double key = chain[j];
+              int i = j - 1;
+              while (i >= 0 && chain[i] > key) {
+                  chain[i + 1] = chain[i];
+                  i--;
+              }
+              chain[i + 1] = key;
+          }
+      }
+
+      vector<double> bucketSort(const vector<double>& a) {
+          int n = static_cast<int>(a.size());
+          vector<vector<double>> b(n);
+          for (int i = 0; i < n; i++) {
+              b[static_cast<int>(n * a[i])].push_back(a[i]);  // @bucket
+          }
+          for (int k = 0; k < n; k++) {
+              insertionSort(b[k]);  // @sort
+          }
+          vector<double> result;
+          for (const auto& chain : b) {  // @concat
+              result.insert(result.end(), chain.begin(), chain.end());
+          }
+          return result;
+      }
+    `,
+    java: `
+      static void insertionSort(List<Double> chain) {
+          for (int j = 1; j < chain.size(); j++) {
+              double key = chain.get(j);
+              int i = j - 1;
+              while (i >= 0 && chain.get(i) > key) {
+                  chain.set(i + 1, chain.get(i));
+                  i--;
+              }
+              chain.set(i + 1, key);
+          }
+      }
+
+      static double[] bucketSort(double[] a) {
+          int n = a.length;
+          List<List<Double>> b = new ArrayList<>();
+          for (int i = 0; i < n; i++) {
+              b.add(new ArrayList<>());
+          }
+          for (int i = 0; i < n; i++) {
+              b.get((int) (n * a[i])).add(a[i]);  // @bucket
+          }
+          for (int k = 0; k < n; k++) {
+              insertionSort(b.get(k));  // @sort
+          }
+          double[] result = new double[n];
+          int pos = 0;
+          for (List<Double> chain : b) {  // @concat
+              for (double x : chain) {
+                  result[pos++] = x;
+              }
+          }
+          return result;
+      }
+    `,
+    javascript: `
+      function insertionSort(chain) {
+          for (let j = 1; j < chain.length; j++) {
+              const key = chain[j];
+              let i = j - 1;
+              while (i >= 0 && chain[i] > key) {
+                  chain[i + 1] = chain[i];
+                  i--;
+              }
+              chain[i + 1] = key;
+          }
+      }
+
+      function bucketSort(a) {
+          const n = a.length;
+          const b = Array.from({ length: n }, () => []);
+          for (let i = 0; i < n; i++) {
+              b[Math.floor(n * a[i])].push(a[i]);  // @bucket
+          }
+          for (let k = 0; k < n; k++) {
+              insertionSort(b[k]);  // @sort
+          }
+          return b.flat();  // @concat
+      }
+    `,
   },
   run({ values }, trace) {
     const n = values.length;

@@ -63,6 +63,57 @@ export const countingSort = defineAlgorithm({
               b[c[a[j]]] = a[j]
           return b  # @sorted
     `,
+    cpp: `
+      vector<int> countingSort(const vector<int>& a, int k) {
+          int n = static_cast<int>(a.size());
+          vector<int> b(n), c(k + 1);
+          for (int j = 0; j < n; j++) {
+              c[a[j]]++;  // @count
+          }
+          for (int v = 1; v < k + 1; v++) {
+              c[v] += c[v - 1];  // @sum
+          }
+          for (int j = n - 1; j >= 0; j--) {
+              c[a[j]]--;  // @place
+              b[c[a[j]]] = a[j];
+          }
+          return b;  // @sorted
+      }
+    `,
+    java: `
+      static int[] countingSort(int[] a, int k) {
+          int n = a.length;
+          int[] b = new int[n], c = new int[k + 1];
+          for (int j = 0; j < n; j++) {
+              c[a[j]]++;  // @count
+          }
+          for (int v = 1; v < k + 1; v++) {
+              c[v] += c[v - 1];  // @sum
+          }
+          for (int j = n - 1; j >= 0; j--) {
+              c[a[j]]--;  // @place
+              b[c[a[j]]] = a[j];
+          }
+          return b;  // @sorted
+      }
+    `,
+    javascript: `
+      function countingSort(a, k) {
+          const n = a.length;
+          const b = new Array(n), c = new Array(k + 1).fill(0);
+          for (let j = 0; j < n; j++) {
+              c[a[j]]++;  // @count
+          }
+          for (let v = 1; v < k + 1; v++) {
+              c[v] += c[v - 1];  // @sum
+          }
+          for (let j = n - 1; j >= 0; j--) {
+              c[a[j]]--;  // @place
+              b[c[a[j]]] = a[j];
+          }
+          return b;  // @sorted
+      }
+    `,
   },
   run({ values }, trace) {
     const n = values.length;

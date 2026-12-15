@@ -27,6 +27,7 @@ import {
   joinListings,
   snippetOf,
   type Language,
+  type Code,
   type Listing,
   type Snippet,
 } from './snippet.ts';
@@ -277,11 +278,15 @@ function runCalls<S, From, K extends StructureKindName>(
 }
 
 /** The joined code of `listings` as snippets, one per language. */
-function joinedCode(
-  listings: readonly Listing[],
-): Readonly<Record<Language, Snippet>> {
-  const [pseudocode, python] = joinListings(listings).sources.map(snippetOf);
-  return { pseudocode: pseudocode!, python: python! };
+function joinedCode(listings: readonly Listing[]): Code<Snippet> {
+  const snippets: Partial<Record<Language, Snippet>> = {};
+  for (const source of joinListings(listings).sources) {
+    const s = snippetOf(source);
+    snippets[s.language] = s;
+  }
+  const { pseudocode, python } = snippets;
+  if (!pseudocode || !python) throw new Error('Missing base languages');
+  return { ...snippets, pseudocode, python };
 }
 
 /** The modules of a structure: one per operation, and the sequence. */

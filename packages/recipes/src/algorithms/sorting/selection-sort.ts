@@ -36,6 +36,50 @@ export const selectionSort = defineAlgorithm({
                       smallest = j  # @smaller
               a[i], a[smallest] = a[smallest], a[i]  # @swap
     `,
+    cpp: `
+      void selectionSort(vector<double>& a) {
+          int n = static_cast<int>(a.size());
+          for (int i = 0; i < n - 1; i++) {  // @sorted
+              int smallest = i;  // @start
+              for (int j = i + 1; j < n; j++) {
+                  if (a[j] < a[smallest]) {  // @compare
+                      smallest = j;  // @smaller
+                  }
+              }
+              swap(a[i], a[smallest]);  // @swap
+          }
+      }
+    `,
+    java: `
+      static void selectionSort(double[] a) {
+          int n = a.length;
+          for (int i = 0; i < n - 1; i++) {  // @sorted
+              int smallest = i;  // @start
+              for (int j = i + 1; j < n; j++) {
+                  if (a[j] < a[smallest]) {  // @compare
+                      smallest = j;  // @smaller
+                  }
+              }
+              double temp = a[i];  // @swap
+              a[i] = a[smallest];
+              a[smallest] = temp;
+          }
+      }
+    `,
+    javascript: `
+      function selectionSort(a) {
+          const n = a.length;
+          for (let i = 0; i < n - 1; i++) {  // @sorted
+              let smallest = i;  // @start
+              for (let j = i + 1; j < n; j++) {
+                  if (a[j] < a[smallest]) {  // @compare
+                      smallest = j;  // @smaller
+                  }
+              }
+              [a[i], a[smallest]] = [a[smallest], a[i]];  // @swap
+          }
+      }
+    `,
   },
   run({ values }, trace) {
     const a = [...values];

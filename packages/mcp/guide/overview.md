@@ -114,6 +114,8 @@ A selector names frames, in `algomotion_inspect`, `algomotion_render` and `algom
 
 ## Code in two languages
 
+Every registry module, including dotted operations, offers pseudocode and Python. All 10 sorting modules also offer C++, Java and JavaScript. The example below uses two listings.
+
 Readers choose between pseudocode and Python in the player, which keeps the frame when they switch. To offer both, give `sources` instead of `source`: a list of `{ "language", "code", "anchors" }`, one per language.
 
 - Give `"pseudocode"` first, then `"python"`. Write the pseudocode in the conventions of CLRS, in your own words: `for i = 0 to n - 1` (and `downto`), `while`, `repeat … until`, `if`, `elseif`, `else`, `return`, `error "…"`; `=` assigns and `==` compares; `and`, `or`, `not`; `NIL`, `TRUE` and `FALSE`; procedure names in capitals joined by hyphens, such as `LINEAR-SEARCH`; `//` comments; indentation for blocks.

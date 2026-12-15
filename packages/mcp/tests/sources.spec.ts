@@ -43,6 +43,24 @@ const warnings = (input: unknown) => {
 };
 
 describe('validate with sources', () => {
+  it('checks anchors inside block comments in context', () => {
+    expect(
+      warnings(
+        doc(
+          [compare, swap],
+          [
+            {
+              language: 'cpp',
+              code: '/*\ncompare\n*/ swap();',
+              anchors: { compare: 2, swap: 3 },
+            },
+          ],
+        ),
+      ),
+    ).toMatchObject([
+      { code: 'ANCHOR_NOT_ON_CODE', path: '$.sources[0].anchors.compare' },
+    ]);
+  });
   it('warns nothing about a document whose steps point at code lines', () => {
     expect(warnings(doc([compare, swap]))).toEqual([]);
   });

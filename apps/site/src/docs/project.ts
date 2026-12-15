@@ -413,7 +413,7 @@ ${setup === undefined || setup.type !== 'code' ? '' : `<pre tabindex="0"><code>$
 <ul>
 <li>kebab-case 的 <code>id</code>、<code>title</code>、<code>topic</code>，以及一句话的 <code>summary</code>；</li>
 <li>用 Zod 写的 <code>input</code> schema和若干 <code>examples</code>，第一个示例是菜单里的默认值，也是不给输入时运行的那个。列表、图和操作序列通过 <code>listField</code>、<code>Graph</code> 和 <code>defineStructure</code> 支持对应的记法；</li>
-<li>伪代码（CLRS 的约定，下标从 0 开始，用自己的话写）和 Python 两种 <code>code</code>，在步骤指向的行上加 <code>// @name</code> 和 <code># @name</code> 标记；</li>
+<li>伪代码（CLRS 的约定，下标从 0 开始，用自己的话写）、Python、C++、Java 和 JavaScript 五种 <code>code</code>，同一步骤使用相同的标记。Python 用 <code># @name</code>，其余用 <code>// @name</code>。每层缩进四个空格，每行显示不超过 120 个字符；</li>
 <li><code>run(input, trace)</code>：用 <code>trace.add</code> 声明结构，每一步以 <code>trace.step(anchor, narration)</code> 开始。解说要说出具体的值，不要描述某种语言的语法。模块画不了的输入，抛出 <code>RangeError</code>。</li>
 </ul>
 数据结构放在 <code>packages/recipes/src/structures/&lt;name&gt;/</code>，用 <code>defineStructure</code> 定义。</li>

@@ -247,3 +247,35 @@ describe('<algo-player> code languages (ADR 0017)', () => {
     ).toEqual(['ORT', 'WO']);
   });
 });
+
+it('keeps the selected option in sync across missing, aliased and reordered choices', async () => {
+  const extra = ['cpp', 'java', 'javascript'].map((language) => ({
+    language,
+    code: 'if (x) {\n    swap();\n}',
+    anchors: { compare: 1, swap: 2 },
+  }));
+  const all = [...sources, ...extra];
+  const el = await mount((e) => {
+    e.visualization = { ...doc, sources: all };
+  });
+  choose(el, 'javascript');
+  for (const [list, expected] of [
+    [sources, 'pseudocode'],
+    [all, 'javascript'],
+    [
+      all
+        .toReversed()
+        .map((s) =>
+          s.language === 'javascript' ? { ...s, language: 'js' } : s,
+        ),
+      'js',
+    ],
+    [all, 'javascript'],
+  ] as const) {
+    el.visualization = { ...doc, sources: list };
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(el.currentLanguage).toBe(expected);
+    expect(menu(el)!.value).toBe(expected);
+  }
+});

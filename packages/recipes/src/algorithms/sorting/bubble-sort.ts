@@ -33,6 +33,44 @@ export const bubbleSort = defineAlgorithm({
                   if a[j] < a[j - 1]:  # @compare
                       a[j], a[j - 1] = a[j - 1], a[j]  # @swap
     `,
+    cpp: `
+      void bubbleSort(vector<double>& a) {
+          int n = static_cast<int>(a.size());
+          for (int i = 0; i < n - 1; i++) {  // @sorted
+              for (int j = n - 1; j > i; j--) {  // @in-place
+                  if (a[j] < a[j - 1]) {  // @compare
+                      swap(a[j], a[j - 1]);  // @swap
+                  }
+              }
+          }
+      }
+    `,
+    java: `
+      static void bubbleSort(double[] a) {
+          int n = a.length;
+          for (int i = 0; i < n - 1; i++) {  // @sorted
+              for (int j = n - 1; j > i; j--) {  // @in-place
+                  if (a[j] < a[j - 1]) {  // @compare
+                      double temp = a[j];  // @swap
+                      a[j] = a[j - 1];
+                      a[j - 1] = temp;
+                  }
+              }
+          }
+      }
+    `,
+    javascript: `
+      function bubbleSort(a) {
+          const n = a.length;
+          for (let i = 0; i < n - 1; i++) {  // @sorted
+              for (let j = n - 1; j > i; j--) {  // @in-place
+                  if (a[j] < a[j - 1]) {  // @compare
+                      [a[j], a[j - 1]] = [a[j - 1], a[j]];  // @swap
+                  }
+              }
+          }
+      }
+    `,
   },
   run({ values }, trace) {
     const a = [...values];

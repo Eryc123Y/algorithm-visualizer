@@ -647,3 +647,106 @@ test.describe('an algorithm and its input (ADR 0032)', () => {
     expect(asked.value).toBe(false);
   });
 });
+
+for (const locale of ['en', 'zh'] as const) {
+  test(
+    'follows the same sorting anchor in five languages in ' + locale,
+    async ({ page }) => {
+      const zh = locale === 'zh';
+      await open(
+        page,
+        '<algo-player id="p" algorithm="bubble-sort" input="4 2 3 1" frame="1" lang="' +
+          locale +
+          '"></algo-player>',
+      );
+      const player = page.locator('#p');
+      const menu = player.getByRole('combobox', {
+        name: zh ? '代码语言' : 'Code language',
+      });
+      const names = [
+        zh ? '伪代码' : 'Pseudocode',
+        'Python',
+        'C++',
+        'Java',
+        'JavaScript',
+      ];
+      await expect(menu.locator('option')).toHaveText(names);
+      const ids = ['pseudocode', 'python', 'cpp', 'java', 'javascript'];
+      await expect(
+        menu
+          .locator('option')
+          .evaluateAll((options) =>
+            options.map((o) => o.getAttribute('value')),
+          ),
+      ).resolves.toEqual(ids);
+      const narration = await player.locator('.narration').innerText();
+      for (const [i, id] of ids.entries()) {
+        await menu.selectOption(id);
+        await expect(menu).toHaveValue(id);
+        await expect(
+          player.getByRole('region', {
+            name: (zh ? '源代码：' : 'Source code, ') + names[i]!,
+          }),
+        ).toBeVisible();
+        await expect(player.locator('.narration')).toHaveText(narration);
+        await expect(player.locator('.line.current .tok-keyword')).toHaveText(
+          'if',
+        );
+        await expect(player.locator('.line.current')).toContainText(
+          'a[j] < a[j - 1]',
+        );
+        await expect(player.locator('.line.current .tok-number')).toHaveText(
+          '1',
+        );
+        await expect(player).toHaveJSProperty('currentLanguage', id);
+        await expect(player).toHaveAttribute('frame', '1');
+      }
+      await player
+        .getByRole('button', { name: zh ? '下一步' : 'Next step' })
+        .click();
+      await expect(player.locator('.line.current')).toContainText(
+        '[a[j], a[j - 1]]',
+      );
+    },
+  );
+}
+
+test('keeps the menu in sync when source lists change with storage denied', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+  });
+  await open(
+    page,
+    inline(sort, 'language="c++"') + inline(sort).replace('id="p"', 'id="q"'),
+  );
+  const player = page.locator('#p');
+  const menu = player.locator('select.languages');
+  await expect(menu).toHaveValue('cpp');
+  await menu.selectOption('javascript');
+  await expect(page.locator('#q select.languages')).toHaveValue('javascript');
+  const aliases = {
+    ...sort,
+    sources: [...sort.sources!]
+      .reverse()
+      .map((s) => (s.language === 'javascript' ? { ...s, language: 'js' } : s)),
+  };
+  for (const [doc, language] of [
+    [graph, 'pseudocode'],
+    [sort, 'javascript'],
+    [aliases, 'js'],
+    [sort, 'javascript'],
+  ] as const) {
+    const visualization: unknown = doc;
+    await player.evaluate((el, document) => {
+      (el as AlgoPlayer).visualization = document;
+    }, visualization);
+    await expect(player).toHaveJSProperty('currentLanguage', language);
+    await expect(menu).toHaveValue(language);
+  }
+});

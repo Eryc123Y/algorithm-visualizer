@@ -159,9 +159,9 @@ describe('bst', () => {
       s.meta?.narration?.startsWith('Copy'),
     )!;
     expect(copy.meta!.narration).toBe('Copy 4 into the node.');
-    for (const language of ['pseudocode', 'python'])
+    for (const { language } of document.sources!)
       expect(codeAt(document, copy.meta!.at, language)).toContain(
-        'node.key = succ.key',
+        language === 'cpp' ? 'node->key = succ->key' : 'node.key = succ.key',
       );
   });
 
@@ -174,7 +174,9 @@ describe('bst', () => {
         { op: 'search', key: 5 },
       ],
     });
-    const [pseudocode, python] = document.sources!.map((s) => s.code);
+    const { pseudocode, python } = Object.fromEntries(
+      document.sources!.map((s) => [s.language, s.code]),
+    );
     expect(python!.match(/^def search/gm)).toHaveLength(1);
     expect(python!.match(/^def insert/gm)).toHaveLength(1);
     expect(python).not.toContain('def delete');
@@ -187,7 +189,7 @@ describe('bst', () => {
     // Anchors carry the operation's name, as several are joined.
     expect(document.steps.map((s) => s.meta?.at)).toContain('insert-go');
     for (const step of document.steps)
-      for (const language of ['pseudocode', 'python'])
+      for (const { language } of document.sources!)
         expect(codeAt(document, step.meta?.at, language)).toBeDefined();
   });
 
