@@ -51,6 +51,7 @@ Each file records one architectural decision: the context, what we decided, and 
 | [0045](0045-chinese-in-the-product.md)              | Chinese in the product: a document is in one language, recipes write both  | Accepted                            |
 | [0046](0046-b-plus-tree.md)                         | B+ trees extend `btree` in protocol 1.1: leaf links, copied separators     | Accepted                            |
 | [0047](0047-skip-list-kind.md)                      | Skip lists get a kind of their own, `skipList`, in protocol 1.2            | Accepted                            |
+| [0048](0048-more-languages.md)                      | Recipes add C++, Java and JavaScript                                       | Accepted                            |
 
 The project was called algoviz until ADR 0044, so the records before it use that name.
 
