@@ -144,6 +144,171 @@ const INSERT = listing('insert', {
         y.h = 1 + max(height(y.left), height(y.right))
         return y
   `,
+  cpp: `
+    int height(Node* x) {
+        return x == nullptr ? 0 : x->h;
+    }
+
+    Node* rotateLeft(Node* x) {
+        Node* y = x->right;
+        x->right = y->left;
+        y->left = x;
+        x->h = 1 + max(height(x->left), height(x->right));
+        y->h = 1 + max(height(y->left), height(y->right));
+        return y;
+    }
+
+    Node* rotateRight(Node* x) {
+        Node* y = x->left;
+        x->left = y->right;
+        y->right = x;
+        x->h = 1 + max(height(x->left), height(x->right));
+        y->h = 1 + max(height(y->left), height(y->right));
+        return y;
+    }
+
+    Node* balance(Node* x) {
+        if (height(x->left) > height(x->right) + 1) {
+            if (height(x->left->left) < height(x->left->right)) {
+                x->left = rotateLeft(x->left); // @left-right
+            }
+            return rotateRight(x); // @rotate-right
+        }
+        if (height(x->right) > height(x->left) + 1) {
+            if (height(x->right->right) < height(x->right->left)) {
+                x->right = rotateRight(x->right); // @right-left
+            }
+            return rotateLeft(x); // @rotate-left
+        }
+        return x;
+    }
+
+    Node* insert(Node* x, double key) {
+        if (x == nullptr) {
+            return new Node(key); // h = 1 // @new
+        }
+        if (key == x->key) {
+            return x; // @present
+        }
+        if (key < x->key) { // @go
+            x->left = insert(x->left, key);
+        } else {
+            x->right = insert(x->right, key);
+        }
+        x->h = 1 + max(height(x->left), height(x->right)); // @height
+        return balance(x);
+    }
+  `,
+  java: `
+    static int height(Node x) {
+        return x == null ? 0 : x.h;
+    }
+
+    static Node rotateLeft(Node x) {
+        Node y = x.right;
+        x.right = y.left;
+        y.left = x;
+        x.h = 1 + Math.max(height(x.left), height(x.right));
+        y.h = 1 + Math.max(height(y.left), height(y.right));
+        return y;
+    }
+
+    static Node rotateRight(Node x) {
+        Node y = x.left;
+        x.left = y.right;
+        y.right = x;
+        x.h = 1 + Math.max(height(x.left), height(x.right));
+        y.h = 1 + Math.max(height(y.left), height(y.right));
+        return y;
+    }
+
+    static Node balance(Node x) {
+        if (height(x.left) > height(x.right) + 1) {
+            if (height(x.left.left) < height(x.left.right)) {
+                x.left = rotateLeft(x.left); // @left-right
+            }
+            return rotateRight(x); // @rotate-right
+        }
+        if (height(x.right) > height(x.left) + 1) {
+            if (height(x.right.right) < height(x.right.left)) {
+                x.right = rotateRight(x.right); // @right-left
+            }
+            return rotateLeft(x); // @rotate-left
+        }
+        return x;
+    }
+
+    static Node insert(Node x, double key) {
+        if (x == null) {
+            return new Node(key); // h = 1 // @new
+        }
+        if (key == x.key) {
+            return x; // @present
+        }
+        if (key < x.key) { // @go
+            x.left = insert(x.left, key);
+        } else {
+            x.right = insert(x.right, key);
+        }
+        x.h = 1 + Math.max(height(x.left), height(x.right)); // @height
+        return balance(x);
+    }
+  `,
+  javascript: `
+    function height(x) {
+        return x === null ? 0 : x.h;
+    }
+
+    function rotateLeft(x) {
+        const y = x.right;
+        x.right = y.left;
+        y.left = x;
+        x.h = 1 + Math.max(height(x.left), height(x.right));
+        y.h = 1 + Math.max(height(y.left), height(y.right));
+        return y;
+    }
+
+    function rotateRight(x) {
+        const y = x.left;
+        x.left = y.right;
+        y.right = x;
+        x.h = 1 + Math.max(height(x.left), height(x.right));
+        y.h = 1 + Math.max(height(y.left), height(y.right));
+        return y;
+    }
+
+    function balance(x) {
+        if (height(x.left) > height(x.right) + 1) {
+            if (height(x.left.left) < height(x.left.right)) {
+                x.left = rotateLeft(x.left); // @left-right
+            }
+            return rotateRight(x); // @rotate-right
+        }
+        if (height(x.right) > height(x.left) + 1) {
+            if (height(x.right.right) < height(x.right.left)) {
+                x.right = rotateRight(x.right); // @right-left
+            }
+            return rotateLeft(x); // @rotate-left
+        }
+        return x;
+    }
+
+    function insert(x, key) {
+        if (x === null) {
+            return new Node(key); // h = 1 // @new
+        }
+        if (key === x.key) {
+            return x; // @present
+        }
+        if (key < x.key) { // @go
+            x.left = insert(x.left, key);
+        } else {
+            x.right = insert(x.right, key);
+        }
+        x.h = 1 + Math.max(height(x.left), height(x.right)); // @height
+        return balance(x);
+    }
+  `,
 });
 
 const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');

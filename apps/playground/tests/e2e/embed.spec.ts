@@ -649,9 +649,13 @@ test.describe('an algorithm and its input (ADR 0032)', () => {
 });
 
 for (const locale of ['en', 'zh'] as const) {
-  for (const algorithm of ['bubble-sort', 'reverse-linked-list']) {
+  for (const [algorithm, frame, line] of [
+    ['bubble-sort', '1', 'a[j] < a[j - 1]'],
+    ['reverse-linked-list', '14', 'return prev'],
+    ['bst.search', '4', 'return node'],
+  ] as const) {
     const sorting = algorithm === 'bubble-sort';
-    const frame = sorting ? '1' : '14';
+    const input = algorithm === 'bst.search' ? '' : ' input="4 2 3 1"';
     test(
       'follows the same ' +
         algorithm +
@@ -663,7 +667,9 @@ for (const locale of ['en', 'zh'] as const) {
           page,
           '<algo-player id="p" algorithm="' +
             algorithm +
-            '" input="4 2 3 1" frame="' +
+            '"' +
+            input +
+            ' frame="' +
             frame +
             '" lang="' +
             locale +
@@ -702,9 +708,7 @@ for (const locale of ['en', 'zh'] as const) {
           await expect(player.locator('.line.current .tok-keyword')).toHaveText(
             sorting ? 'if' : 'return',
           );
-          await expect(player.locator('.line.current')).toContainText(
-            sorting ? 'a[j] < a[j - 1]' : 'return prev',
-          );
+          await expect(player.locator('.line.current')).toContainText(line);
           if (sorting)
             await expect(
               player.locator('.line.current .tok-number'),

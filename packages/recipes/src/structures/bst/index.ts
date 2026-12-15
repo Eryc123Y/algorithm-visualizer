@@ -67,6 +67,39 @@ const SEARCH = listing('search', {
             node = node.left if key < node.key else node.right  # @go
         return None  # @missing
   `,
+  cpp: `
+    Node* search(Node* node, double key) {
+        while (node != nullptr) {
+            if (key == node->key) {
+                return node; // @found
+            }
+            node = key < node->key ? node->left : node->right; // @go
+        }
+        return nullptr; // @missing
+    }
+  `,
+  java: `
+    static Node search(Node node, double key) {
+        while (node != null) {
+            if (key == node.key) {
+                return node; // @found
+            }
+            node = key < node.key ? node.left : node.right; // @go
+        }
+        return null; // @missing
+    }
+  `,
+  javascript: `
+    function search(node, key) {
+        while (node !== null) {
+            if (key === node.key) {
+                return node; // @found
+            }
+            node = key < node.key ? node.left : node.right; // @go
+        }
+        return null; // @missing
+    }
+  `,
 });
 
 function search(
@@ -134,6 +167,75 @@ const INSERT = listing('insert', {
                     return root
                 node = node.right
   `,
+  cpp: `
+    Node* insert(Node* root, double key) {
+        if (root == nullptr) {
+            return new Node(key); // @root
+        }
+        Node* node = root;
+        while (true) {
+            if (key < node->key) { // @go
+                if (node->left == nullptr) {
+                    node->left = new Node(key); // @left
+                    return root;
+                }
+                node = node->left;
+            } else {
+                if (node->right == nullptr) {
+                    node->right = new Node(key); // @right
+                    return root;
+                }
+                node = node->right;
+            }
+        }
+    }
+  `,
+  java: `
+    static Node insert(Node root, double key) {
+        if (root == null) {
+            return new Node(key); // @root
+        }
+        Node node = root;
+        while (true) {
+            if (key < node.key) { // @go
+                if (node.left == null) {
+                    node.left = new Node(key); // @left
+                    return root;
+                }
+                node = node.left;
+            } else {
+                if (node.right == null) {
+                    node.right = new Node(key); // @right
+                    return root;
+                }
+                node = node.right;
+            }
+        }
+    }
+  `,
+  javascript: `
+    function insert(root, key) {
+        if (root === null) {
+            return new Node(key); // @root
+        }
+        let node = root;
+        while (true) {
+            if (key < node.key) { // @go
+                if (node.left === null) {
+                    node.left = new Node(key); // @left
+                    return root;
+                }
+                node = node.left;
+            } else {
+                if (node.right === null) {
+                    node.right = new Node(key); // @right
+                    return root;
+                }
+                node = node.right;
+            }
+        }
+    }
+  `,
 });
 
 function insert(
@@ -181,6 +283,7 @@ function insert(
 }
 
 const deleteCode = (by: 'successor' | 'predecessor') => {
+  const procedure = by === 'successor' ? 'bstDelete' : 'bstDeletePred';
   const [near, far, name] =
     by === 'successor' ? ['right', 'left', 'succ'] : ['left', 'right', 'pred'];
   return listing(by === 'successor' ? 'delete' : 'delete-by-predecessor', {
@@ -223,6 +326,78 @@ const deleteCode = (by: 'successor' | 'predecessor') => {
               node.key = ${name}.key  # @copy
               node.${near} = delete(node.${near}, ${name}.key)  # @remove
           return node
+    `,
+    cpp: `
+      Node* ${procedure}(Node* node, double key) {
+          if (node == nullptr) {
+              return nullptr; // @missing
+          }
+          if (key < node->key) {
+              node->left = ${procedure}(node->left, key); // @left
+          } else if (key > node->key) {
+              node->right = ${procedure}(node->right, key); // @right
+          } else if (node->left == nullptr) {
+              return node->right; // @no-left
+          } else if (node->right == nullptr) {
+              return node->left; // @no-right
+          } else {
+              Node* ${name} = node->${near}; // @replacement
+              while (${name}->${far} != nullptr) {
+                  ${name} = ${name}->${far};
+              }
+              node->key = ${name}->key; // @copy
+              node->${near} = ${procedure}(node->${near}, ${name}->key); // @remove
+          }
+          return node;
+      }
+    `,
+    java: `
+      static Node ${procedure}(Node node, double key) {
+          if (node == null) {
+              return null; // @missing
+          }
+          if (key < node.key) {
+              node.left = ${procedure}(node.left, key); // @left
+          } else if (key > node.key) {
+              node.right = ${procedure}(node.right, key); // @right
+          } else if (node.left == null) {
+              return node.right; // @no-left
+          } else if (node.right == null) {
+              return node.left; // @no-right
+          } else {
+              Node ${name} = node.${near}; // @replacement
+              while (${name}.${far} != null) {
+                  ${name} = ${name}.${far};
+              }
+              node.key = ${name}.key; // @copy
+              node.${near} = ${procedure}(node.${near}, ${name}.key); // @remove
+          }
+          return node;
+      }
+    `,
+    javascript: `
+      function ${procedure}(node, key) {
+          if (node === null) {
+              return null; // @missing
+          }
+          if (key < node.key) {
+              node.left = ${procedure}(node.left, key); // @left
+          } else if (key > node.key) {
+              node.right = ${procedure}(node.right, key); // @right
+          } else if (node.left === null) {
+              return node.right; // @no-left
+          } else if (node.right === null) {
+              return node.left; // @no-right
+          } else {
+              let ${name} = node.${near}; // @replacement
+              while (${name}.${far} !== null) {
+                  ${name} = ${name}.${far};
+              }
+              node.key = ${name}.key; // @copy
+              node.${near} = ${procedure}(node.${near}, ${name}.key); // @remove
+          }
+          return node;
+      }
     `,
   });
 };
