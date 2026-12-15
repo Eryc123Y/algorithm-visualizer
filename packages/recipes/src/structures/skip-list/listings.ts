@@ -33,6 +33,66 @@ export const SL_SEARCH = listing('search', {
             return True  # @found
         return False  # @missing
   `,
+  cpp: `
+    bool skipListSearch(SkipList& L, long long k) {
+        Node* x = L.head;
+        int i = L.level;
+        while (true) {
+            while (x->forward[i] != nullptr && x->forward[i]->key < k) {
+                x = x->forward[i]; // @forward
+            }
+            if (i == 0) {
+                break;
+            }
+            i--; // @down
+        }
+        x = x->forward[0];
+        if (x != nullptr && x->key == k) {
+            return true; // @found
+        }
+        return false; // @missing
+    }
+  `,
+  java: `
+    static boolean skipListSearch(SkipList L, long k) {
+        Node x = L.head;
+        int i = L.level;
+        while (true) {
+            while (x.forward[i] != null && x.forward[i].key < k) {
+                x = x.forward[i]; // @forward
+            }
+            if (i == 0) {
+                break;
+            }
+            i--; // @down
+        }
+        x = x.forward[0];
+        if (x != null && x.key == k) {
+            return true; // @found
+        }
+        return false; // @missing
+    }
+  `,
+  javascript: `
+    function skipListSearch(L, k) {
+        let x = L.head;
+        let i = L.level;
+        while (true) {
+            while (x.forward[i] !== null && x.forward[i].key < k) {
+                x = x.forward[i]; // @forward
+            }
+            if (i === 0) {
+                break;
+            }
+            i--; // @down
+        }
+        x = x.forward[0];
+        if (x !== null && x.key === k) {
+            return true; // @found
+        }
+        return false; // @missing
+    }
+  `,
 });
 
 export const SL_INSERT = listing('insert', {
@@ -93,6 +153,126 @@ export const SL_INSERT = listing('insert', {
         if lvl - 1 > L.level:
             L.level = lvl - 1
   `,
+  cpp: `
+    int randomLevel(SkipList& L) {
+        static mt19937 rng(random_device{}());
+        int lvl = 1;
+        while (lvl < L.maxLevel && bernoulli_distribution(0.5)(rng)) {
+            lvl++;
+        }
+        return lvl;
+    }
+
+    void skipListInsert(SkipList& L, long long k, int lvl = 0) {
+        if (lvl == 0) {
+            lvl = randomLevel(L);
+        }
+        vector<Node*> update(L.maxLevel, L.head);
+        Node* x = L.head;
+        int i = L.level;
+        while (true) {
+            while (x->forward[i] != nullptr && x->forward[i]->key < k) {
+                x = x->forward[i]; // @forward
+            }
+            update[i] = x;
+            if (i == 0) {
+                break;
+            }
+            i--; // @down
+        }
+        Node* nxt = x->forward[0];
+        if (nxt != nullptr && nxt->key == k) {
+            return; // @present
+        }
+        Node* node = new Node(k, lvl);
+        for (i = 0; i < lvl; i++) {
+            node->forward[i] = update[i]->forward[i];
+            update[i]->forward[i] = node; // @link
+        }
+        if (lvl - 1 > L.level) {
+            L.level = lvl - 1;
+        }
+    }
+  `,
+  java: `
+    static int randomLevel(SkipList L) {
+        int lvl = 1;
+        while (lvl < L.maxLevel && Math.random() < 0.5) {
+            lvl++;
+        }
+        return lvl;
+    }
+
+    static void skipListInsert(SkipList L, long k) {
+        skipListInsert(L, k, randomLevel(L));
+    }
+
+    static void skipListInsert(SkipList L, long k, int lvl) {
+        Node[] update = new Node[L.maxLevel];
+        Arrays.fill(update, L.head);
+        Node x = L.head;
+        int i = L.level;
+        while (true) {
+            while (x.forward[i] != null && x.forward[i].key < k) {
+                x = x.forward[i]; // @forward
+            }
+            update[i] = x;
+            if (i == 0) {
+                break;
+            }
+            i--; // @down
+        }
+        Node nxt = x.forward[0];
+        if (nxt != null && nxt.key == k) {
+            return; // @present
+        }
+        Node node = new Node(k, lvl);
+        for (i = 0; i < lvl; i++) {
+            node.forward[i] = update[i].forward[i];
+            update[i].forward[i] = node; // @link
+        }
+        if (lvl - 1 > L.level) {
+            L.level = lvl - 1;
+        }
+    }
+  `,
+  javascript: `
+    function randomLevel(L) {
+        let lvl = 1;
+        while (lvl < L.maxLevel && Math.random() < 0.5) {
+            lvl++;
+        }
+        return lvl;
+    }
+
+    function skipListInsert(L, k, lvl = randomLevel(L)) {
+        const update = new Array(L.maxLevel).fill(L.head);
+        let x = L.head;
+        let i = L.level;
+        while (true) {
+            while (x.forward[i] !== null && x.forward[i].key < k) {
+                x = x.forward[i]; // @forward
+            }
+            update[i] = x;
+            if (i === 0) {
+                break;
+            }
+            i--; // @down
+        }
+        const nxt = x.forward[0];
+        if (nxt !== null && nxt.key === k) {
+            return; // @present
+        }
+        const node = { key: k, forward: new Array(lvl).fill(null) };
+        for (i = 0; i < lvl; i++) {
+            node.forward[i] = update[i].forward[i];
+            update[i].forward[i] = node; // @link
+        }
+        if (lvl - 1 > L.level) {
+            L.level = lvl - 1;
+        }
+    }
+  `,
 });
 
 export const SL_DELETE = listing('delete', {
@@ -131,5 +311,88 @@ export const SL_DELETE = listing('delete', {
             update[i].forward[i] = target.forward[i]  # @unlink
         while L.level > 0 and L.head.forward[L.level] is None:
             L.level -= 1
+  `,
+  cpp: `
+    void skipListDelete(SkipList& L, long long k) {
+        vector<Node*> update(L.maxLevel, L.head);
+        Node* x = L.head;
+        int i = L.level;
+        while (true) {
+            while (x->forward[i] != nullptr && x->forward[i]->key < k) {
+                x = x->forward[i]; // @forward
+            }
+            update[i] = x;
+            if (i == 0) {
+                break;
+            }
+            i--; // @down
+        }
+        Node* target = x->forward[0];
+        if (target == nullptr || target->key != k) {
+            return; // @missing
+        }
+        for (i = 0; i < int(target->forward.size()); i++) {
+            update[i]->forward[i] = target->forward[i]; // @unlink
+        }
+        delete target;
+        while (L.level > 0 && L.head->forward[L.level] == nullptr) {
+            L.level--;
+        }
+    }
+  `,
+  java: `
+    static void skipListDelete(SkipList L, long k) {
+        Node[] update = new Node[L.maxLevel];
+        Arrays.fill(update, L.head);
+        Node x = L.head;
+        int i = L.level;
+        while (true) {
+            while (x.forward[i] != null && x.forward[i].key < k) {
+                x = x.forward[i]; // @forward
+            }
+            update[i] = x;
+            if (i == 0) {
+                break;
+            }
+            i--; // @down
+        }
+        Node target = x.forward[0];
+        if (target == null || target.key != k) {
+            return; // @missing
+        }
+        for (i = 0; i < target.forward.length; i++) {
+            update[i].forward[i] = target.forward[i]; // @unlink
+        }
+        while (L.level > 0 && L.head.forward[L.level] == null) {
+            L.level--;
+        }
+    }
+  `,
+  javascript: `
+    function skipListDelete(L, k) {
+        const update = new Array(L.maxLevel).fill(L.head);
+        let x = L.head;
+        let i = L.level;
+        while (true) {
+            while (x.forward[i] !== null && x.forward[i].key < k) {
+                x = x.forward[i]; // @forward
+            }
+            update[i] = x;
+            if (i === 0) {
+                break;
+            }
+            i--; // @down
+        }
+        const target = x.forward[0];
+        if (target === null || target.key !== k) {
+            return; // @missing
+        }
+        for (i = 0; i < target.forward.length; i++) {
+            update[i].forward[i] = target.forward[i]; // @unlink
+        }
+        while (L.level > 0 && L.head.forward[L.level] === null) {
+            L.level--;
+        }
+    }
   `,
 });

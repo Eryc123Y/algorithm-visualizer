@@ -70,6 +70,57 @@ export const binarySearch = defineAlgorithm({
                   hi = mid - 1  # @left
           return None  # @missing
     `,
+    cpp: `
+      optional<int> binarySearch(const vector<double>& a, double x) {
+          int lo = 0, hi = int(a.size()) - 1; // @start
+          while (lo <= hi) {
+              int mid = (lo + hi) / 2; // @mid
+              if (a[mid] == x) {
+                  return mid; // @found
+              }
+              if (a[mid] < x) {
+                  lo = mid + 1; // @right
+              } else {
+                  hi = mid - 1; // @left
+              }
+          }
+          return nullopt; // @missing
+      }
+    `,
+    java: `
+      static Integer binarySearch(double[] a, double x) {
+          int lo = 0, hi = a.length - 1; // @start
+          while (lo <= hi) {
+              int mid = (lo + hi) / 2; // @mid
+              if (a[mid] == x) {
+                  return mid; // @found
+              }
+              if (a[mid] < x) {
+                  lo = mid + 1; // @right
+              } else {
+                  hi = mid - 1; // @left
+              }
+          }
+          return null; // @missing
+      }
+    `,
+    javascript: `
+      function binarySearch(a, x) {
+          let lo = 0, hi = a.length - 1; // @start
+          while (lo <= hi) {
+              const mid = Math.floor((lo + hi) / 2); // @mid
+              if (a[mid] === x) {
+                  return mid; // @found
+              }
+              if (a[mid] < x) {
+                  lo = mid + 1; // @right
+              } else {
+                  hi = mid - 1; // @left
+              }
+          }
+          return null; // @missing
+      }
+    `,
   },
   run({ values, target }, trace) {
     checkSorted(values);

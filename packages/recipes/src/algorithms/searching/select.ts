@@ -97,6 +97,156 @@ export const select = defineAlgorithm({
           a[i + 1], a[r] = a[r], a[i + 1]  # @place
           return i + 1
     `,
+    cpp: `
+      int partition(vector<double>& a, int p, int r) {
+          double x = a[r]; // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) { // @compare
+                  i++;
+                  swap(a[i], a[j]); // @swap
+              }
+          }
+          swap(a[i + 1], a[r]); // @place
+          return i + 1;
+      }
+
+      double select(vector<double>& a, int p, int r, int i) {
+          if (i < 1 || i > r - p + 1) {
+              throw out_of_range("invalid rank");
+          }
+          if (r - p + 1 <= 5) {
+              sort(a.begin() + p, a.begin() + r + 1); // @small
+              return a[p + i - 1];
+          }
+          int n = (r - p + 5) / 5;
+          vector<double> medians(n);
+          vector<int> positions(n);
+          for (int h = 0; h < n; h++) {
+              int s = p + 5 * h;
+              int e = min(s + 4, r);
+              sort(a.begin() + s, a.begin() + e + 1);
+              positions[h] = (s + e) / 2;
+              medians[h] = a[positions[h]]; // @group
+          }
+          double x = select(medians, 0, n - 1, (n + 1) / 2); // @medians
+          int h = 0;
+          while (a[positions[h]] != x) {
+              h++;
+          }
+          int t = positions[h];
+          swap(a[t], a[r]); // @move
+          int q = partition(a, p, r);
+          int k = q - p + 1;
+          if (i == k) { // @rank
+              return a[q]; // @found
+          }
+          if (i < k) {
+              return select(a, p, q - 1, i);
+          }
+          return select(a, q + 1, r, i - k);
+      }
+    `,
+    java: `
+      static int partition(double[] a, int p, int r) {
+          double x = a[r]; // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) { // @compare
+                  i++;
+                  double tmp = a[i]; a[i] = a[j]; a[j] = tmp; // @swap
+              }
+          }
+          double tmp = a[i + 1]; a[i + 1] = a[r]; a[r] = tmp; // @place
+          return i + 1;
+      }
+
+      static double select(double[] a, int p, int r, int i) {
+          if (i < 1 || i > r - p + 1) {
+              throw new IllegalArgumentException("invalid rank");
+          }
+          if (r - p + 1 <= 5) {
+              Arrays.sort(a, p, r + 1); // @small
+              return a[p + i - 1];
+          }
+          int n = (r - p + 5) / 5;
+          double[] medians = new double[n];
+          int[] positions = new int[n];
+          for (int h = 0; h < n; h++) {
+              int s = p + 5 * h;
+              int e = Math.min(s + 4, r);
+              Arrays.sort(a, s, e + 1);
+              positions[h] = (s + e) / 2;
+              medians[h] = a[positions[h]]; // @group
+          }
+          double x = select(medians, 0, n - 1, (n + 1) / 2); // @medians
+          int h = 0;
+          while (a[positions[h]] != x) {
+              h++;
+          }
+          int t = positions[h];
+          double tmp = a[t]; a[t] = a[r]; a[r] = tmp; // @move
+          int q = partition(a, p, r);
+          int k = q - p + 1;
+          if (i == k) { // @rank
+              return a[q]; // @found
+          }
+          if (i < k) {
+              return select(a, p, q - 1, i);
+          }
+          return select(a, q + 1, r, i - k);
+      }
+    `,
+    javascript: `
+      function partition(a, p, r) {
+          const x = a[r]; // @pivot
+          let i = p - 1;
+          for (let j = p; j < r; j++) {
+              if (a[j] <= x) { // @compare
+                  i++;
+                  [a[i], a[j]] = [a[j], a[i]]; // @swap
+              }
+          }
+          [a[i + 1], a[r]] = [a[r], a[i + 1]]; // @place
+          return i + 1;
+      }
+
+      function select(a, p, r, i) {
+          if (i < 1 || i > r - p + 1) {
+              throw new RangeError("invalid rank");
+          }
+          if (r - p + 1 <= 5) {
+              a.splice(p, r - p + 1, ...a.slice(p, r + 1).sort((u, v) => u - v)); // @small
+              return a[p + i - 1];
+          }
+          const n = Math.ceil((r - p + 1) / 5);
+          const medians = [];
+          const positions = [];
+          for (let h = 0; h < n; h++) {
+              const s = p + 5 * h;
+              const e = Math.min(s + 4, r);
+              a.splice(s, e - s + 1, ...a.slice(s, e + 1).sort((u, v) => u - v));
+              positions[h] = Math.floor((s + e) / 2);
+              medians[h] = a[positions[h]]; // @group
+          }
+          const x = select(medians, 0, n - 1, Math.ceil(n / 2)); // @medians
+          let h = 0;
+          while (a[positions[h]] !== x) {
+              h++;
+          }
+          const t = positions[h];
+          [a[t], a[r]] = [a[r], a[t]]; // @move
+          const q = partition(a, p, r);
+          const k = q - p + 1;
+          if (i === k) { // @rank
+              return a[q]; // @found
+          }
+          if (i < k) {
+              return select(a, p, q - 1, i);
+          }
+          return select(a, q + 1, r, i - k);
+      }
+    `,
   },
   run({ values, i: rank }, outer) {
     const a = [...values];

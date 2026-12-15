@@ -53,6 +53,45 @@ export const reverseLinkedList = defineAlgorithm({
               prev, curr = curr, nxt  # @advance
           return prev  # @done
     `,
+    cpp: `
+      Node* reverseList(Node* head) {
+          Node* prev = nullptr; // @start
+          Node* curr = head;
+          while (curr != nullptr) {
+              Node* nxt = curr->next; // @save
+              curr->next = prev; // @link
+              prev = curr; // @advance
+              curr = nxt;
+          }
+          return prev; // @done
+      }
+    `,
+    java: `
+      static Node reverseList(Node head) {
+          Node prev = null; // @start
+          Node curr = head;
+          while (curr != null) {
+              Node nxt = curr.next; // @save
+              curr.next = prev; // @link
+              prev = curr; // @advance
+              curr = nxt;
+          }
+          return prev; // @done
+      }
+    `,
+    javascript: `
+      function reverseList(head) {
+          let prev = null; // @start
+          let curr = head;
+          while (curr !== null) {
+              const nxt = curr.next; // @save
+              curr.next = prev; // @link
+              prev = curr; // @advance
+              curr = nxt;
+          }
+          return prev; // @done
+      }
+    `,
   },
   run({ values }, trace) {
     const list = trace.add(

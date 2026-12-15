@@ -71,6 +71,57 @@ export const dynamicTable = defineAlgorithm({
           t.slots[t.num] = x  # @insert
           t.num += 1
     `,
+    cpp: `
+      struct Table {
+          vector<optional<double>> slots;
+          int num = 0;
+      };
+
+      void tableInsert(Table& t, double x) {
+          if (int(t.slots.size()) == 0) {
+              t.slots.resize(1); // @first
+          }
+          if (t.num == int(t.slots.size())) {
+              t.slots.resize(2 * t.num); // @expand
+          }
+          t.slots[t.num] = x; // @insert
+          t.num++;
+      }
+    `,
+    java: `
+      static class Table {
+          Double[] slots = new Double[0];
+          int num = 0;
+      }
+
+      static void tableInsert(Table t, double x) {
+          if (t.slots.length == 0) {
+              t.slots = new Double[1]; // @first
+          }
+          if (t.num == t.slots.length) {
+              t.slots = Arrays.copyOf(t.slots, 2 * t.num); // @expand
+          }
+          t.slots[t.num] = x; // @insert
+          t.num++;
+      }
+    `,
+    javascript: `
+      class Table {
+          slots = [];
+          num = 0;
+      }
+
+      function tableInsert(t, x) {
+          if (t.slots.length === 0) {
+              t.slots = [null]; // @first
+          }
+          if (t.num === t.slots.length) {
+              t.slots = t.slots.concat(new Array(t.num).fill(null)); // @expand
+          }
+          t.slots[t.num] = x; // @insert
+          t.num++;
+      }
+    `,
   },
   run({ items }, trace) {
     const n = items.length;

@@ -57,6 +57,42 @@ export const binaryCounter = defineAlgorithm({
           if i < len(a):
               a[i] = 1  # @set
     `,
+    cpp: `
+      void increment(vector<int>& a) {
+          int i = 0;
+          while (i < int(a.size()) && a[i] == 1) {
+              a[i] = 0; // @reset
+              i++;
+          }
+          if (i < int(a.size())) {
+              a[i] = 1; // @set
+          }
+      }
+    `,
+    java: `
+      static void increment(int[] a) {
+          int i = 0;
+          while (i < a.length && a[i] == 1) {
+              a[i] = 0; // @reset
+              i++;
+          }
+          if (i < a.length) {
+              a[i] = 1; // @set
+          }
+      }
+    `,
+    javascript: `
+      function increment(a) {
+          let i = 0;
+          while (i < a.length && a[i] === 1) {
+              a[i] = 0; // @reset
+              i++;
+          }
+          if (i < a.length) {
+              a[i] = 1; // @set
+          }
+      }
+    `,
   },
   run({ k, n }, trace) {
     const bits = Array.from({ length: k }, () => 0);

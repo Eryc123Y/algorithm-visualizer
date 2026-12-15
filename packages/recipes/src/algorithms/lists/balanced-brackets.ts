@@ -65,6 +65,65 @@ export const balancedBrackets = defineAlgorithm({
                       return False  # @mismatch
           return not stack  # @end
     `,
+    cpp: `
+      bool balanced(const string& s) {
+          string open = "([{", close = ")]}";
+          stack<char> st;
+          for (char c : s) { // @skip
+              if (open.find(c) != string::npos) {
+                  st.push(c); // @push
+              } else if (close.find(c) != string::npos) { // @close
+                  if (st.empty()) {
+                      return false; // @empty
+                  }
+                  char top = st.top();
+                  st.pop(); // @pop
+                  if (top != open[close.find(c)]) {
+                      return false; // @mismatch
+                  }
+              }
+          }
+          return st.empty(); // @end
+      }
+    `,
+    java: `
+      static boolean balanced(String s) {
+          String open = "([{", close = ")]}";
+          Deque<Character> st = new ArrayDeque<>();
+          for (char c : s.toCharArray()) { // @skip
+              if (open.indexOf(c) >= 0) {
+                  st.push(c); // @push
+              } else if (close.indexOf(c) >= 0) { // @close
+                  if (st.isEmpty()) {
+                      return false; // @empty
+                  }
+                  if (st.pop() != open.charAt(close.indexOf(c))) { // @pop
+                      return false; // @mismatch
+                  }
+              }
+          }
+          return st.isEmpty(); // @end
+      }
+    `,
+    javascript: `
+      function balanced(s) {
+          const open = "([{", close = ")]}";
+          const st = [];
+          for (const c of s) { // @skip
+              if (open.includes(c)) {
+                  st.push(c); // @push
+              } else if (close.includes(c)) { // @close
+                  if (st.length === 0) {
+                      return false; // @empty
+                  }
+                  if (st.pop() !== open.charAt(close.indexOf(c))) { // @pop
+                      return false; // @mismatch
+                  }
+              }
+          }
+          return st.length === 0; // @end
+      }
+    `,
   },
   run({ text }, trace) {
     // Characters, not UTF-16 code units, so that "é" or "🙂" is one cell.
