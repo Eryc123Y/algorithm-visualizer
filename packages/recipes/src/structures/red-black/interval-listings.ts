@@ -28,6 +28,45 @@ export const INTERVAL_SEARCH = listing('search', {
                 x = x.right  # @right
         return x  # @found
   `,
+  cpp: `
+    Node* search(Tree& T, Interval i) {
+        Node* x = T.root;
+        while (x != nullptr && (i.high < x->iv.low || x->iv.high < i.low)) {
+            if (x->left != nullptr && x->left->max >= i.low) {
+                x = x->left; // @left
+            } else {
+                x = x->right; // @right
+            }
+        }
+        return x; // @found
+    }
+  `,
+  java: `
+    static Node search(Tree T, Interval i) {
+        Node x = T.root;
+        while (x != null && (i.high < x.iv.low || x.iv.high < i.low)) {
+            if (x.left != null && x.left.max >= i.low) {
+                x = x.left; // @left
+            } else {
+                x = x.right; // @right
+            }
+        }
+        return x; // @found
+    }
+  `,
+  javascript: `
+    function search(T, i) {
+        let x = T.root;
+        while (x !== null && (i.high < x.iv.low || x.iv.high < i.low)) {
+            if (x.left !== null && x.left.max >= i.low) {
+                x = x.left; // @left
+            } else {
+                x = x.right; // @right
+            }
+        }
+        return x; // @found
+    }
+  `,
 });
 
 export const INTERVAL_INSERT = listing('insert', {
@@ -81,6 +120,135 @@ export const INTERVAL_INSERT = listing('insert', {
         y = rb_rotate(T, x, side)  # as for red-black trees
         y.max = x.max
         x.max = max(x.high, high_max(x.left), high_max(x.right))
+  `,
+  cpp: `
+    double highMax(Node* x) {
+        return x == nullptr ? -numeric_limits<double>::infinity() : x->max;
+    }
+
+    bool less(Interval i, Interval other) {
+        return i.low < other.low || (i.low == other.low && i.high < other.high);
+    }
+
+    // The red-black fixups call this augmented rotation.
+    void rotate(Tree& T, Node* x, bool left) {
+        Node* y = rbRotate(T, x, left);
+        y->max = x->max;
+        x->max = max(x->iv.high, max(highMax(x->left), highMax(x->right)));
+    }
+
+    void insert(Tree& T, Interval i) {
+        Node* x = T.root;
+        while (x != nullptr) {
+            if (i.low == x->iv.low && i.high == x->iv.high) {
+                return; // @present
+            }
+            x = less(i, x->iv) ? x->left : x->right;
+        }
+        Node* y = nullptr;
+        x = T.root;
+        while (x != nullptr) {
+            x->max = max(x->max, i.high); // @go
+            y = x;
+            x = less(i, x->iv) ? x->left : x->right;
+        }
+        Node* z = new Node(i, RED, y); // @new
+        z->max = i.high;
+        if (y == nullptr) {
+            T.root = z;
+        } else if (less(i, y->iv)) {
+            y->left = z;
+        } else {
+            y->right = z;
+        }
+        insertFixup(T, z); // @fixup
+    }
+  `,
+  java: `
+    static double highMax(Node x) {
+        return x == null ? Double.NEGATIVE_INFINITY : x.max;
+    }
+
+    static boolean less(Interval i, Interval other) {
+        return i.low < other.low || (i.low == other.low && i.high < other.high);
+    }
+
+    // The red-black fixups call this augmented rotation.
+    static void rotate(Tree T, Node x, boolean left) {
+        Node y = rbRotate(T, x, left);
+        y.max = x.max;
+        x.max = Math.max(x.iv.high, Math.max(highMax(x.left), highMax(x.right)));
+    }
+
+    static void insert(Tree T, Interval i) {
+        Node x = T.root;
+        while (x != null) {
+            if (i.low == x.iv.low && i.high == x.iv.high) {
+                return; // @present
+            }
+            x = less(i, x.iv) ? x.left : x.right;
+        }
+        Node y = null;
+        x = T.root;
+        while (x != null) {
+            x.max = Math.max(x.max, i.high); // @go
+            y = x;
+            x = less(i, x.iv) ? x.left : x.right;
+        }
+        Node z = new Node(i, RED, y); // @new
+        z.max = i.high;
+        if (y == null) {
+            T.root = z;
+        } else if (less(i, y.iv)) {
+            y.left = z;
+        } else {
+            y.right = z;
+        }
+        insertFixup(T, z); // @fixup
+    }
+  `,
+  javascript: `
+    function highMax(x) {
+        return x === null ? Number.NEGATIVE_INFINITY : x.max;
+    }
+
+    function less(i, other) {
+        return i.low < other.low || (i.low === other.low && i.high < other.high);
+    }
+
+    // The red-black fixups call this augmented rotation.
+    function rotate(T, x, left) {
+        const y = rbRotate(T, x, left);
+        y.max = x.max;
+        x.max = Math.max(x.iv.high, Math.max(highMax(x.left), highMax(x.right)));
+    }
+
+    function insert(T, i) {
+        let x = T.root;
+        while (x !== null) {
+            if (i.low === x.iv.low && i.high === x.iv.high) {
+                return; // @present
+            }
+            x = less(i, x.iv) ? x.left : x.right;
+        }
+        let y = null;
+        x = T.root;
+        while (x !== null) {
+            x.max = Math.max(x.max, i.high); // @go
+            y = x;
+            x = less(i, x.iv) ? x.left : x.right;
+        }
+        const z = new Node(i, RED, y); // @new
+        z.max = i.high;
+        if (y === null) {
+            T.root = z;
+        } else if (less(i, y.iv)) {
+            y.left = z;
+        } else {
+            y.right = z;
+        }
+        insertFixup(T, z); // @fixup
+    }
   `,
 });
 
@@ -158,5 +326,146 @@ export const INTERVAL_DELETE = listing('delete', {
         y = rb_rotate(T, x, side)  # as for red-black trees
         y.max = x.max
         x.max = max(x.high, high_max(x.left), high_max(x.right))
+  `,
+  cpp: `
+    // Use the red-black helpers with the augmented rotation from insertion.
+
+    void rbDelete(Tree& T, Interval i) {
+        Node* z = T.root;
+        while (z != nullptr && (i.low != z->iv.low || i.high != z->iv.high)) { // @find
+            z = less(i, z->iv) ? z->left : z->right;
+        }
+        if (z == nullptr) {
+            return; // @missing
+        }
+        int lost = z->color;
+        Node* x = nullptr;
+        Node* xp = z->p;
+        if (z->left == nullptr) {
+            x = z->right; // @no-left
+            transplant(T, z, x);
+        } else if (z->right == nullptr) {
+            x = z->left; // @no-right
+            transplant(T, z, x);
+        } else {
+            Node* y = minimum(z->right); // @successor
+            lost = y->color;
+            x = y->right;
+            if (y->p == z) {
+                xp = y;
+            } else {
+                xp = y->p;
+                transplant(T, y, x);
+                y->right = z->right;
+                y->right->p = y;
+            }
+            transplant(T, z, y); // @move-up
+            y->left = z->left;
+            y->left->p = y;
+            y->color = z->color;
+        }
+        Node* v = xp;
+        while (v != nullptr) {
+            v->max = max(v->iv.high, max(highMax(v->left), highMax(v->right))); // @update
+            v = v->p;
+        }
+        if (lost == BLACK) { // @done
+            deleteFixup(T, x, xp); // @fixup
+        }
+    }
+  `,
+  java: `
+    // Use the red-black helpers with the augmented rotation from insertion.
+
+    static void rbDelete(Tree T, Interval i) {
+        Node z = T.root;
+        while (z != null && (i.low != z.iv.low || i.high != z.iv.high)) { // @find
+            z = less(i, z.iv) ? z.left : z.right;
+        }
+        if (z == null) {
+            return; // @missing
+        }
+        int lost = z.color;
+        Node x = null;
+        Node xp = z.p;
+        if (z.left == null) {
+            x = z.right; // @no-left
+            transplant(T, z, x);
+        } else if (z.right == null) {
+            x = z.left; // @no-right
+            transplant(T, z, x);
+        } else {
+            Node y = minimum(z.right); // @successor
+            lost = y.color;
+            x = y.right;
+            if (y.p == z) {
+                xp = y;
+            } else {
+                xp = y.p;
+                transplant(T, y, x);
+                y.right = z.right;
+                y.right.p = y;
+            }
+            transplant(T, z, y); // @move-up
+            y.left = z.left;
+            y.left.p = y;
+            y.color = z.color;
+        }
+        Node v = xp;
+        while (v != null) {
+            v.max = Math.max(v.iv.high, Math.max(highMax(v.left), highMax(v.right))); // @update
+            v = v.p;
+        }
+        if (lost == BLACK) { // @done
+            deleteFixup(T, x, xp); // @fixup
+        }
+    }
+  `,
+  javascript: `
+    // Use the red-black helpers with the augmented rotation from insertion.
+
+    function rbDelete(T, i) {
+        let z = T.root;
+        while (z !== null && (i.low !== z.iv.low || i.high !== z.iv.high)) { // @find
+            z = less(i, z.iv) ? z.left : z.right;
+        }
+        if (z === null) {
+            return; // @missing
+        }
+        let lost = z.color;
+        let x = null;
+        let xp = z.p;
+        if (z.left === null) {
+            x = z.right; // @no-left
+            transplant(T, z, x);
+        } else if (z.right === null) {
+            x = z.left; // @no-right
+            transplant(T, z, x);
+        } else {
+            const y = minimum(z.right); // @successor
+            lost = y.color;
+            x = y.right;
+            if (y.p === z) {
+                xp = y;
+            } else {
+                xp = y.p;
+                transplant(T, y, x);
+                y.right = z.right;
+                y.right.p = y;
+            }
+            transplant(T, z, y); // @move-up
+            y.left = z.left;
+            y.left.p = y;
+            y.color = z.color;
+        }
+        let v = xp;
+        while (v !== null) {
+            v.max = Math.max(v.iv.high, Math.max(highMax(v.left), highMax(v.right))); // @update
+            v = v.p;
+        }
+        if (lost === BLACK) { // @done
+            deleteFixup(T, x, xp); // @fixup
+        }
+    }
   `,
 });

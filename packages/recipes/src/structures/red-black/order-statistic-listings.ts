@@ -32,6 +32,69 @@ export const OS_SELECT = listing('select', {
             else:
                 i, x = i - r, x.right  # @right
   `,
+  cpp: `
+    int size(Node* x) {
+        return x == nullptr ? 0 : x->size;
+    }
+
+    Node* select(Node* x, int i) {
+        // One-based rank within this subtree.
+        while (true) {
+            int r = size(x->left) + 1;
+            if (i == r) {
+                return x; // @found
+            }
+            if (i < r) {
+                x = x->left; // @left
+            } else {
+                i -= r; // @right
+                x = x->right;
+            }
+        }
+    }
+  `,
+  java: `
+    static int size(Node x) {
+        return x == null ? 0 : x.size;
+    }
+
+    static Node select(Node x, int i) {
+        // One-based rank within this subtree.
+        while (true) {
+            int r = size(x.left) + 1;
+            if (i == r) {
+                return x; // @found
+            }
+            if (i < r) {
+                x = x.left; // @left
+            } else {
+                i -= r; // @right
+                x = x.right;
+            }
+        }
+    }
+  `,
+  javascript: `
+    function size(x) {
+        return x === null ? 0 : x.size;
+    }
+
+    function select(x, i) {
+        // One-based rank within this subtree.
+        while (true) {
+            const r = size(x.left) + 1;
+            if (i === r) {
+                return x; // @found
+            }
+            if (i < r) {
+                x = x.left; // @left
+            } else {
+                i -= r; // @right
+                x = x.right;
+            }
+        }
+    }
+  `,
 });
 
 export const OS_RANK = listing('rank', {
@@ -67,6 +130,69 @@ export const OS_RANK = listing('rank', {
                 r += size(y.p.left) + 1  # @add
             y = y.p  # @up
         return r  # @rank
+  `,
+  cpp: `
+    // Use size from select.
+    optional<int> osRank(Tree& T, double key) {
+        Node* x = T.root;
+        while (x != nullptr && key != x->key) { // @find
+            x = key < x->key ? x->left : x->right;
+        }
+        if (x == nullptr) {
+            return nullopt; // @missing
+        }
+        int r = size(x->left) + 1; // @start
+        Node* y = x;
+        while (y != T.root) {
+            if (y == y->p->right) {
+                r += size(y->p->left) + 1; // @add
+            }
+            y = y->p; // @up
+        }
+        return r; // @rank
+    }
+  `,
+  java: `
+    // Use size from select.
+    static Integer osRank(Tree T, double key) {
+        Node x = T.root;
+        while (x != null && key != x.key) { // @find
+            x = key < x.key ? x.left : x.right;
+        }
+        if (x == null) {
+            return null; // @missing
+        }
+        int r = size(x.left) + 1; // @start
+        Node y = x;
+        while (y != T.root) {
+            if (y == y.p.right) {
+                r += size(y.p.left) + 1; // @add
+            }
+            y = y.p; // @up
+        }
+        return r; // @rank
+    }
+  `,
+  javascript: `
+    // Use size from select.
+    function osRank(T, key) {
+        let x = T.root;
+        while (x !== null && key !== x.key) { // @find
+            x = key < x.key ? x.left : x.right;
+        }
+        if (x === null) {
+            return null; // @missing
+        }
+        let r = size(x.left) + 1; // @start
+        let y = x;
+        while (y !== T.root) {
+            if (y === y.p.right) {
+                r += size(y.p.left) + 1; // @add
+            }
+            y = y.p; // @up
+        }
+        return r; // @rank
+    }
   `,
 });
 
@@ -118,6 +244,117 @@ export const OS_INSERT = listing('insert', {
         y = rb_rotate(T, x, side)  # as for red-black trees
         y.size = x.size
         x.size = size(x.left) + size(x.right) + 1
+  `,
+  cpp: `
+    // Use size from select.
+
+    // The red-black fixups call this augmented rotation.
+    void rotate(Tree& T, Node* x, bool left) {
+        Node* y = rbRotate(T, x, left);
+        y->size = x->size;
+        x->size = size(x->left) + size(x->right) + 1;
+    }
+
+    void insert(Tree& T, double key) {
+        Node* x = T.root;
+        while (x != nullptr) {
+            if (key == x->key) {
+                return; // @present
+            }
+            x = key < x->key ? x->left : x->right;
+        }
+        Node* y = nullptr;
+        x = T.root;
+        while (x != nullptr) {
+            x->size++; // @go
+            y = x;
+            x = key < x->key ? x->left : x->right;
+        }
+        Node* z = new Node(key, RED, y); // @new
+        z->size = 1;
+        if (y == nullptr) {
+            T.root = z;
+        } else if (key < y->key) {
+            y->left = z;
+        } else {
+            y->right = z;
+        }
+        insertFixup(T, z); // @fixup
+    }
+  `,
+  java: `
+    // Use size from select.
+
+    // The red-black fixups call this augmented rotation.
+    static void rotate(Tree T, Node x, boolean left) {
+        Node y = rbRotate(T, x, left);
+        y.size = x.size;
+        x.size = size(x.left) + size(x.right) + 1;
+    }
+
+    static void insert(Tree T, double key) {
+        Node x = T.root;
+        while (x != null) {
+            if (key == x.key) {
+                return; // @present
+            }
+            x = key < x.key ? x.left : x.right;
+        }
+        Node y = null;
+        x = T.root;
+        while (x != null) {
+            x.size++; // @go
+            y = x;
+            x = key < x.key ? x.left : x.right;
+        }
+        Node z = new Node(key, RED, y); // @new
+        z.size = 1;
+        if (y == null) {
+            T.root = z;
+        } else if (key < y.key) {
+            y.left = z;
+        } else {
+            y.right = z;
+        }
+        insertFixup(T, z); // @fixup
+    }
+  `,
+  javascript: `
+    // Use size from select.
+
+    // The red-black fixups call this augmented rotation.
+    function rotate(T, x, left) {
+        const y = rbRotate(T, x, left);
+        y.size = x.size;
+        x.size = size(x.left) + size(x.right) + 1;
+    }
+
+    function insert(T, key) {
+        let x = T.root;
+        while (x !== null) {
+            if (key === x.key) {
+                return; // @present
+            }
+            x = key < x.key ? x.left : x.right;
+        }
+        let y = null;
+        x = T.root;
+        while (x !== null) {
+            x.size++; // @go
+            y = x;
+            x = key < x.key ? x.left : x.right;
+        }
+        const z = new Node(key, RED, y); // @new
+        z.size = 1;
+        if (y === null) {
+            T.root = z;
+        } else if (key < y.key) {
+            y.left = z;
+        } else {
+            y.right = z;
+        }
+        insertFixup(T, z); // @fixup
+    }
   `,
 });
 
@@ -196,6 +433,147 @@ export const OS_DELETE = listing('delete', {
         y = rb_rotate(T, x, side)  # as for red-black trees
         y.size = x.size
         x.size = size(x.left) + size(x.right) + 1
+  `,
+  cpp: `
+    // Use the red-black helpers with the augmented rotation from insertion.
+
+    void rbDelete(Tree& T, double key) {
+        Node* z = T.root;
+        while (z != nullptr && key != z->key) { // @find
+            z = key < z->key ? z->left : z->right;
+        }
+        if (z == nullptr) {
+            return; // @missing
+        }
+        int lost = z->color;
+        Node* x = nullptr;
+        Node* xp = z->p;
+        if (z->left == nullptr) {
+            x = z->right; // @no-left
+            transplant(T, z, x);
+        } else if (z->right == nullptr) {
+            x = z->left; // @no-right
+            transplant(T, z, x);
+        } else {
+            Node* y = minimum(z->right); // @successor
+            lost = y->color;
+            x = y->right;
+            if (y->p == z) {
+                xp = y;
+            } else {
+                xp = y->p;
+                transplant(T, y, x);
+                y->right = z->right;
+                y->right->p = y;
+            }
+            transplant(T, z, y); // @move-up
+            y->left = z->left;
+            y->left->p = y;
+            y->color = z->color;
+        }
+        Node* v = xp;
+        while (v != nullptr) {
+            v->size = size(v->left) + size(v->right) + 1; // @update
+            v = v->p;
+        }
+        if (lost == BLACK) { // @done
+            deleteFixup(T, x, xp); // @fixup
+        }
+    }
+  `,
+  java: `
+    // Use the red-black helpers with the augmented rotation from insertion.
+
+    static void rbDelete(Tree T, double key) {
+        Node z = T.root;
+        while (z != null && key != z.key) { // @find
+            z = key < z.key ? z.left : z.right;
+        }
+        if (z == null) {
+            return; // @missing
+        }
+        int lost = z.color;
+        Node x = null;
+        Node xp = z.p;
+        if (z.left == null) {
+            x = z.right; // @no-left
+            transplant(T, z, x);
+        } else if (z.right == null) {
+            x = z.left; // @no-right
+            transplant(T, z, x);
+        } else {
+            Node y = minimum(z.right); // @successor
+            lost = y.color;
+            x = y.right;
+            if (y.p == z) {
+                xp = y;
+            } else {
+                xp = y.p;
+                transplant(T, y, x);
+                y.right = z.right;
+                y.right.p = y;
+            }
+            transplant(T, z, y); // @move-up
+            y.left = z.left;
+            y.left.p = y;
+            y.color = z.color;
+        }
+        Node v = xp;
+        while (v != null) {
+            v.size = size(v.left) + size(v.right) + 1; // @update
+            v = v.p;
+        }
+        if (lost == BLACK) { // @done
+            deleteFixup(T, x, xp); // @fixup
+        }
+    }
+  `,
+  javascript: `
+    // Use the red-black helpers with the augmented rotation from insertion.
+
+    function rbDelete(T, key) {
+        let z = T.root;
+        while (z !== null && key !== z.key) { // @find
+            z = key < z.key ? z.left : z.right;
+        }
+        if (z === null) {
+            return; // @missing
+        }
+        let lost = z.color;
+        let x = null;
+        let xp = z.p;
+        if (z.left === null) {
+            x = z.right; // @no-left
+            transplant(T, z, x);
+        } else if (z.right === null) {
+            x = z.left; // @no-right
+            transplant(T, z, x);
+        } else {
+            const y = minimum(z.right); // @successor
+            lost = y.color;
+            x = y.right;
+            if (y.p === z) {
+                xp = y;
+            } else {
+                xp = y.p;
+                transplant(T, y, x);
+                y.right = z.right;
+                y.right.p = y;
+            }
+            transplant(T, z, y); // @move-up
+            y.left = z.left;
+            y.left.p = y;
+            y.color = z.color;
+        }
+        let v = xp;
+        while (v !== null) {
+            v.size = size(v.left) + size(v.right) + 1; // @update
+            v = v.p;
+        }
+        if (lost === BLACK) { // @done
+            deleteFixup(T, x, xp); // @fixup
+        }
+    }
   `,
 });
 
