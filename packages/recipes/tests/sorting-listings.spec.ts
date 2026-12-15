@@ -10,11 +10,18 @@ const sorts = algorithms.filter((a) => a.topic === 'sorting');
 type Target = 'cpp' | 'java' | 'javascript';
 
 function cases(id: string) {
-  if (id === 'counting-sort') return [[99, 0, 4, 4, 1], [0]];
-  if (id === 'radix-sort') return [[9999, 101, 20, 1, 101, 0, 999], [0]];
-  if (id === 'bucket-sort') return [[0.79, 0.71, 0.71, 0, 0.999, 0.72], [0.5]];
+  const equal = [0, 0, 0, 0];
+  if (id === 'counting-sort') return [[99, 0, 4, 4, 1], [0], equal];
+  if (id === 'radix-sort') return [[9999, 101, 20, 1, 101, 0, 999], [0], equal];
+  if (id === 'bucket-sort')
+    return [
+      [0.79, 0.71, 0.71, 0, 0.999, 0.72, 1 - Number.EPSILON / 2],
+      [0.5],
+      equal,
+    ];
   return [
     [2.5, -1, 4, -1, 0, 3, 9007199254740991],
+    equal,
     [1],
     [4, 3, 2, 1],
     [1, 2, 3],
@@ -113,16 +120,19 @@ it.each(['cpp', 'java'] as const)(
   { timeout: 60000 },
   (target) => {
     const cwd = mkdtempSync(join(tmpdir(), 'sorting-'));
+    const compile = { cwd, timeout: 30_000 };
     try {
       if (target === 'cpp') {
         writeFileSync(join(cwd, 'sorts.cpp'), program(target));
-        execFileSync('c++', ['-std=c++17', 'sorts.cpp', '-o', 'sorts'], {
-          cwd,
-        });
+        execFileSync(
+          'c++',
+          ['-std=c++17', 'sorts.cpp', '-o', 'sorts'],
+          compile,
+        );
         execFileSync(join(cwd, 'sorts'), [], { cwd, timeout: 5000 });
       } else {
         writeFileSync(join(cwd, 'Sorts.java'), program(target));
-        execFileSync('javac', ['--release', '11', 'Sorts.java'], { cwd });
+        execFileSync('javac', ['--release', '11', 'Sorts.java'], compile);
         execFileSync('java', ['Sorts'], { cwd, timeout: 5000 });
       }
     } finally {

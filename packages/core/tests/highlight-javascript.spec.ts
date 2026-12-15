@@ -22,3 +22,17 @@ it('keeps interpolation opaque and recognises whole names', () => {
     'number:.3e+2',
   ]);
 });
+
+it('distinguishes spread from member access', () => {
+  const source = '[...undefined, obj.undefined, ...Math.max(xs)]';
+  expect(marked(source, 'javascript')).toEqual([
+    'builtin:undefined',
+    'builtin:Math',
+    'function:max',
+  ]);
+  expect(
+    tokenizeJavaScript(source)
+      .map((t) => t.text)
+      .join(''),
+  ).toBe(source);
+});

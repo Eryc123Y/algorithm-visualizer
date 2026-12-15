@@ -214,6 +214,12 @@ it('joins five listings in canonical order and rejects mixed families', () => {
 describe.each(['cpp', 'java', 'javascript'] as const)(
   '%s recipe style',
   (language) => {
+    it('leaves marker-like text in block comments intact', () => {
+      const shown = 'return 1; /* // @fake\n// @inside\n*/ return 2;';
+      const result = snippet(language, shown + ' // @real');
+      expect(result.code).toBe(shown);
+      expect([...result.anchors]).toEqual([['real', 3]]);
+    });
     it('requires the same marker set even for unused markers', () => {
       for (const text of ['x # @go', 'x // @extra', 'x // @go\ny // @extra'])
         expect(() => listing('f', { ...full, [language]: text })).toThrow(
@@ -223,6 +229,7 @@ describe.each(['cpp', 'java', 'javascript'] as const)(
     it('checks labels, callbacks, leading closers and one continuation level', () => {
       for (const code of [
         'if (x) {\n    f();\n} else if (y) {\n    g();\n}',
+        'switch (\n    f(x)\n) {\n    case 1:\n        f();\n    default:\n        g();\n}',
         'switch (x) {\n    case 1:\n    case 2:\n        f();\n    default:\n        g();\n}',
         'f(() => {\n    run();\n});',
         'f(a[g(\n    x\n)]);',

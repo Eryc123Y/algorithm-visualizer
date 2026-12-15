@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { hasCode, highlightCode } from '../src/index.ts';
 import { tokenizeCpp } from '../src/highlight/cpp.ts';
 import { checkScanner, marked } from './scanner.ts';
 checkScanner('cpp', tokenizeCpp, 'c++');
@@ -46,4 +47,31 @@ it('keeps invalid radix separators out of numbers and splices comment lines', ()
     'comment:two',
     'keyword:int',
   ]);
+});
+
+it.each(["07'8.5", "0'9e2", "00'9E-2", "07'8e+3", '0755', "07'55"])(
+  'keeps %s whole before a block comment',
+  (literal) => {
+    const source = 'double v = ' + literal + '; /*\nnote\n*/ int x = 1;';
+    const tokens = tokenizeCpp(source);
+    expect(tokens.map((t) => t.text).join('')).toBe(source);
+    expect(
+      tokens.filter((t) => t.kind === 'number').map((t) => t.text),
+    ).toEqual([literal, '1']);
+    expect(highlightCode(source, 'cpp').map(hasCode)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  },
+);
+it('does not treat incomplete exponents as floating point', () => {
+  expect(marked("07'8e+'", 'cpp')).toEqual(['number:07', "string:'8e+'"]);
+});
+
+it('consumes a long ambiguous integer run without rescanning suffixes', () => {
+  const source = "07'8'".repeat(20000);
+  const tokens = tokenizeCpp(source);
+  expect(tokens.map((t) => t.text).join('')).toBe(source);
+  expect(tokens).toHaveLength(40000);
 });

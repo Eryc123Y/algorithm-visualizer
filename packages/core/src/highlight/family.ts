@@ -27,6 +27,19 @@ export function family(
       first = true,
       member = false,
       include = false;
+    // A leading zero only implies octal for integers. Remember the end of
+    // a rejected decimal run so malformed inputs like 07'8'07'8'... cannot
+    // make us rescan the same suffix for each new integer.
+    let integerEnd = 0;
+    function legacyOctal() {
+      if (!cpp || code[i] !== '0' || !/[0-7']/.test(code.charAt(i + 1)))
+        return false;
+      if (i < integerEnd) return true;
+      const end = i + matchAt(/0(?:'?\d)*/y, code, i)![0].length;
+      if (code[end] === '.' || matchAt(/e[+-]?\d/iy, code, end)) return false;
+      integerEnd = end;
+      return true;
+    }
     function take(kind: TokenKind, end: number) {
       if (kind !== 'plain') {
         if (plain < i)
@@ -102,7 +115,11 @@ export function family(
         continue;
       }
       if (/\d/.test(c) || (c === '.' && /\d/.test(code.charAt(i + 1)))) {
-        take('number', numberEnd(code, i, cpp, js));
+        take('number', numberEnd(code, i, cpp, js, legacyOctal()));
+        continue;
+      }
+      if (code.startsWith('...', i)) {
+        take('plain', i + 3);
         continue;
       }
       const arrow = cpp && code.startsWith('->', i);
@@ -126,13 +143,17 @@ function quotedEnd(code: string, start: number, quote: string) {
   return Math.min(i, code.length);
 }
 
-function numberEnd(code: string, i: number, cpp: boolean, js: boolean) {
+function numberEnd(
+  code: string,
+  i: number,
+  cpp: boolean,
+  js: boolean,
+  legacyOctal: boolean,
+) {
   const prefix = code.slice(i, i + 2).toLowerCase();
   const hex = prefix === '0x',
     binary = prefix === '0b',
     octal = js && prefix === '0o';
-  const legacyOctal =
-    cpp && code[i] === '0' && /[0-7']/.test(code.charAt(i + 1));
   const radix = hex
     ? /[0-9a-f]/i
     : binary

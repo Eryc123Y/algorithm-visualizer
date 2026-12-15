@@ -4,6 +4,7 @@
  * `// @swap` in pseudocode. Markers are stripped from the shown code and
  * become anchors, so line numbers are never written by hand.
  */
+import { highlightCode, hasCode } from '@algomotion/core';
 import { AnchorName, LIMITS, type AnchoredSource } from '@algomotion/spec';
 
 import { dedent } from './source.ts';
@@ -54,20 +55,34 @@ export interface Snippet {
 /** Dedents `code` and reads its markers. */
 export function snippet(language: Language, code: string): Snippet {
   const anchors = new Map<string, number>();
-  const lines = dedent(code)
-    .split('\n')
-    .map((text, k) => {
-      const match = MARKERS[language].exec(text);
-      if (match === null) return text;
-      const name = match[1]!;
-      if (anchors.has(name)) throw new Error(`Marker @${name} is used twice`);
-      if (name.length > LIMITS.nameLength)
-        throw new Error(
-          `Marker @${name} is longer than ${LIMITS.nameLength} characters`,
-        );
-      anchors.set(name, k + 1);
-      return text.slice(0, match.index);
-    });
+  const source = dedent(code);
+  const highlighted =
+    language === 'pseudocode' || language === 'python'
+      ? undefined
+      : highlightCode(source, language);
+  const lines = source.split('\n').map((text, k) => {
+    const match = MARKERS[language].exec(text);
+    if (match === null) return text;
+    if (highlighted) {
+      const line = highlighted[k]!;
+      const last = line.at(-1);
+      // A block comment can contain a line beginning with // as well.
+      if (
+        last?.kind !== 'comment' ||
+        !last.text.startsWith('//') ||
+        !hasCode(line)
+      )
+        return text;
+    }
+    const name = match[1]!;
+    if (anchors.has(name)) throw new Error(`Marker @${name} is used twice`);
+    if (name.length > LIMITS.nameLength)
+      throw new Error(
+        `Marker @${name} is longer than ${LIMITS.nameLength} characters`,
+      );
+    anchors.set(name, k + 1);
+    return text.slice(0, match.index);
+  });
   return makeSnippet(language, lines.join('\n'), anchors);
 }
 

@@ -45,6 +45,7 @@ export function badIndents(
 
 interface Delimiter {
   close: string;
+  switchHeader: boolean;
   switchBlock: boolean;
   label: boolean;
 }
@@ -57,8 +58,11 @@ function braceIndents(code: string, lines: readonly CodeLine[]): string[] {
     ['(', ')'],
     ['[', ']'],
   ]);
+  let switchHeaderClosed = false;
   const pop = (c: string, line: string) => {
-    if (stack.pop()?.close !== c) bad.push(line);
+    const opener = stack.pop();
+    if (opener?.close !== c) bad.push(line);
+    switchHeaderClosed = c === ')' && opener?.switchHeader === true;
   };
   for (const [k, line] of code.split('\n').entries()) {
     const tokens = lines[k]!;
@@ -102,10 +106,15 @@ function braceIndents(code: string, lines: readonly CodeLine[]): string[] {
       if (close)
         stack.push({
           close,
-          switchBlock: c === '{' && /^switch\s*\(/.test(masked),
+          switchHeader: c === '(' && /^switch\s*$/.test(masked.slice(0, i)),
+          switchBlock: c === '{' && switchHeaderClosed,
           label: false,
         });
-      else if (')]}'.includes(c)) pop(c, line);
+      else if (')]}'.includes(c)) {
+        pop(c, line);
+        continue;
+      }
+      if (c.trim()) switchHeaderClosed = false;
     }
   }
   if (stack.length) bad.push('Unclosed delimiter');
