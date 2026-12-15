@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { it, expect } from 'vitest';
 import { algorithms } from '../src/index.ts';
+import { runOk } from './helpers.ts';
 
 type Target = 'cpp' | 'java' | 'javascript';
 
@@ -109,14 +110,84 @@ function examples(target: Target) {
   `,
     types,
   );
+  // A two-node forest [a, b] is built by inserting a just left of b.
+  // The second case puts B.min at the tail. In the third, consolidation
+  // leaves H.min behind the first root, so cutting must preserve H.head.
+  for (const [key, a, b] of [
+    [2, 3, 4],
+    [2, 4, 3],
+    [6, 3, 4],
+  ] as const) {
+    const ops = [
+      { op: 'insert', key },
+      { op: 'union', with: [a, b] },
+      { op: 'extract-min' },
+      { op: 'decrease-key', key: 4, to: 0 },
+    ];
+    const run = (count: number) =>
+      runOk('fibonacci-heap', { from: [1], ops: ops.slice(0, count) });
+    const joined = [key, 1, a, b];
+    const cutRoots = key < 3 ? [0, key, 3] : [key, 0, 3];
+    expect(run(2).after).toBe(joined.join(' '));
+    expect(run(3).after).toBe(`${key} 3(4)`);
+    const final = run(4);
+    const steps = final.document.steps;
+    expect(
+      steps
+        .filter((s) => s.meta?.at === 'extract-min-root')
+        .map((s) => s.meta?.narration),
+    ).toEqual([a, b, key].map((k) => `Next root: ${k}, of degree 0.`));
+    expect(steps.filter((s) => s.meta?.at === 'decrease-key-cut')).toHaveLength(
+      1,
+    );
+    expect(final.after).toBe(cutRoots.join(' '));
+    const ring = (keys: number[]) =>
+      keys
+        .map(
+          (k) => `
+        check(cur!=${nil} && cur${p}key==${k} && cur${p}p==${nil});
+        check(cur${p}right${p}left==cur);
+        cur=cur${p}right;
+      `,
+        )
+        .join('') + 'check(cur==H.head);';
+    add(
+      'fibonacci-heap',
+      `
+      ${heaps}
+      insert(H,1); insert(H,${key});
+      insert(B,${b}); insert(B,${a});
+      check(B.head!=${nil} && B.head${p}key==${a} && B.min${p}key==3);
+      fibUnion(H,B);
+      check(B.head==${nil} && B.min==${nil} && B.n==0);
+      ${node} cur=H.head;
+      ${ring(joined)}
+      check(H.min${p}key==1 && H.min${p}right${p}key==${a});
+      check(extractMin(H)${p}key==1);
+      cur=H.head;
+      ${ring([key, 3])}
+      ${node} parent=H.head${p}right;
+      ${node} x=parent${p}child;
+      check(parent${p}degree==1 && x${p}key==4 && x${p}p==parent);
+      decreaseKey(H,x,0);
+      check(parent${p}degree==0 && parent${p}child==${nil});
+      check(H.min==x && x${p}p==${nil} && !x${p}mark);
+      cur=H.head;
+      ${ring(cutRoots)}
+      ${drain([0, Math.min(key, 3), Math.max(key, 3)])}
+      check(H.head==${nil} && H.min==${nil} && H.n==0);
+    `,
+      types,
+    );
+  }
   add(
     'fibonacci-heap',
     `
     ${heaps}
     fibUnion(H,B); check(extractMin(H)==${nil});
     insert(H,0); insert(H,1); insert(H,2); insert(H,3); insert(H,4);
-    insert(B,5); insert(B,6); insert(B,7); insert(B,8);
-    fibUnion(H,B); check(H.n==9 && H.min${p}left${p}key==8);
+    insert(B,6); insert(B,5); insert(B,7); insert(B,8);
+    fibUnion(H,B); check(H.n==9 && H.min${p}left${p}key==4 && H.head${p}left${p}key==6);
     check(extractMin(H)${p}key==0 && H.min${p}degree==3 && H.min${p}right==H.min);
     ${node} y=H.min${p}child${p}left;
     check(y${p}key==5 && y${p}degree==2);
@@ -127,7 +198,10 @@ function examples(target: Target) {
     check(y${p}right${p}left==y && y${p}left${p}right==y);
     fibDelete(H,y);
     ${drain([-2, -1, 1, 2, 3, 4, 8])}
-    check(H.n==0);
+    check(H.n==0 && H.head==${nil});
+    insert(B,1); insert(B,2); fibUnion(H,B);
+    check(H.head${p}key==2 && H.min${p}key==1);
+    ${drain([1, 2])}
   `,
     types,
   );

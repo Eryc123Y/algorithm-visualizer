@@ -2,7 +2,8 @@
  * The code of the Fibonacci heap's operations (ADR 0034), in five languages. The root
  * list and every list of children are circular doubly linked lists, so a
  * node joins or leaves one in constant time; the Python leaves those list
- * helpers (`splice_left`, `unlink`) out.
+ * helpers (`splice_left`, `unlink`) out. In C++, Java and JavaScript,
+ * H.head is the first root as drawn. H.min can be anywhere in that ring.
  */
 import { listing } from '../../snippet.ts';
 
@@ -33,12 +34,15 @@ export const FIB_INSERT = listing('insert', {
     void insert(Heap& H, double key) {
         Node* x = new Node(key);
         if (H.min == nullptr) {
-            H.min = x;  // @first
+            H.head = H.min = x;  // @first
         } else {
             x->left = H.min->left;  // @insert
             x->right = H.min;
             x->left->right = x;
             H.min->left = x;
+            if (H.head == H.min) {
+                H.head = x;
+            }
             if (x->key < H.min->key) {
                 H.min = x;  // @new-min
             }
@@ -50,12 +54,15 @@ export const FIB_INSERT = listing('insert', {
     static void insert(Heap H, double key) {
         Node x = new Node(key);
         if (H.min == null) {
-            H.min = x;  // @first
+            H.head = H.min = x;  // @first
         } else {
             x.left = H.min.left;  // @insert
             x.right = H.min;
             x.left.right = x;
             H.min.left = x;
+            if (H.head == H.min) {
+                H.head = x;
+            }
             if (x.key < H.min.key) {
                 H.min = x;  // @new-min
             }
@@ -67,12 +74,15 @@ export const FIB_INSERT = listing('insert', {
     function insert(H, key) {
         const x = new Node(key);
         if (H.min === null) {
-            H.min = x;  // @first
+            H.head = H.min = x;  // @first
         } else {
             x.left = H.min.left;  // @insert
             x.right = H.min;
             x.left.right = x;
             H.min.left = x;
+            if (H.head === H.min) {
+                H.head = x;
+            }
             if (x.key < H.min.key) {
                 H.min = x;  // @new-min
             }
@@ -110,12 +120,15 @@ export const FIB_UNION = listing('union', {
     }
 
     void fibUnion(Heap& H, Heap& H2) {  // @second
-        concat(H.min, H2.min);  // @join
+        concat(H.head, H2.head);  // @join
+        if (H.head == nullptr) {
+            H.head = H2.head;
+        }
         if (H.min == nullptr || (H2.min != nullptr && H2.min->key < H.min->key)) {
             H.min = H2.min;  // @new-min
         }
         H.n += H2.n;
-        H2.min = nullptr;
+        H2.head = H2.min = nullptr;
         H2.n = 0;
     }
   `,
@@ -131,12 +144,15 @@ export const FIB_UNION = listing('union', {
     }
 
     static void fibUnion(Heap H, Heap H2) {  // @second
-        concat(H.min, H2.min);  // @join
+        concat(H.head, H2.head);  // @join
+        if (H.head == null) {
+            H.head = H2.head;
+        }
         if (H.min == null || (H2.min != null && H2.min.key < H.min.key)) {
             H.min = H2.min;  // @new-min
         }
         H.n += H2.n;
-        H2.min = null;
+        H2.head = H2.min = null;
         H2.n = 0;
     }
   `,
@@ -152,12 +168,15 @@ export const FIB_UNION = listing('union', {
     }
 
     function fibUnion(H, H2) {  // @second
-        concat(H.min, H2.min);  // @join
+        concat(H.head, H2.head);  // @join
+        if (H.head === null) {
+            H.head = H2.head;
+        }
         if (H.min === null || (H2.min !== null && H2.min.key < H.min.key)) {
             H.min = H2.min;  // @new-min
         }
         H.n += H2.n;
-        H2.min = null;
+        H2.head = H2.min = null;
         H2.n = 0;
     }
   `,
@@ -298,12 +317,12 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
             A[d] = x;  // @store
         }
         H.min = nullptr;
-        Node* first = nullptr;
+        H.head = nullptr;
         for (Node* root : A) {  // @rebuild
             if (root != nullptr) {
-                spliceLeft(first, root);
-                if (first == nullptr) {
-                    first = root;
+                spliceLeft(H.head, root);
+                if (H.head == nullptr) {
+                    H.head = root;
                 }
                 if (H.min == nullptr || root->key < H.min->key) {
                     H.min = root;
@@ -321,6 +340,9 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
         for (int i = 0; i < z->degree; i++) {
             Node* next = x->right;
             spliceLeft(z, x);  // @children
+            if (H.head == z) {
+                H.head = x;
+            }
             x->p = nullptr;
             x = next;
         }
@@ -328,8 +350,11 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
         z->degree = 0;
         unlinkNode(z);  // @remove
         if (z->right == z) {
-            H.min = nullptr;  // @empty
+            H.head = H.min = nullptr;  // @empty
         } else {
+            if (H.head == z) {
+                H.head = z->right;
+            }
             H.min = z->right;
             consolidate(H);
         }
@@ -396,12 +421,12 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
             A[d] = x;  // @store
         }
         H.min = null;
-        Node first = null;
+        H.head = null;
         for (Node root : A) {  // @rebuild
             if (root != null) {
-                spliceLeft(first, root);
-                if (first == null) {
-                    first = root;
+                spliceLeft(H.head, root);
+                if (H.head == null) {
+                    H.head = root;
                 }
                 if (H.min == null || root.key < H.min.key) {
                     H.min = root;
@@ -419,6 +444,9 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
         for (int i = 0; i < z.degree; i++) {
             Node next = x.right;
             spliceLeft(z, x);  // @children
+            if (H.head == z) {
+                H.head = x;
+            }
             x.p = null;
             x = next;
         }
@@ -426,8 +454,11 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
         z.degree = 0;
         unlinkNode(z);  // @remove
         if (z.right == z) {
-            H.min = null;  // @empty
+            H.head = H.min = null;  // @empty
         } else {
+            if (H.head == z) {
+                H.head = z.right;
+            }
             H.min = z.right;
             consolidate(H);
         }
@@ -494,12 +525,12 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
             A[d] = x;  // @store
         }
         H.min = null;
-        let first = null;
+        H.head = null;
         for (const root of A) {  // @rebuild
             if (root !== null) {
-                spliceLeft(first, root);
-                if (first === null) {
-                    first = root;
+                spliceLeft(H.head, root);
+                if (H.head === null) {
+                    H.head = root;
                 }
                 if (H.min === null || root.key < H.min.key) {
                     H.min = root;
@@ -517,6 +548,9 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
         for (let i = 0; i < z.degree; i++) {
             const next = x.right;
             spliceLeft(z, x);  // @children
+            if (H.head === z) {
+                H.head = x;
+            }
             x.p = null;
             x = next;
         }
@@ -524,8 +558,11 @@ export const FIB_EXTRACT_MIN = listing('extract-min', {
         z.degree = 0;
         unlinkNode(z);  // @remove
         if (z.right === z) {
-            H.min = null;  // @empty
+            H.head = H.min = null;  // @empty
         } else {
+            if (H.head === z) {
+                H.head = z.right;
+            }
             H.min = z.right;
             consolidate(H);
         }
@@ -599,6 +636,9 @@ export const FIB_DECREASE_KEY = listing('decrease-key', {
         x->right = H.min;
         x->left->right = x;
         H.min->left = x;
+        if (H.head == H.min) {
+            H.head = x;
+        }
         x->p = nullptr;
         x->mark = false;
     }
@@ -639,6 +679,9 @@ export const FIB_DECREASE_KEY = listing('decrease-key', {
         x.right = H.min;
         x.left.right = x;
         H.min.left = x;
+        if (H.head == H.min) {
+            H.head = x;
+        }
         x.p = null;
         x.mark = false;
     }
@@ -679,6 +722,9 @@ export const FIB_DECREASE_KEY = listing('decrease-key', {
         x.right = H.min;
         x.left.right = x;
         H.min.left = x;
+        if (H.head === H.min) {
+            H.head = x;
+        }
         x.p = null;
         x.mark = false;
     }
