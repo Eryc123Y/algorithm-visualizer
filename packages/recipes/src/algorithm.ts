@@ -7,7 +7,7 @@ import type { AnchoredSource, Locale } from '@algomotion/spec';
 import type { z } from 'zod';
 
 import { withMainField } from './notation/schema.ts';
-import { LANGUAGES, listing, type Language, type Snippet } from './snippet.ts';
+import { entriesOf, listing, type Code, type Snippet } from './snippet.ts';
 import { textIn, type Text } from './text.ts';
 import type { Trace } from './trace.ts';
 
@@ -116,7 +116,7 @@ export interface Algorithm<I = unknown> {
   /** At least one; the first is the default in menus and tests. */
   readonly examples: readonly [I, ...I[]];
   /** The code in every language, with the same anchors. */
-  readonly code: Readonly<Record<Language, Snippet>>;
+  readonly code: Code<Snippet>;
   /**
    * The title and code a run on `input` shows, when they depend on the
    * input: a sequence of operations shows only the code of the operations
@@ -158,13 +158,11 @@ export function namesOf(
 }
 
 /** The anchored sources of code in every language. */
-export function sourcesOf(
-  code: Readonly<Record<Language, Snippet>>,
-): AnchoredSource[] {
-  return LANGUAGES.map((language) => ({
+export function sourcesOf(code: Code<Snippet>): AnchoredSource[] {
+  return entriesOf(code).map(([language, s]) => ({
     language,
-    code: code[language].code,
-    anchors: Object.fromEntries(code[language].anchors),
+    code: s.code,
+    anchors: Object.fromEntries(s.anchors),
   }));
 }
 
@@ -182,7 +180,7 @@ export interface AlgorithmDef<S extends z.ZodType> {
   readonly main?: S extends z.ZodObject ? keyof S['shape'] & string : never;
   readonly examples: readonly [z.output<S>, ...z.output<S>[]];
   /** The code in each language, with `// @x` and `# @x` markers. */
-  readonly code: Readonly<Record<Language, string>>;
+  readonly code: Code<string>;
   run(input: z.output<S>, trace: Trace): RunOutcome | void;
 }
 

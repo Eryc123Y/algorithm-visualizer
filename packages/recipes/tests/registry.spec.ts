@@ -6,8 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { isCodeLine } from '@algomotion/core';
-import { parseVisualization, StepName } from '@algomotion/spec';
+import { hasCode, highlightCode } from '@algomotion/core';
+import {
+  parseVisualization,
+  StepName,
+  type AnchoredSource,
+} from '@algomotion/spec';
 
 import {
   algorithms,
@@ -21,14 +25,19 @@ import {
   type Algorithm,
   type AlgorithmRun,
 } from '../src/index.ts';
+import { PENDING_LANG } from './lang-pending.ts';
 import { CODE_SYNTAX, sourceProblems } from './code-checks.ts';
 
 /** Lower-case kebab-case, with a dotted operation for data structures. */
 const ID =
   /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?$/;
 
-function run(algorithm: Algorithm, input: unknown): AlgorithmRun {
-  const result = runModule(algorithm, input);
+function run(
+  algorithm: Algorithm,
+  input: unknown,
+  locale: 'en' | 'zh' = 'en',
+): AlgorithmRun {
+  const result = runModule(algorithm, input, { locale });
   if (!result.ok)
     throw new Error(
       `${algorithm.id} fails on ${JSON.stringify(input)}: ${JSON.stringify(result.error)}`,
@@ -36,7 +45,24 @@ function run(algorithm: Algorithm, input: unknown): AlgorithmRun {
   return result.value;
 }
 
+function checkSources(id: string, sources: readonly AnchoredSource[]) {
+  expect(sources.map((s) => s.language)).toEqual(
+    PENDING_LANG.includes(id) ? ['pseudocode', 'python'] : LANGUAGES,
+  );
+  const keys = Object.keys(sources[0]!.anchors).sort();
+  return sources.map((source) => {
+    expect(Object.keys(source.anchors).sort()).toEqual(keys);
+    const lines = highlightCode(source.code, source.language);
+    expect(sourceProblems(source, lines)).toEqual([]);
+    return { ...source, lines };
+  });
+}
+
 describe('the registry', () => {
+  it('keeps only known, distinct pending ids', () => {
+    expect(new Set(PENDING_LANG).size).toBe(PENDING_LANG.length);
+    for (const id of PENDING_LANG) expect(findAlgorithm(id)).toBeDefined();
+  });
   it('has unique, well-formed ids', () => {
     const ids = algorithms.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -99,27 +125,25 @@ describe.each(algorithms.map((a) => [a.id, a] as const))(
     });
 
     it('shows its code in every language, with the same anchors', () => {
-      const sources = sourcesOf(algorithm.code);
-      expect(sources.map((s) => s.language)).toEqual(LANGUAGES);
-      const [first, ...rest] = sources.map((s) =>
-        Object.keys(s.anchors).sort(),
-      );
-      for (const anchors of rest) expect(anchors).toEqual(first);
-      for (const source of sources) expect(sourceProblems(source)).toEqual([]);
+      checkSources(algorithm.id, sourcesOf(algorithm.code));
     });
 
-    it.each(algorithm.examples.map((input, k) => [k + 1, input] as const))(
-      'runs example %i into a valid document whose every step is narrated, named and on a line of code',
-      (_, input) => {
+    it.each(
+      algorithm.examples.flatMap((input, k) =>
+        (['en', 'zh'] as const).map(
+          (locale) => [k + 1, locale, input] as const,
+        ),
+      ),
+    )(
+      'runs example %i in %s into a valid document whose every step is narrated, named and on a line of code',
+      (_, locale, input) => {
         expect(algorithm.input.safeParse(input).success).toBe(true);
-        const { document } = run(algorithm, input);
+        const { document } = run(algorithm, input, locale);
         expect(parseVisualization(document).ok).toBe(true);
         expect(document.steps.length).toBeGreaterThan(0);
         // The code in every language, pseudocode first (ADR 0017).
         expect(document.source).toBeUndefined();
-        expect(document.sources!.map((s) => s.language)).toEqual(LANGUAGES);
-        for (const source of document.sources!)
-          expect(sourceProblems(source)).toEqual([]);
+        const sources = checkSources(algorithm.id, document.sources!);
         for (const [k, step] of document.steps.entries()) {
           const where = `step ${k + 1}`;
           const meta = step.meta ?? {};
@@ -129,13 +153,12 @@ describe.each(algorithms.map((a) => [a.id, a] as const))(
           // The quality bar: every step points at a line of code in every
           // language.
           expect(meta.at, where).toBeDefined();
-          for (const { language, code, anchors } of document.sources!) {
+          for (const { language, lines, anchors } of sources) {
             const line = anchors[meta.at!];
             expect(line, `${where} in ${language}`).toBeDefined();
-            expect(
-              isCodeLine(code.split('\n')[line! - 1]!, language),
-              `${where} in ${language}`,
-            ).toBe(true);
+            expect(hasCode(lines[line! - 1]), `${where} in ${language}`).toBe(
+              true,
+            );
           }
         }
       },

@@ -73,6 +73,97 @@ export const randomizedQuicksort = defineAlgorithm({
           a[i + 1], a[r] = a[r], a[i + 1]  # @place
           return i + 1
     `,
+    cpp: `
+      int partition(vector<double>& a, int p, int r) {
+          double x = a[r];  // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) {  // @compare
+                  i++;
+                  swap(a[i], a[j]);  // @swap
+              }
+          }
+          swap(a[i + 1], a[r]);  // @place
+          return i + 1;
+      }
+
+      int randomizedPartition(vector<double>& a, int p, int r) {
+          static mt19937 rng(random_device{}());
+          int k = uniform_int_distribution<int>(p, r)(rng);
+          swap(a[r], a[k]);  // @random
+          return partition(a, p, r);
+      }
+
+      void randomizedQuicksort(vector<double>& a, int p, int r) {
+          if (p < r) {  // @single
+              int q = randomizedPartition(a, p, r);
+              randomizedQuicksort(a, p, q - 1);
+              randomizedQuicksort(a, q + 1, r);
+          }
+      }
+    `,
+    java: `
+      static int partition(double[] a, int p, int r) {
+          double x = a[r];  // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) {  // @compare
+                  i++;
+                  double temp = a[i];  // @swap
+                  a[i] = a[j];
+                  a[j] = temp;
+              }
+          }
+          double temp = a[i + 1];  // @place
+          a[i + 1] = a[r];
+          a[r] = temp;
+          return i + 1;
+      }
+
+      static int randomizedPartition(double[] a, int p, int r) {
+          int k = p + new Random().nextInt(r - p + 1);
+          double temp = a[r];  // @random
+          a[r] = a[k];
+          a[k] = temp;
+          return partition(a, p, r);
+      }
+
+      static void randomizedQuicksort(double[] a, int p, int r) {
+          if (p < r) {  // @single
+              int q = randomizedPartition(a, p, r);
+              randomizedQuicksort(a, p, q - 1);
+              randomizedQuicksort(a, q + 1, r);
+          }
+      }
+    `,
+    javascript: `
+      function partition(a, p, r) {
+          const x = a[r];  // @pivot
+          let i = p - 1;
+          for (let j = p; j < r; j++) {
+              if (a[j] <= x) {  // @compare
+                  i++;
+                  [a[i], a[j]] = [a[j], a[i]];  // @swap
+              }
+          }
+          [a[i + 1], a[r]] = [a[r], a[i + 1]];  // @place
+          return i + 1;
+      }
+
+      function randomizedPartition(a, p, r) {
+          const k = p + Math.floor(Math.random() * (r - p + 1));
+          [a[r], a[k]] = [a[k], a[r]];  // @random
+          return partition(a, p, r);
+      }
+
+      function randomizedQuicksort(a, p, r) {
+          if (p < r) {  // @single
+              const q = randomizedPartition(a, p, r);
+              randomizedQuicksort(a, p, q - 1);
+              randomizedQuicksort(a, q + 1, r);
+          }
+      }
+    `,
   },
   run: ({ values, seed }, trace) =>
     recordQuicksort(values, trace, seededRandom(seed)),

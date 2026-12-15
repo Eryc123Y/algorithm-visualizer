@@ -134,7 +134,7 @@ Shorthands keep documents short: `"initial": [5, 3, 8]` generates element ids, a
 
 `@algomotion/recipes` holds ready-made visualizations of classic algorithms and data structures, and a typed recorder for producing documents from running code.
 
-Every algorithm, and every operation of a data structure, is a module of one registry ([ADR 0019](docs/adr/0019-algorithm-registry.md)) with a stable id, a Zod input schema, examples, and its code in pseudocode and Python. `runAlgorithm(id, input)` checks the input, records the run and validates the document:
+Every algorithm, and every operation of a data structure, is a module of one registry ([ADR 0019](docs/adr/0019-algorithm-registry.md)) with a stable id, a Zod input schema, examples, and its code in pseudocode and Python. All 10 sorting modules also offer C++, Java and JavaScript. `runAlgorithm(id, input)` checks the input, records the run and validates the document:
 
 ```ts
 import { runAlgorithm, Recorder } from '@algomotion/recipes';

@@ -63,6 +63,94 @@ export const heapsort = defineAlgorithm({
               a[i], a[largest] = a[largest], a[i]  # @swap
               max_heapify(a, largest, size)
     `,
+    cpp: `
+      void maxHeapify(vector<double>& a, int i, int size) {
+          int l = 2 * i + 1, r = 2 * i + 2;
+          int largest = l < size && a[l] > a[i] ? l : i;  // @left
+          if (r < size && a[r] > a[largest]) {  // @right
+              largest = r;
+          }
+          if (largest != i) {  // @stop
+              swap(a[i], a[largest]);  // @swap
+              maxHeapify(a, largest, size);
+          }
+      }
+
+      void buildMaxHeap(vector<double>& a, int n) {
+          for (int i = n / 2 - 1; i >= 0; i--) {
+              maxHeapify(a, i, n);  // @heapify
+          }
+      }
+
+      void heapsort(vector<double>& a) {
+          int n = static_cast<int>(a.size());
+          buildMaxHeap(a, n);  // @build
+          for (int last = n - 1; last > 0; last--) {  // @sorted
+              swap(a[0], a[last]);  // @extract
+              maxHeapify(a, 0, last);
+          }
+      }
+    `,
+    java: `
+      static void maxHeapify(double[] a, int i, int size) {
+          int l = 2 * i + 1, r = 2 * i + 2;
+          int largest = l < size && a[l] > a[i] ? l : i;  // @left
+          if (r < size && a[r] > a[largest]) {  // @right
+              largest = r;
+          }
+          if (largest != i) {  // @stop
+              double temp = a[i];  // @swap
+              a[i] = a[largest];
+              a[largest] = temp;
+              maxHeapify(a, largest, size);
+          }
+      }
+
+      static void buildMaxHeap(double[] a, int n) {
+          for (int i = n / 2 - 1; i >= 0; i--) {
+              maxHeapify(a, i, n);  // @heapify
+          }
+      }
+
+      static void heapsort(double[] a) {
+          int n = a.length;
+          buildMaxHeap(a, n);  // @build
+          for (int last = n - 1; last > 0; last--) {  // @sorted
+              double temp = a[0];  // @extract
+              a[0] = a[last];
+              a[last] = temp;
+              maxHeapify(a, 0, last);
+          }
+      }
+    `,
+    javascript: `
+      function maxHeapify(a, i, size) {
+          const l = 2 * i + 1, r = 2 * i + 2;
+          let largest = l < size && a[l] > a[i] ? l : i;  // @left
+          if (r < size && a[r] > a[largest]) {  // @right
+              largest = r;
+          }
+          if (largest !== i) {  // @stop
+              [a[i], a[largest]] = [a[largest], a[i]];  // @swap
+              maxHeapify(a, largest, size);
+          }
+      }
+
+      function buildMaxHeap(a, n) {
+          for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
+              maxHeapify(a, i, n);  // @heapify
+          }
+      }
+
+      function heapsort(a) {
+          const n = a.length;
+          buildMaxHeap(a, n);  // @build
+          for (let last = n - 1; last > 0; last--) {  // @sorted
+              [a[0], a[last]] = [a[last], a[0]];  // @extract
+              maxHeapify(a, 0, last);
+          }
+      }
+    `,
   },
   run({ values }, trace) {
     const a = [...values];

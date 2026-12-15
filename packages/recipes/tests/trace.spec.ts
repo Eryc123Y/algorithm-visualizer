@@ -13,6 +13,9 @@ import {
 import { joinListings, listing } from '../src/snippet.ts';
 
 const code = {
+  cpp: 'swap(a[0],a[1]); // @swap',
+  java: 'int t=a[0]; a[0]=a[1]; a[1]=t; // @swap',
+  javascript: '[a[0],a[1]]=[a[1],a[0]]; // @swap',
   pseudocode: 'SWAP(a)\n    exchange a[0] with a[1]  // @swap',
   python: 'def swap(a):\n    a[0], a[1] = a[1], a[0]  # @swap',
 };
@@ -71,6 +74,9 @@ describe('silentTrace', () => {
 
 describe('listingTrace', () => {
   const other = listing('other', {
+    cpp: 'return; // @end',
+    java: 'return; // @end',
+    javascript: 'return; // @end',
     pseudocode: 'OTHER()\n    return  // @end',
     python: 'def other():\n    return  # @end',
   });

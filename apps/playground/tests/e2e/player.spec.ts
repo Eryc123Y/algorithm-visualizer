@@ -461,3 +461,31 @@ test.describe('random interaction', () => {
       }
     });
 });
+
+test('keeps the sorting frame and selected language on reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByTestId('example').selectOption('Bubble sort');
+  const player = page.getByTestId('player');
+  const menu = player.getByRole('combobox', { name: 'Code language' });
+  await player.getByRole('button', { name: 'Next step' }).click();
+  await expect(player).toHaveAttribute('frame', '1');
+  for (const language of [
+    'pseudocode',
+    'python',
+    'cpp',
+    'java',
+    'javascript',
+  ]) {
+    await menu.selectOption(language);
+    await expect(menu).toHaveValue(language);
+    await expect(player).toHaveAttribute('frame', '1');
+    await expect(
+      player.locator('.line.current .tok-keyword').first(),
+    ).toHaveText('if');
+  }
+  await page.reload();
+  await page.getByTestId('example').selectOption('Bubble sort');
+  await expect(menu).toHaveValue('javascript');
+});

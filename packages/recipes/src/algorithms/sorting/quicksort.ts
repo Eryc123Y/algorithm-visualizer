@@ -58,6 +58,76 @@ export const quicksort = defineAlgorithm({
           a[i + 1], a[r] = a[r], a[i + 1]  # @place
           return i + 1
     `,
+    cpp: `
+      int partition(vector<double>& a, int p, int r) {
+          double x = a[r];  // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) {  // @compare
+                  i++;
+                  swap(a[i], a[j]);  // @swap
+              }
+          }
+          swap(a[i + 1], a[r]);  // @place
+          return i + 1;
+      }
+
+      void quicksort(vector<double>& a, int p, int r) {
+          if (p < r) {  // @single
+              int q = partition(a, p, r);
+              quicksort(a, p, q - 1);
+              quicksort(a, q + 1, r);
+          }
+      }
+    `,
+    java: `
+      static int partition(double[] a, int p, int r) {
+          double x = a[r];  // @pivot
+          int i = p - 1;
+          for (int j = p; j < r; j++) {
+              if (a[j] <= x) {  // @compare
+                  i++;
+                  double temp = a[i];  // @swap
+                  a[i] = a[j];
+                  a[j] = temp;
+              }
+          }
+          double temp = a[i + 1];  // @place
+          a[i + 1] = a[r];
+          a[r] = temp;
+          return i + 1;
+      }
+
+      static void quicksort(double[] a, int p, int r) {
+          if (p < r) {  // @single
+              int q = partition(a, p, r);
+              quicksort(a, p, q - 1);
+              quicksort(a, q + 1, r);
+          }
+      }
+    `,
+    javascript: `
+      function partition(a, p, r) {
+          const x = a[r];  // @pivot
+          let i = p - 1;
+          for (let j = p; j < r; j++) {
+              if (a[j] <= x) {  // @compare
+                  i++;
+                  [a[i], a[j]] = [a[j], a[i]];  // @swap
+              }
+          }
+          [a[i + 1], a[r]] = [a[r], a[i + 1]];  // @place
+          return i + 1;
+      }
+
+      function quicksort(a, p, r) {
+          if (p < r) {  // @single
+              const q = partition(a, p, r);
+              quicksort(a, p, q - 1);
+              quicksort(a, q + 1, r);
+          }
+      }
+    `,
   },
   run: ({ values }, trace) => recordQuicksort(values, trace),
 });

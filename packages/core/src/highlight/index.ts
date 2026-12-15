@@ -6,6 +6,9 @@
  * theme decides how each class looks. Languages without a tokenizer stay
  * plain.
  */
+import { tokenizeCpp } from './cpp.ts';
+import { tokenizeJava } from './java.ts';
+import { tokenizeJavaScript } from './javascript.ts';
 import { tokenizePseudocode } from './pseudocode.ts';
 import { tokenizePython } from './python.ts';
 
@@ -35,6 +38,11 @@ const tokenizers = new Map<string, Tokenizer>([
   ['pseudocode', tokenizePseudocode],
   ['python', tokenizePython],
   ['py', tokenizePython],
+  ['cpp', tokenizeCpp],
+  ['c++', tokenizeCpp],
+  ['java', tokenizeJava],
+  ['javascript', tokenizeJavaScript],
+  ['js', tokenizeJavaScript],
 ]);
 
 /** Languages with highlighting, by the names `source.language` may use. */
@@ -61,8 +69,13 @@ export function highlightCode(code: string, language?: string): CodeLine[] {
  * lines counts as code.
  */
 export function isCodeLine(line: string, language?: string): boolean {
-  return highlightCode(line, language).some((tokens) =>
-    tokens.some((t) => t.kind !== 'comment' && t.text.trim() !== ''),
+  return highlightCode(line, language).some(hasCode);
+}
+
+/** Test a line highlighted in context, including across block comments. */
+export function hasCode(tokens: CodeLine | undefined): boolean {
+  return (
+    tokens?.some((t) => t.kind !== 'comment' && t.text.trim() !== '') ?? false
   );
 }
 

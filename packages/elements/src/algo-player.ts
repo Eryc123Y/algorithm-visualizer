@@ -511,6 +511,11 @@ export class AlgoPlayer extends LitElement {
   }
 
   protected override updated(): void {
+    // A new option may not exist yet when Lit writes the select's value.
+    const menu =
+      this.renderRoot.querySelector<HTMLSelectElement>('select.languages');
+    if (menu && menu.value !== this.currentLanguage)
+      menu.value = this.currentLanguage ?? '';
     this.#drawScene();
     this.#scrollCodeLine();
   }
@@ -875,7 +880,7 @@ export class AlgoPlayer extends LitElement {
                             ({ language }) =>
                               html`<option
                                 value=${language ?? ''}
-                                ?selected=${language === listing.language}
+                                .selected=${language === listing.language}
                               >
                                 ${languageName(language, this.#locale)}
                               </option>`,

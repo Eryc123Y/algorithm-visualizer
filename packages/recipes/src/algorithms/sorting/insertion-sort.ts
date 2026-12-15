@@ -39,6 +39,45 @@ export const insertionSort = defineAlgorithm({
                   j -= 1
               a[j + 1] = key  # @insert
     `,
+    cpp: `
+      void insertionSort(vector<double>& a) {
+          for (int i = 1; i < static_cast<int>(a.size()); i++) {  // @sorted
+              double key = a[i];  // @key
+              int j = i - 1;
+              while (j >= 0 && a[j] > key) {  // @compare
+                  a[j + 1] = a[j];  // @shift
+                  j--;
+              }
+              a[j + 1] = key;  // @insert
+          }
+      }
+    `,
+    java: `
+      static void insertionSort(double[] a) {
+          for (int i = 1; i < a.length; i++) {  // @sorted
+              double key = a[i];  // @key
+              int j = i - 1;
+              while (j >= 0 && a[j] > key) {  // @compare
+                  a[j + 1] = a[j];  // @shift
+                  j--;
+              }
+              a[j + 1] = key;  // @insert
+          }
+      }
+    `,
+    javascript: `
+      function insertionSort(a) {
+          for (let i = 1; i < a.length; i++) {  // @sorted
+              const key = a[i];  // @key
+              let j = i - 1;
+              while (j >= 0 && a[j] > key) {  // @compare
+                  a[j + 1] = a[j];  // @shift
+                  j--;
+              }
+              a[j + 1] = key;  // @insert
+          }
+      }
+    `,
   },
   run({ values }, trace) {
     const a = [...values];

@@ -82,6 +82,96 @@ export const radixSort = defineAlgorithm({
               b[c[x]] = a[j]
           return b  # @copy
     `,
+    cpp: `
+      vector<int> countingSortOnDigit(const vector<int>& a, int i) {
+          int n = static_cast<int>(a.size());
+          vector<int> b(n), c(10);
+          int place = 1;
+          for (int t = 1; t < i; t++) {
+              place *= 10;
+          }
+          for (int j = 0; j < n; j++) {
+              int x = a[j] / place % 10;
+              c[x]++;  // @count
+          }
+          for (int x = 1; x < 10; x++) {
+              c[x] += c[x - 1];  // @sum
+          }
+          for (int j = n - 1; j >= 0; j--) {
+              int x = a[j] / place % 10;
+              c[x]--;  // @place
+              b[c[x]] = a[j];
+          }
+          return b;  // @copy
+      }
+
+      vector<int> radixSort(vector<int> a, int d) {
+          for (int i = 1; i <= d; i++) {
+              a = countingSortOnDigit(a, i);  // @pass
+          }
+          return a;  // @sorted
+      }
+    `,
+    java: `
+      static int[] countingSortOnDigit(int[] a, int i) {
+          int n = a.length;
+          int[] b = new int[n], c = new int[10];
+          int place = 1;
+          for (int t = 1; t < i; t++) {
+              place *= 10;
+          }
+          for (int j = 0; j < n; j++) {
+              int x = a[j] / place % 10;
+              c[x]++;  // @count
+          }
+          for (int x = 1; x < 10; x++) {
+              c[x] += c[x - 1];  // @sum
+          }
+          for (int j = n - 1; j >= 0; j--) {
+              int x = a[j] / place % 10;
+              c[x]--;  // @place
+              b[c[x]] = a[j];
+          }
+          return b;  // @copy
+      }
+
+      static int[] radixSort(int[] a, int d) {
+          for (int i = 1; i <= d; i++) {
+              a = countingSortOnDigit(a, i);  // @pass
+          }
+          return a;  // @sorted
+      }
+    `,
+    javascript: `
+      function countingSortOnDigit(a, i) {
+          const n = a.length;
+          const b = new Array(n), c = new Array(10).fill(0);
+          let place = 1;
+          for (let t = 1; t < i; t++) {
+              place *= 10;
+          }
+          for (let j = 0; j < n; j++) {
+              const x = Math.floor(a[j] / place) % 10;
+              c[x]++;  // @count
+          }
+          for (let x = 1; x < 10; x++) {
+              c[x] += c[x - 1];  // @sum
+          }
+          for (let j = n - 1; j >= 0; j--) {
+              const x = Math.floor(a[j] / place) % 10;
+              c[x]--;  // @place
+              b[c[x]] = a[j];
+          }
+          return b;  // @copy
+      }
+
+      function radixSort(a, d) {
+          for (let i = 1; i <= d; i++) {
+              a = countingSortOnDigit(a, i);  // @pass
+          }
+          return a;  // @sorted
+      }
+    `,
   },
   run({ values }, trace) {
     const n = values.length;

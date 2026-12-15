@@ -7,7 +7,7 @@ import {
   snippet,
   snippetOf,
 } from '../src/snippet.ts';
-import { badIndents } from './code-checks.ts';
+import { badIndents, CODE_SYNTAX, sourceProblems } from './code-checks.ts';
 
 describe('snippet', () => {
   it('strips # @name markers in Python and remembers their lines', () => {
@@ -65,11 +65,14 @@ describe('snippet', () => {
 describe('listing', () => {
   it('holds the code in every language', () => {
     const l = listing('f', {
+      javascript: 'return 1; // @one',
+      java: 'return 1; // @one',
+      cpp: 'return 1; // @one',
       pseudocode: 'F()\n    return 1 // @one',
       python: 'def f():\n    return 1  # @one',
     });
     expect(l.name).toBe('f');
-    expect(LANGUAGES.map((language) => l.code[language].language)).toEqual(
+    expect(LANGUAGES.map((language) => l.code[language]?.language)).toEqual(
       LANGUAGES,
     );
   });
@@ -173,4 +176,98 @@ describe('badIndents', () => {
       ),
     ).toEqual([]);
   });
+});
+
+const pair = { pseudocode: 'F() // @go', python: 'f() # @go' };
+const full = {
+  ...pair,
+  javascript: 'f(); // @go',
+  cpp: 'f(); // @go',
+  java: 'f(); // @go',
+};
+
+it('orders optional languages and rejects invalid keys and missing bases', () => {
+  expect(Object.keys(listing('f', { ...pair, java: full.java }).code)).toEqual([
+    'pseudocode',
+    'python',
+    'java',
+  ]);
+  for (const invalid of [
+    { python: pair.python },
+    { pseudocode: pair.pseudocode },
+    { ...pair, js: 'f()' },
+    { ...pair, cpp: undefined },
+  ]) {
+    expect(() => listing('f', invalid as typeof pair)).toThrow();
+  }
+});
+it('joins five listings in canonical order and rejects mixed families', () => {
+  const a = listing('a', full),
+    b = listing('b', full),
+    c = listing('c', pair);
+  const sources = joinListings([a, b, a]).sources;
+  expect(sources.map((s) => s.language)).toEqual(LANGUAGES);
+  for (const s of sources) expect(s.anchors).toEqual({ 'a-go': 1, 'b-go': 3 });
+  expect(() => joinListings([a, c])).toThrow(/c.*cpp/);
+  expect(() => joinListings([c, a])).toThrow(/a.*cpp/);
+});
+describe.each(['cpp', 'java', 'javascript'] as const)(
+  '%s recipe style',
+  (language) => {
+    it('leaves marker-like text in block comments intact', () => {
+      const shown = 'return 1; /* // @fake\n// @inside\n*/ return 2;';
+      const result = snippet(language, shown + ' // @real');
+      expect(result.code).toBe(shown);
+      expect([...result.anchors]).toEqual([['real', 3]]);
+    });
+    it('requires the same marker set even for unused markers', () => {
+      for (const text of ['x # @go', 'x // @extra', 'x // @go\ny // @extra'])
+        expect(() => listing('f', { ...full, [language]: text })).toThrow(
+          /Marker/,
+        );
+    });
+    it('checks labels, callbacks, leading closers and one continuation level', () => {
+      for (const code of [
+        'if (x) {\n    f();\n} else if (y) {\n    g();\n}',
+        'switch (\n    f(x)\n) {\n    case 1:\n        f();\n    default:\n        g();\n}',
+        'switch (x) {\n    case 1:\n    case 2:\n        f();\n    default:\n        g();\n}',
+        'f(() => {\n    run();\n});',
+        'f(a[g(\n    x\n)]);',
+        'f() {\n/* {\n ] */\n    print("}"); // (\n}',
+      ]) {
+        expect(badIndents(code, language)).toEqual([]);
+        for (const [k, line] of code.split('\n').entries()) {
+          if (line.includes('/*') || line.includes('*/')) continue;
+          const lines = code.split('\n');
+          lines[k] = ' ' + line;
+          expect(badIndents(lines.join('\n'), language)).toContain(lines[k]);
+        }
+      }
+      for (const bad of [
+        '([)]',
+        '}',
+        'g(',
+        'f();\n    x;',
+        '#define X 1',
+        '"a\\\nb"',
+        'f(() => {\n        x();\n});',
+        'switch (x) {\n    case 1:\n    f();\n}',
+      ])
+        expect(badIndents(bad, language)).not.toEqual([]);
+    });
+    it('checks width, classified tokens and comments in context', () => {
+      expect(
+        sourceProblems({ language, code: '/*\nx\n*/', anchors: { go: 2 } }),
+      ).toContain(language + ' anchor @go is not on a line of code');
+      expect(
+        sourceProblems({ language, code: 'x'.repeat(121), anchors: {} }),
+      ).toHaveLength(2);
+    });
+  },
+);
+it('recognises syntax without banning ordinary prose', () => {
+  for (const s of ['a.length', 'std::sort', 'node->key', 'i++', 'System.out'])
+    expect(s).toMatch(CODE_SYNTAX);
+  for (const s of ['A new class begins.', '创建一个新类。'])
+    expect(s).not.toMatch(CODE_SYNTAX);
 });

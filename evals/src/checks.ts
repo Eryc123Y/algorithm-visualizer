@@ -5,7 +5,7 @@
  */
 import {
   highlightCode,
-  isCodeLine,
+  hasCode,
   type ArrayState,
   type BTreeState,
   type PlaneState,
@@ -212,11 +212,9 @@ export function twoLanguages(trace: Trace, minAnchors = 2): string[] {
     ),
   ];
   const offCode = sources!.flatMap(({ language, code, anchors }) => {
-    const lines = code.split('\n');
+    const lines = highlightCode(code, language);
     return used
-      .filter(
-        (at) => !isCodeLine(lines[(anchors[at] ?? 0) - 1] ?? '', language),
-      )
+      .filter((at) => !hasCode(lines[(anchors[at] ?? 0) - 1]))
       .map((at) => `${language} @${at}`);
   });
   const pseudocode = sources!.find((s) => s.language === 'pseudocode')!;
