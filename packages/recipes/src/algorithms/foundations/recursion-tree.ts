@@ -109,6 +109,42 @@ export const recursionTree = defineAlgorithm({
               cost += tree_cost(n // b, a, b, f)  # @split
           return cost  # @total
     `,
+    cpp: `
+      double treeCost(int n, int a, int b, const std::function<double(int)>& f) {
+          if (n == 1) {
+              return 1;  // @leaf
+          }
+          double cost = f(n);  // @cost
+          for (int i = 0; i < a; i++) {
+              cost += treeCost(n / b, a, b, f);  // @split
+          }
+          return cost;  // @total
+      }
+    `,
+    java: `
+      static double treeCost(int n, int a, int b, java.util.function.IntToDoubleFunction f) {
+          if (n == 1) {
+              return 1;  // @leaf
+          }
+          double cost = f.applyAsDouble(n);  // @cost
+          for (int i = 0; i < a; i++) {
+              cost += treeCost(n / b, a, b, f);  // @split
+          }
+          return cost;  // @total
+      }
+    `,
+    javascript: `
+      function treeCost(n, a, b, f) {
+          if (n === 1) {
+              return 1;  // @leaf
+          }
+          let cost = f(n);  // @cost
+          for (let i = 0; i < a; i++) {
+              cost += treeCost(Math.floor(n / b), a, b, f);  // @split
+          }
+          return cost;  // @total
+      }
+    `,
   },
   run({ recurrence, n: given }, trace) {
     const { a, b, d } = recurrence;

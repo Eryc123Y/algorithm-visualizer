@@ -56,6 +56,41 @@ export const randomPermutation = defineAlgorithm({
               a[i], a[j] = a[j], a[i]  # @swap
           return a  # @done
     `,
+    cpp: `
+      // draw(lo, hi) returns a uniform integer including both endpoints.
+      std::vector<double>& randomlyPermute(std::vector<double>& a, const std::function<int(int, int)>& draw) {
+          int n = static_cast<int>(a.size());
+          for (int i = 0; i < n; i++) {
+              int j = draw(i, n - 1);  // @draw
+              std::swap(a[i], a[j]);  // @swap
+          }
+          return a;  // @done
+      }
+    `,
+    java: `
+      // draw(lo, hi) returns a uniform integer including both endpoints.
+      static double[] randomlyPermute(double[] a, java.util.function.IntBinaryOperator draw) {
+          int n = a.length;
+          for (int i = 0; i < n; i++) {
+              int j = draw.applyAsInt(i, n - 1);  // @draw
+              double tmp = a[i];
+              a[i] = a[j];  // @swap
+              a[j] = tmp;
+          }
+          return a;  // @done
+      }
+    `,
+    javascript: `
+      // draw(lo, hi) returns a uniform integer including both endpoints.
+      function randomlyPermute(a, draw) {
+          const n = a.length;
+          for (let i = 0; i < n; i++) {
+              const j = draw(i, n - 1);  // @draw
+              [a[i], a[j]] = [a[j], a[i]];  // @swap
+          }
+          return a;  // @done
+      }
+    `,
   },
   run({ values, seed }, trace) {
     const n = values.length;
