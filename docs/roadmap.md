@@ -206,8 +206,8 @@ Independent of Phase 2, so the two can interleave.
 - [ ] **4.3 Publish** _owner_: npm packages, the CDN bundle, the Typst package, the LaTeX package and the standalone executable.
   - `1.0.0-alpha.1` (2026-11-14): the eight npm packages under the `alpha` tag (it is also `latest`, as their only version), and a [GitHub pre-release](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0-alpha.1) with the Typst and LaTeX packages, the standalone command for macOS on Apple silicon and the player's files; licence GPL-3.0-or-later (#153, #154, #155). Left for 1.0: the final npm release, Typst Universe, CTAN, and standalone executables for other platforms.
   - Ready for 1.0 (2026-11-22): `node scripts/version.ts` sets every version the repository writes, but for the lock file, which `npm install --package-lock-only` updates, and a test keeps them in step; the Release files workflow builds the standalone command for macOS (arm64 and x64), Linux (x64 and arm64) and Windows (x64) and packs the archives; the Worker deploys anywhere; [the release steps](releasing.md) (#165, #166, #167). The release check after 5.8 passed (#168): on `main` after a fresh `npm ci`, `npm run check` (4,627 tests), the build, the E2E suites (217 and 185), `test:typst` (43), `test:latex` (64), `test:standalone` (141) and `test:worker` (5) pass, and every test passed at `FUZZ_RUNS=5000` with no counterexample; [the sizes](sizes.md) were remeasured. Left: the version and the publishing, by the owner.
-  - `1.0.0` (2026-11-23, #176): every version set to `1.0.0`, the alpha notes gone from the READMEs and the guides; then the npm packages, the GitHub release with the standalone command for five platforms, and CTAN. Typst Universe waits for the owner's other submissions there.
-  - Typst Universe (#172): the README's examples compile as `@preview/algomotion`, Typst's linter passes but for the size of `engine.bc`, and a workflow checks both; [the release steps](releasing.md) have the submission's notes.
+  - `1.0.0` (2026-11-23, #176): every version in the repository set to `1.0.0`, the alpha notes gone from the READMEs and the guides, and a [GitHub release](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) published with the standalone command for five platforms, the Typst and LaTeX packages, and the player's files. After the CTAN team asked for CLI installation steps in the LaTeX README and manual (#177, #178), the owner decided to skip backfilling `1.0.0` to npm (which still carries `1.0.0-alpha.1`) and publish npm `latest`, the CTAN reupload, the GitHub release and Typst Universe together as `1.1.0`.
+  - Typst Universe (#172): the README's examples compile as `@preview/algomotion`, Typst's linter passes but for the size warnings of `plugin.wasm` and `engine.bc`, and a workflow checks both; [the release steps](releasing.md) have the submission's notes.
   - CTAN (#174): a manual whose figures the package draws, the CTAN archive with it, and pkgcheck in a workflow; [the release steps](releasing.md) have the upload's notes.
   - Third-party notices (#173): the Typst package, the standalone command, the player and the MCP player page carry the notices of the software they bundle, and their builds fail on a package the notices leave out.
 - [x] **4.4 Release check.**
@@ -247,15 +247,15 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
 
 ## After 1.0
 
-- More languages ([ADR 0048](adr/0048-more-languages.md)):
-  - [x] C++, Java and JavaScript alongside pseudocode and Python across all 170 modules.
+- More languages ([ADR 0048](adr/0048-more-languages.md), #188):
+  - [x] C++, Java and JavaScript alongside pseudocode and Python across all 170 modules (#189, #190, #191, #192, #193, #194, #195).
 - More structures:
-  - [x] treap (`treap`: search, insert, delete) and splay tree (`splay-tree`: search, insert, delete).
-  - [x] binomial heap (`binomial-heap`: insert, union, extract-min, decrease-key, delete) and pairing heap (`pairing-heap`: insert, union, extract-min, decrease-key).
-  - [x] segment tree (`segment-tree`: query, update) and Fenwick tree (`fenwick-tree`: prefix-sum, update, range-sum).
-  - [x] LRU cache (`lru-cache`: get, put).
-  - [x] B+ tree (`b-plus-tree`: search, range-search, insert, delete), the first addition of protocol 1.1 ([ADR 0046](adr/0046-b-plus-tree.md)).
-  - [x] skip list (`skip-list`: search, insert, delete), adding the `skipList` kind in protocol 1.2 ([ADR 0047](adr/0047-skip-list-kind.md)).
+  - [x] treap (`treap`: search, insert, delete) and splay tree (`splay-tree`: search, insert, delete) (#180).
+  - [x] binomial heap (`binomial-heap`: insert, union, extract-min, decrease-key, delete) and pairing heap (`pairing-heap`: insert, union, extract-min, decrease-key) (#181).
+  - [x] segment tree (`segment-tree`: query, update) and Fenwick tree (`fenwick-tree`: prefix-sum, update, range-sum) (#182).
+  - [x] LRU cache (`lru-cache`: get, put) (#183).
+  - [x] B+ tree (`b-plus-tree`: search, range-search, insert, delete), the first addition of protocol 1.1 ([ADR 0046](adr/0046-b-plus-tree.md), #184, #185).
+  - [x] skip list (`skip-list`: search, insert, delete), adding the `skipList` kind in protocol 1.2 ([ADR 0047](adr/0047-skip-list-kind.md), #186, #187).
 - An A2UI adapter.
 - Third-party structure kinds.
 - Links between structures, such as an array entry pointing at a tree node.

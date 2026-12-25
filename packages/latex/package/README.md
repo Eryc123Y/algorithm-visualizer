@@ -213,4 +213,4 @@ The repository's [`examples/`](https://github.com/Eryc123Y/algorithm-visualizer/
 
 The package is free software under the GNU General Public License, version 3 or later (`LICENSE`). The figures it draws are yours.
 
-It is part of [algomotion](https://algomotion.turing2234.com), by Eryc123Y (<https://github.com/Eryc123Y>). Report problems and ask questions at <https://github.com/Eryc123Y/algorithm-visualizer/issues>.
+It is part of [algomotion](https://algomotion.turing2234.com), by Yang Xingyu (<https://github.com/Eryc123Y>). Report problems and ask questions at <https://github.com/Eryc123Y/algorithm-visualizer/issues>.

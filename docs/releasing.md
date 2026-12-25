@@ -18,7 +18,7 @@ npm run test:worker
 ```
 
 - Run every test deep with `FUZZ_RUNS=5000 npx vitest run`, about an hour on a 10-core machine.
-- Remeasure the bundles with `npm run sizes`, and commit `docs/sizes.md` if they moved.
+- Remeasure the bundles with `npm run sizes -- --write`, and commit `docs/sizes.md` if they moved.
 - Look at the figures with `npm run gallery`, in both languages.
 
 ## 2. Versions
@@ -26,20 +26,20 @@ npm run test:worker
 The npm packages share one version, and the Typst and the LaTeX package each have their own (ADR 0021). One command sets them everywhere the repository writes them. `scripts/versions.spec.ts` fails if any place disagrees.
 
 ```sh
-node scripts/version.ts --npm 1.0.0 --typst 1.0.0 --latex 1.0.0
+node scripts/version.ts --npm <version> --typst <version> --latex <version>
 ```
 
 Then, in the same pull request:
 
 - **Lock file.** Set the root package's version in `package-lock.json`, or run `npm install --package-lock-only`.
-- **Changelog.** Turn `## Unreleased` in `CHANGELOG.md` into `## 1.0.0 (date)`, with a sentence on the release.
+- **Changelog.** Turn `## Unreleased` in `CHANGELOG.md` into `## <version> (date)`, with a sentence on the release.
 - **Words.** Update what the docs say about where to get each output: the status sections of `README.md` and `README.zh-CN.md`, and the guide's install notes in both languages (`apps/site/src/docs/guides/`, `start`, `web`, `typst` and `latex`).
   - Once the Typst package is on Universe, imports change from `@local/algomotion` to `@preview/algomotion`.
   - Delete the "Not on Typst Universe yet" note at the top of `packages/typst/package/README.md`, which is the package's page on Typst Universe.
   - Once the LaTeX package is on CTAN, the install steps change too.
 - **Roadmap.** Tick the release in `docs/roadmap.md`.
 
-Merge it, then tag the merge commit: `git tag v1.0.0 && git push origin v1.0.0`.
+Merge it, then tag the merge commit: `git tag v<version> && git push origin v<version>`.
 
 ## 3. Files
 
@@ -63,20 +63,20 @@ The tag also starts the **Typst Universe** workflow (`.github/workflows/typst-un
 - **Typst Universe.** Fork [typst/packages](https://github.com/typst/packages), with a [sparse checkout](https://github.com/typst/packages/blob/main/docs/tips.md#sparse-checkout-of-the-repository) of `packages/preview/algomotion`. From a checkout of the tag, after `npm ci`, run `scripts/typst-universe.sh <your clone>`: it builds the engine, lays the package out in the clone and checks it there, and leaves a version already there alone unless given `--replace`. Or copy the `typst-universe` artifact's `packages/` into the clone. Commit it, and open a pull request named `algomotion:<version>`, with the repository's template. For the first version, its notes can say:
   - **Description.** Draw step-by-step figures of algorithms and data structures: name an algorithm of the registry and its input, or pass a document, pick a step, and get the SVG figure the player and `algomotion export` draw, in notes, series and slides (polylux and touying), in nine themes and in English or Chinese.
   - **Name.** A neologism of "algorithm" and "motion"; it is also the name of the project, its npm packages and its LaTeX package.
-  - **Size.** Two files are large, and both are needed to draw: `plugin.wasm` (1.2 MB, about 420 kB compressed) is QuickJS-ng compiled to WebAssembly, the JavaScript interpreter the plugin runs, as in jogs and ctxjs; `engine.bc` (1.4 MB, about 570 kB compressed) is algomotion's engine as QuickJS bytecode. `docs/sizes.md` in the repository has the measures.
+  - **Size.** Two files are large, and both are needed to draw: `plugin.wasm` (1.2 MB, about 420 kB compressed) is QuickJS-ng compiled to WebAssembly, the JavaScript interpreter the plugin runs, as in jogs and ctxjs; `engine.bc` (2.1 MB, about 720 kB compressed) is algomotion's engine as QuickJS bytecode. `docs/sizes.md` in the repository has the measures.
   - **Licences.** `plugin.wasm` contains QuickJS-ng, its Rust bindings and wasi-libc, and `engine.bc` contains Zod, all under permissive licences; `THIRD-PARTY-NOTICES.md` in the package names them and carries their notices.
   - **Fonts.** The package ships no font files. The engine draws the figures' text as outlines of the bundled fonts, so a figure looks the same everywhere; those outlines are under the OFL, hence `GPL-3.0-or-later AND OFL-1.1`, and the README's Licence section says which part each licence covers.
-  - **Checks.** `typst-package-check` reports only the size of `engine.bc`. The README's examples compile with Typst 0.15.0, the manifest's `compiler`.
+  - **Checks.** `typst-package-check` reports only the size warnings of `plugin.wasm` and `engine.bc`. The README's examples compile with Typst 0.15.0, the manifest's `compiler`.
   - **The homepage must answer servers.** Typst Universe's check fetches `homepage` and `repository` from a server, without a browser's headers. In November 2026 the site answered GitHub's runners with 403, which the checker reports as an error (`manifest/package/homepage/private`), while browsers and home connections got 200. That is Cloudflare's bot protection on the site's zone (owner). Before submitting, run the Typst Universe workflow by hand: it fetches both URLs from GitHub's servers.
-- **CTAN.** Upload the `ctan` artifact's `algomotion-latex.zip` at [ctan.org/upload](https://ctan.org/upload). Delete the README's "Not on CTAN yet" note in the release commit first. The form can say:
+- **CTAN.** Upload the `ctan` artifact's `algomotion-latex.zip` at [ctan.org/upload](https://ctan.org/upload); once CTAN indexes the package, remove the "not on CTAN yet" install notes from `README.md`, `README.zh-CN.md`, `packages/tikz/README.md` and the LaTeX guide. The form can say:
   - **Name** `algomotion`; **version** the one in `\ProvidesExplPackage` of `algomotion.sty`, with its date.
   - **Summary.** Step-by-step figures of algorithms and data structures, drawn with TikZ.
-  - **Description.** Name an algorithm, give it your input and pick a step, and the package draws that step as a TikZ figure in the document's fonts; it also draws documents in the algomotion format. In Beamer, a figure steps through the run as overlays. About 130 algorithms and data structures, nine themes, English and Chinese.
+  - **Description.** Name an algorithm, give it your input and pick a step, and the package draws that step as a TikZ figure in the document's fonts; it also draws documents in the algomotion format. In Beamer, a figure steps through the run as overlays. 170 algorithms and data structures, nine themes, English and Chinese.
   - **Licence** GNU General Public License, version 3 or later. **Home page** <https://algomotion.turing2234.com>; **repository** <https://github.com/Eryc123Y/algorithm-visualizer>; **bug tracker** its issues.
   - **Notes to the CTAN team.** The package runs an external program, `algomotion`, through shell escape, as minted runs Pygments; it comes from npm (`@algomotion/mcp`) or as a standalone executable from the GitHub releases. Figures are cached, so a document with its cache compiles without shell escape. The manual was built that way; its source needs the command and `-shell-escape` to build again.
   - **CTAN path.** `/graphics/pgf/contrib/algomotion`, where the CTAN team puts packages that draw with TikZ.
   - **Publish npm first.** The README and the manual send users to `npm install -g @algomotion/mcp` and to the release's files by name, and the CTAN team tries both. Check `npm view @algomotion/mcp dist-tags` shows the release under `latest` before uploading. If the release workflow's file names change, change the tables in the package's README and manual too.
-  - The uploader's name and email are the owner's.
+  - **Author and uploader.** List `Yang Xingyu` as the author (matching `algomotion-doc.tex` and `packages/latex/package/README.md`), and use the owner's name and email for the uploader fields.
 
 ## 5. Deploy
 
