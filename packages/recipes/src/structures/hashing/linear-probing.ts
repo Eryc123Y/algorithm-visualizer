@@ -33,6 +33,9 @@ export const linearProbing = openAddressing({
   code: probingCode({
     pseudocode: 'q = (k + i) mod m',
     python: 'q = (k + i) % m',
+    cpp: 'int q = (h1 + i) % m;',
+    java: 'int q = (h1 + i) % m;',
+    javascript: 'const q = (h1 + i) % m;',
   }),
   sample: { size: 7, keys: [15, 11, 27, 8, 22] },
   run: [

@@ -50,6 +50,12 @@ export const doubleHashing = openAddressing({
     pseudocode: 'q = (k mod m + i · (1 + k mod (m - 1))) mod m',
     python: 'q = (k % m + i * h2) % m',
     pythonSetup: 'h2 = 1 + k % (m - 1)',
+    cppSetup: 'int h2 = 1 + int((k % (m - 1) + m - 1) % (m - 1));',
+    cpp: 'int q = (h1 + i * h2) % m;',
+    javaSetup: 'int h2 = 1 + Math.floorMod(k, m - 1);',
+    java: 'int q = (h1 + i * h2) % m;',
+    javascriptSetup: 'const h2 = 1 + (((k % (m - 1)) + m - 1) % (m - 1));',
+    javascript: 'const q = (h1 + i * h2) % m;',
   }),
   sample: { size: 13, keys: [79, 69, 98, 72, 50] },
   run: [

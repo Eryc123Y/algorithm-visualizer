@@ -58,6 +58,57 @@ export const floydWarshall = defineAlgorithm({
                           d[i][j] = d[i][k] + d[k][j]  # @update
           return d  # @done
     `,
+    cpp: `
+      vector<vector<double>> floydWarshall(const vector<vector<double>>& w) {
+          vector<vector<double>> d = w;  // @start
+          int n = int(d.size());
+          for (int k = 0; k < n; k++) {  // @through
+              for (int i = 0; i < n; i++) {
+                  for (int j = 0; j < n; j++) {
+                      if (d[i][k] + d[k][j] < d[i][j]) {  // @compare
+                          d[i][j] = d[i][k] + d[k][j];  // @update
+                      }
+                  }
+              }
+          }
+          return d;  // @done
+      }
+    `,
+    java: `
+      static double[][] floydWarshall(double[][] w) {
+          int n = w.length;
+          double[][] d = new double[n][];  // @start
+          for (int i = 0; i < n; i++) {
+              d[i] = w[i].clone();
+          }
+          for (int k = 0; k < n; k++) {  // @through
+              for (int i = 0; i < n; i++) {
+                  for (int j = 0; j < n; j++) {
+                      if (d[i][k] + d[k][j] < d[i][j]) {  // @compare
+                          d[i][j] = d[i][k] + d[k][j];  // @update
+                      }
+                  }
+              }
+          }
+          return d;  // @done
+      }
+    `,
+    javascript: `
+      function floydWarshall(w) {
+          const d = w.map((row) => [...row]);  // @start
+          const n = d.length;
+          for (let k = 0; k < n; k++) {  // @through
+              for (let i = 0; i < n; i++) {
+                  for (let j = 0; j < n; j++) {
+                      if (d[i][k] + d[k][j] < d[i][j]) {  // @compare
+                          d[i][j] = d[i][k] + d[k][j];  // @update
+                      }
+                  }
+              }
+          }
+          return d;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g = graphOf(input.graph);

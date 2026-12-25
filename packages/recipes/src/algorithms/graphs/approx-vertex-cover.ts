@@ -73,6 +73,57 @@ export const approxVertexCover = defineAlgorithm({
               left = [e for e in left if u not in e and v not in e]  # @remove
           return cover  # @done
     `,
+    cpp: `
+      set<int> approxVertexCover(const vector<pair<int, int>>& edges) {
+          set<int> cover;  // @start
+          vector<pair<int, int>> left = edges;
+          while (!left.empty()) {
+              auto [u, v] = left[0];  // @take
+              cover.insert(u);
+              cover.insert(v);
+              vector<pair<int, int>> next;
+              for (auto [a, b] : left) {
+                  if (a != u && a != v && b != u && b != v) {
+                      next.push_back({a, b});  // @remove
+                  }
+              }
+              left = next;
+          }
+          return cover;  // @done
+      }
+    `,
+    java: `
+      static Set<Integer> approxVertexCover(List<int[]> edges) {
+          Set<Integer> cover = new LinkedHashSet<>();  // @start
+          List<int[]> left = new ArrayList<>(edges);
+          while (!left.isEmpty()) {
+              int u = left.get(0)[0], v = left.get(0)[1];  // @take
+              cover.add(u);
+              cover.add(v);
+              List<int[]> next = new ArrayList<>();
+              for (int[] e : left) {
+                  if (e[0] != u && e[0] != v && e[1] != u && e[1] != v) {
+                      next.add(e);  // @remove
+                  }
+              }
+              left = next;
+          }
+          return cover;  // @done
+      }
+    `,
+    javascript: `
+      function approxVertexCover(edges) {
+          const cover = new Set();  // @start
+          let left = [...edges];
+          while (left.length > 0) {
+              const [u, v] = left[0];  // @take
+              cover.add(u);
+              cover.add(v);
+              left = left.filter(([a, b]) => a !== u && a !== v && b !== u && b !== v);  // @remove
+          }
+          return cover;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: false };

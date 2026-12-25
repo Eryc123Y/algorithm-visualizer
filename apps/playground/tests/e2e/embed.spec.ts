@@ -655,6 +655,7 @@ for (const locale of ['en', 'zh'] as const) {
     ['bst.search', '4', 'return node'],
     ['treap.search', '3', 'return x'],
     ['random-permutation', '9', 'return a'],
+    ['linear-probing.search', '4', 'return q'],
   ] as const) {
     const sorting = algorithm === 'bubble-sort';
     const input = algorithm.endsWith('.search') ? '' : ' input="4 2 3 1"';
@@ -749,6 +750,7 @@ test('keeps the menu in sync when source lists change with storage denied', asyn
   await expect(menu).toHaveValue('cpp');
   await menu.selectOption('javascript');
   await expect(page.locator('#q select.languages')).toHaveValue('javascript');
+  const twoSources = { ...graph, sources: graph.sources!.slice(0, 2) };
   const aliases = {
     ...sort,
     sources: [...sort.sources!]
@@ -756,7 +758,7 @@ test('keeps the menu in sync when source lists change with storage denied', asyn
       .map((s) => (s.language === 'javascript' ? { ...s, language: 'js' } : s)),
   };
   for (const [doc, language] of [
-    [graph, 'pseudocode'],
+    [twoSources, 'pseudocode'],
     [sort, 'javascript'],
     [aliases, 'js'],
     [sort, 'javascript'],

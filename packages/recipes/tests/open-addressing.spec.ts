@@ -250,6 +250,9 @@ describe('a probing scheme of one’s own', () => {
     code: probingCode({
       pseudocode: 'q = (k + 2i) mod m',
       python: 'q = (k + 2 * i) % m',
+      cpp: 'int q = (h1 + 2 * i) % m;',
+      java: 'int q = (h1 + 2 * i) % m;',
+      javascript: 'const q = (h1 + 2 * i) % m;',
     }),
     sample: { size: 7, keys: [3] },
     run: [{ op: 'insert', key: 10 }],

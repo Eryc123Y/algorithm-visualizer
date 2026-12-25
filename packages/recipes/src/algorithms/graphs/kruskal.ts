@@ -60,6 +60,119 @@ export const kruskal = defineAlgorithm({
                   union(u, v)
           return tree  # @done
     `,
+    cpp: `
+      // Each edge has endpoints u, v and weight w.
+      int findSet(vector<int>& parent, int x) {
+          if (parent[x] != x) {
+              parent[x] = findSet(parent, parent[x]);
+          }
+          return parent[x];
+      }
+
+      void unite(vector<int>& parent, vector<int>& ranks, int x, int y) {
+          int a = findSet(parent, x), b = findSet(parent, y);
+          if (ranks[a] > ranks[b]) {
+              parent[b] = a;
+          } else {
+              parent[a] = b;
+              if (ranks[a] == ranks[b]) {
+                  ranks[b]++;
+              }
+          }
+      }
+
+      vector<Edge> kruskal(int n, const vector<Edge>& edges) {
+          vector<int> parent(n), ranks(n, 0);
+          for (int v = 0; v < n; v++) {
+              parent[v] = v;
+          }
+          vector<Edge> sorted = edges;
+          stable_sort(sorted.begin(), sorted.end(), [](const Edge& a, const Edge& b) {
+              return a.w < b.w;
+          });  // @sort
+          vector<Edge> tree;
+          for (const Edge& e : sorted) {
+              if (findSet(parent, e.u) != findSet(parent, e.v)) {  // @compare
+                  tree.push_back(e);  // @take
+                  unite(parent, ranks, e.u, e.v);
+              }
+          }
+          return tree;  // @done
+      }
+    `,
+    java: `
+      // Each edge has endpoints u, v and weight w.
+      static int findSet(int[] parent, int x) {
+          if (parent[x] != x) {
+              parent[x] = findSet(parent, parent[x]);
+          }
+          return parent[x];
+      }
+
+      static void unite(int[] parent, int[] ranks, int x, int y) {
+          int a = findSet(parent, x), b = findSet(parent, y);
+          if (ranks[a] > ranks[b]) {
+              parent[b] = a;
+          } else {
+              parent[a] = b;
+              if (ranks[a] == ranks[b]) {
+                  ranks[b]++;
+              }
+          }
+      }
+
+      static List<Edge> kruskal(int n, List<Edge> edges) {
+          int[] parent = new int[n], ranks = new int[n];
+          for (int v = 0; v < n; v++) {
+              parent[v] = v;
+          }
+          List<Edge> sorted = new ArrayList<>(edges);
+          sorted.sort(Comparator.comparingDouble(e -> e.w));  // @sort
+          List<Edge> tree = new ArrayList<>();
+          for (Edge e : sorted) {
+              if (findSet(parent, e.u) != findSet(parent, e.v)) {  // @compare
+                  tree.add(e);  // @take
+                  unite(parent, ranks, e.u, e.v);
+              }
+          }
+          return tree;  // @done
+      }
+    `,
+    javascript: `
+      // Each edge has endpoints u, v and weight w.
+      function findSet(parent, x) {
+          if (parent[x] !== x) {
+              parent[x] = findSet(parent, parent[x]);
+          }
+          return parent[x];
+      }
+
+      function unite(parent, ranks, x, y) {
+          const a = findSet(parent, x), b = findSet(parent, y);
+          if (ranks[a] > ranks[b]) {
+              parent[b] = a;
+          } else {
+              parent[a] = b;
+              if (ranks[a] === ranks[b]) {
+                  ranks[b]++;
+              }
+          }
+      }
+
+      function kruskal(n, edges) {
+          const parent = Array.from({ length: n }, (_, v) => v);
+          const ranks = Array(n).fill(0);
+          const sorted = [...edges].sort((a, b) => a.w - b.w);  // @sort
+          const tree = [];
+          for (const e of sorted) {
+              if (findSet(parent, e.u) !== findSet(parent, e.v)) {  // @compare
+                  tree.push(e);  // @take
+                  unite(parent, ranks, e.u, e.v);
+              }
+          }
+          return tree;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: false };

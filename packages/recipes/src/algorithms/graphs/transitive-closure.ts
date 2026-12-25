@@ -62,6 +62,60 @@ export const transitiveClosure = defineAlgorithm({
                       t[i][j] = t[i][j] | (t[i][k] & t[k][j])  # @update
           return t  # @done
     `,
+    cpp: `
+      vector<vector<int>> transitiveClosure(const vector<vector<int>>& a) {
+          int n = int(a.size());
+          vector<vector<int>> t(n, vector<int>(n, 0));
+          for (int i = 0; i < n; i++) {
+              for (int j = 0; j < n; j++) {
+                  t[i][j] = (i == j || a[i][j] != 0) ? 1 : 0;  // @start
+              }
+          }
+          for (int k = 0; k < n; k++) {  // @through
+              for (int i = 0; i < n; i++) {
+                  for (int j = 0; j < n; j++) {
+                      t[i][j] = t[i][j] | (t[i][k] & t[k][j]);  // @update
+                  }
+              }
+          }
+          return t;  // @done
+      }
+    `,
+    java: `
+      static int[][] transitiveClosure(int[][] a) {
+          int n = a.length;
+          int[][] t = new int[n][n];
+          for (int i = 0; i < n; i++) {
+              for (int j = 0; j < n; j++) {
+                  t[i][j] = (i == j || a[i][j] != 0) ? 1 : 0;  // @start
+              }
+          }
+          for (int k = 0; k < n; k++) {  // @through
+              for (int i = 0; i < n; i++) {
+                  for (int j = 0; j < n; j++) {
+                      t[i][j] = t[i][j] | (t[i][k] & t[k][j]);  // @update
+                  }
+              }
+          }
+          return t;  // @done
+      }
+    `,
+    javascript: `
+      function transitiveClosure(a) {
+          const n = a.length;
+          const t = Array.from({ length: n }, (_, i) =>
+              Array.from({ length: n }, (_, j) => (i === j || a[i][j] ? 1 : 0))
+          );  // @start
+          for (let k = 0; k < n; k++) {  // @through
+              for (let i = 0; i < n; i++) {
+                  for (let j = 0; j < n; j++) {
+                      t[i][j] = t[i][j] | (t[i][k] & t[k][j]);  // @update
+                  }
+              }
+          }
+          return t;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };

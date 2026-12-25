@@ -1,6 +1,6 @@
 # @algomotion/recipes
 
-The algorithm registry of algomotion: 170 modules, one for each algorithm and each operation of a data structure, with a stable id, a Zod input schema, examples, and code in pseudocode and Python. The 119 modules covering sorting, lists, searching, amortized analysis, trees, greedy algorithms, heaps and foundations also offer C++, Java and JavaScript. During migration, use `sourcesOf(module.code)` to enumerate available listings in menu order. The last three keys of `LANGUAGES` can be absent from `module.code`. Running a module records its run as a document. The package also has `Recorder`, a typed recorder for documents of your own.
+The algorithm registry of algomotion: 170 modules, one for each algorithm and each operation of a data structure, with a stable id, a Zod input schema, examples, and code in pseudocode and Python. The 150 modules covering sorting, lists, searching, amortized analysis, trees, greedy algorithms, heaps, foundations, hashing and graphs also offer C++, Java and JavaScript. During migration, use `sourcesOf(module.code)` to enumerate available listings in menu order. The last three keys of `LANGUAGES` can be absent from `module.code`. Running a module records its run as a document. The package also has `Recorder`, a typed recorder for documents of your own.
 
 ## Install
 

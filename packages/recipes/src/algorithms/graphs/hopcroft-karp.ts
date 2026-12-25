@@ -71,6 +71,323 @@ export const hopcroftKarp = defineAlgorithm({
                   for a, b in zip(p[::2], p[1::2]):
                       mate[a], mate[b] = b, a
     `,
+    cpp: `
+      vector<int> bfsLayers(
+          const vector<int>& left,
+          const vector<vector<int>>& adj,
+          const vector<int>& mate,
+          int& shortest
+      ) {
+          vector<int> layer(adj.size(), -1);
+          shortest = int(adj.size()) + 1;
+          queue<int> q;
+          for (int u : left) {
+              if (mate[u] < 0) {
+                  layer[u] = 0;
+                  q.push(u);
+              }
+          }
+          while (!q.empty()) {
+              int x = q.front(); q.pop();
+              if (layer[x] + 1 > shortest) {
+                  break;
+              }
+              for (int y : adj[x]) {
+                  if (mate[x] == y || layer[y] >= 0) {
+                      continue;
+                  }
+                  layer[y] = layer[x] + 1;
+                  int z = mate[y];
+                  if (z < 0) {
+                      shortest = layer[y];
+                  } else if (layer[z] < 0) {
+                      layer[z] = layer[x] + 2;
+                      q.push(z);
+                  }
+              }
+          }
+          if (shortest > int(adj.size())) {
+              return {};
+          }
+          return layer;
+      }
+
+      bool dfsPath(
+          int x,
+          int shortest,
+          const vector<vector<int>>& adj,
+          const vector<int>& mate,
+          const vector<int>& layer,
+          vector<bool>& used,
+          vector<int>& path
+      ) {
+          used[x] = true;
+          for (int y : adj[x]) {
+              if (used[y] || mate[x] == y || layer[y] != layer[x] + 1) {
+                  continue;
+              }
+              used[y] = true;
+              int z = mate[y];
+              if (z < 0) {
+                  if (layer[y] == shortest) {
+                      path.push_back(x);
+                      path.push_back(y);
+                      return true;
+                  }
+                  continue;
+              }
+              if (!used[z] && layer[z] == layer[x] + 2) {
+                  path.push_back(x);
+                  path.push_back(y);
+                  if (dfsPath(z, shortest, adj, mate, layer, used, path)) {
+                      return true;
+                  }
+                  path.pop_back();
+                  path.pop_back();
+              }
+          }
+          return false;
+      }
+
+      vector<vector<int>> disjointPaths(
+          const vector<int>& left,
+          const vector<vector<int>>& adj,
+          const vector<int>& mate,
+          const vector<int>& layer,
+          int shortest
+      ) {
+          vector<bool> used(adj.size(), false);
+          vector<vector<int>> paths;
+          for (int u : left) {
+              if (mate[u] < 0 && !used[u]) {
+                  vector<int> p;
+                  if (dfsPath(u, shortest, adj, mate, layer, used, p)) {
+                      paths.push_back(p);
+                  }
+              }
+          }
+          return paths;
+      }
+
+      vector<int> hopcroftKarp(const vector<int>& left, const vector<vector<int>>& adj) {
+          vector<int> mate(adj.size(), -1);  // @start
+          while (true) {
+              int shortest = 0;
+              vector<int> layer = bfsLayers(left, adj, mate, shortest);  // @layer
+              if (layer.empty()) {
+                  return mate;  // @done
+              }
+              vector<vector<int>> paths = disjointPaths(left, adj, mate, layer, shortest);  // @path
+              for (const vector<int>& p : paths) {  // @augment
+                  for (int k = 0; k + 1 < int(p.size()); k += 2) {
+                      mate[p[k]] = p[k + 1];
+                      mate[p[k + 1]] = p[k];
+                  }
+              }
+          }
+      }
+    `,
+    java: `
+      static int[] bfsLayers(int[] left, List<List<Integer>> adj, int[] mate, int[] outShortest) {
+          int[] layer = new int[adj.size()];
+          Arrays.fill(layer, -1);
+          int shortest = adj.size() + 1;
+          Deque<Integer> q = new ArrayDeque<>();
+          for (int u : left) {
+              if (mate[u] < 0) {
+                  layer[u] = 0;
+                  q.addLast(u);
+              }
+          }
+          while (!q.isEmpty()) {
+              int x = q.removeFirst();
+              if (layer[x] + 1 > shortest) {
+                  break;
+              }
+              for (int y : adj.get(x)) {
+                  if (mate[x] == y || layer[y] >= 0) {
+                      continue;
+                  }
+                  layer[y] = layer[x] + 1;
+                  int z = mate[y];
+                  if (z < 0) {
+                      shortest = layer[y];
+                  } else if (layer[z] < 0) {
+                      layer[z] = layer[x] + 2;
+                      q.addLast(z);
+                  }
+              }
+          }
+          if (shortest > adj.size()) {
+              return null;
+          }
+          outShortest[0] = shortest;
+          return layer;
+      }
+
+      static boolean dfsPath(
+          int x,
+          int shortest,
+          List<List<Integer>> adj,
+          int[] mate,
+          int[] layer,
+          boolean[] used,
+          List<Integer> path
+      ) {
+          used[x] = true;
+          for (int y : adj.get(x)) {
+              if (used[y] || mate[x] == y || layer[y] != layer[x] + 1) {
+                  continue;
+              }
+              used[y] = true;
+              int z = mate[y];
+              if (z < 0) {
+                  if (layer[y] == shortest) {
+                      path.add(x);
+                      path.add(y);
+                      return true;
+                  }
+                  continue;
+              }
+              if (!used[z] && layer[z] == layer[x] + 2) {
+                  path.add(x);
+                  path.add(y);
+                  if (dfsPath(z, shortest, adj, mate, layer, used, path)) {
+                      return true;
+                  }
+                  path.remove(path.size() - 1);
+                  path.remove(path.size() - 1);
+              }
+          }
+          return false;
+      }
+
+      static List<List<Integer>> disjointPaths(
+          int[] left,
+          List<List<Integer>> adj,
+          int[] mate,
+          int[] layer,
+          int shortest
+      ) {
+          boolean[] used = new boolean[adj.size()];
+          List<List<Integer>> paths = new ArrayList<>();
+          for (int u : left) {
+              if (mate[u] < 0 && !used[u]) {
+                  List<Integer> p = new ArrayList<>();
+                  if (dfsPath(u, shortest, adj, mate, layer, used, p)) {
+                      paths.add(p);
+                  }
+              }
+          }
+          return paths;
+      }
+
+      static int[] hopcroftKarp(int[] left, List<List<Integer>> adj) {
+          int[] mate = new int[adj.size()];  // @start
+          Arrays.fill(mate, -1);
+          while (true) {
+              int[] shortest = {0};
+              int[] layer = bfsLayers(left, adj, mate, shortest);  // @layer
+              if (layer == null) {
+                  return mate;  // @done
+              }
+              List<List<Integer>> paths = disjointPaths(left, adj, mate, layer, shortest[0]);  // @path
+              for (List<Integer> p : paths) {  // @augment
+                  for (int k = 0; k + 1 < p.size(); k += 2) {
+                      mate[p.get(k)] = p.get(k + 1);
+                      mate[p.get(k + 1)] = p.get(k);
+                  }
+              }
+          }
+      }
+    `,
+    javascript: `
+      function bfsLayers(left, adj, mate) {
+          const layer = Array(adj.length).fill(-1);
+          let shortest = Infinity;
+          const q = [];
+          for (const u of left) {
+              if (mate[u] < 0) {
+                  layer[u] = 0;
+                  q.push(u);
+              }
+          }
+          while (q.length > 0) {
+              const x = q.shift();
+              if (layer[x] + 1 > shortest) {
+                  break;
+              }
+              for (const y of adj[x]) {
+                  if (mate[x] === y || layer[y] >= 0) {
+                      continue;
+                  }
+                  layer[y] = layer[x] + 1;
+                  const z = mate[y];
+                  if (z < 0) {
+                      shortest = layer[y];
+                  } else if (layer[z] < 0) {
+                      layer[z] = layer[x] + 2;
+                      q.push(z);
+                  }
+              }
+          }
+          return shortest === Infinity ? null : { layer, shortest };
+      }
+
+      function disjointPaths(left, adj, mate, { layer, shortest }) {
+          const used = Array(adj.length).fill(false);
+          function search(x) {
+              used[x] = true;
+              for (const y of adj[x]) {
+                  if (used[y] || mate[x] === y || layer[y] !== layer[x] + 1) {
+                      continue;
+                  }
+                  used[y] = true;
+                  const z = mate[y];
+                  if (z < 0) {
+                      if (layer[y] === shortest) {
+                          return [x, y];
+                      }
+                      continue;
+                  }
+                  if (!used[z] && layer[z] === layer[x] + 2) {
+                      const rest = search(z);
+                      if (rest !== null) {
+                          return [x, y, ...rest];
+                      }
+                  }
+              }
+              return null;
+          }
+          const paths = [];
+          for (const u of left) {
+              if (mate[u] < 0 && !used[u]) {
+                  const p = search(u);
+                  if (p !== null) {
+                      paths.push(p);
+                  }
+              }
+          }
+          return paths;
+      }
+
+      function hopcroftKarp(left, adj) {
+          const mate = Array(adj.length).fill(-1);  // @start
+          while (true) {
+              const info = bfsLayers(left, adj, mate);  // @layer
+              if (info === null) {
+                  return mate;  // @done
+              }
+              const paths = disjointPaths(left, adj, mate, info);  // @path
+              for (const p of paths) {  // @augment
+                  for (let k = 0; k + 1 < p.length; k += 2) {
+                      mate[p[k]] = p[k + 1];
+                      mate[p[k + 1]] = p[k];
+                  }
+              }
+          }
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: false };

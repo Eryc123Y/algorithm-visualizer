@@ -89,6 +89,85 @@ export const topologicalSort = defineAlgorithm({
                   visit(g, v, seen, order)
           order.appendleft(u)  # @finish
     `,
+    cpp: `
+      void visit(
+          const vector<vector<int>>& adj,
+          int u,
+          vector<bool>& seen,
+          deque<int>& order
+      ) {
+          seen[u] = true;  // @discover
+          for (int v : adj[u]) {
+              if (!seen[v]) {  // @edge
+                  visit(adj, v, seen, order);
+              }
+          }
+          order.push_front(u);  // @finish
+      }
+
+      vector<int> topologicalSort(const vector<vector<int>>& adj) {
+          int n = int(adj.size());
+          vector<bool> seen(n, false);
+          deque<int> order;
+          for (int u = 0; u < n; u++) {
+              if (!seen[u]) {  // @root
+                  visit(adj, u, seen, order);
+              }
+          }
+          return vector<int>(order.begin(), order.end());  // @done
+      }
+    `,
+    java: `
+      static void visit(
+          List<List<Integer>> adj,
+          int u,
+          boolean[] seen,
+          Deque<Integer> order
+      ) {
+          seen[u] = true;  // @discover
+          for (int v : adj.get(u)) {
+              if (!seen[v]) {  // @edge
+                  visit(adj, v, seen, order);
+              }
+          }
+          order.addFirst(u);  // @finish
+      }
+
+      static List<Integer> topologicalSort(List<List<Integer>> adj) {
+          int n = adj.size();
+          boolean[] seen = new boolean[n];
+          Deque<Integer> order = new ArrayDeque<>();
+          for (int u = 0; u < n; u++) {
+              if (!seen[u]) {  // @root
+                  visit(adj, u, seen, order);
+              }
+          }
+          return new ArrayList<>(order);  // @done
+      }
+    `,
+    javascript: `
+      function visit(adj, u, seen, order) {
+          seen[u] = true;  // @discover
+          for (const v of adj[u]) {
+              if (!seen[v]) {  // @edge
+                  visit(adj, v, seen, order);
+              }
+          }
+          order.unshift(u);  // @finish
+      }
+
+      function topologicalSort(adj) {
+          const n = adj.length;
+          const seen = Array(n).fill(false);
+          const order = [];
+          for (let u = 0; u < n; u++) {
+              if (!seen[u]) {  // @root
+                  visit(adj, u, seen, order);
+              }
+          }
+          return order;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };

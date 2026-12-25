@@ -43,6 +43,26 @@ const INSERT = listing('insert', {
         b = k % len(t)  # @hash
         t[b].insert(0, k)  # @insert
   `,
+  cpp: `
+    void insert(vector<deque<long long>>& t, long long k) {
+        int m = int(t.size());
+        int b = int((k % m + m) % m);  // @hash
+        t[b].push_front(k);  // @insert
+    }
+  `,
+  java: `
+    static void insert(List<Deque<Long>> t, long k) {
+        int b = Math.floorMod(k, t.size());  // @hash
+        t.get(b).addFirst(k);  // @insert
+    }
+  `,
+  javascript: `
+    function insert(t, k) {
+        const m = t.length;
+        const b = ((k % m) + m) % m;  // @hash
+        t[b].unshift(k);  // @insert
+    }
+  `,
 });
 
 function insert(
@@ -95,6 +115,38 @@ const SEARCH = listing('search', {
             if x == k:  # @compare
                 return x  # @found
         return None  # @missing
+  `,
+  cpp: `
+    optional<long long> search(const vector<deque<long long>>& t, long long k) {
+        int m = int(t.size());
+        for (long long x : t[(k % m + m) % m]) {  // @hash
+            if (x == k) {  // @compare
+                return x;  // @found
+            }
+        }
+        return nullopt;  // @missing
+    }
+  `,
+  java: `
+    static Long search(List<Deque<Long>> t, long k) {
+        for (long x : t.get(Math.floorMod(k, t.size()))) {  // @hash
+            if (x == k) {  // @compare
+                return x;  // @found
+            }
+        }
+        return null;  // @missing
+    }
+  `,
+  javascript: `
+    function search(t, k) {
+        const m = t.length;
+        for (const x of t[((k % m) + m) % m]) {  // @hash
+            if (x === k) {  // @compare
+                return x;  // @found
+            }
+        }
+        return null;  // @missing
+    }
   `,
 });
 

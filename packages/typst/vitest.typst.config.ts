@@ -17,7 +17,8 @@ export default defineConfig({
     name: 'typst-cli',
     environment: 'node',
     include: ['tests/typst/**/*.spec.ts'],
-    hookTimeout: 300_000,
-    testTimeout: 300_000,
+    // 170 five-language modules evaluated in one Typst wasmi pass (ADR 0048).
+    hookTimeout: 600_000,
+    testTimeout: 600_000,
   },
 });

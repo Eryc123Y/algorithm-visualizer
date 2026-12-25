@@ -111,6 +111,139 @@ export const dagShortestPaths = defineAlgorithm({
                       parent[v] = u
           return d, parent  # @done
     `,
+    cpp: `
+      // Each arc has a target vertex to and weight w.
+      void dfsOrder(
+          const vector<vector<Arc>>& adj,
+          int u,
+          vector<bool>& seen,
+          deque<int>& order
+      ) {
+          seen[u] = true;
+          for (const Arc& e : adj[u]) {
+              if (!seen[e.to]) {
+                  dfsOrder(adj, e.to, seen, order);
+              }
+          }
+          order.push_front(u);
+      }
+
+      deque<int> topologicalSort(const vector<vector<Arc>>& adj) {
+          int n = int(adj.size());
+          vector<bool> seen(n, false);
+          deque<int> order;
+          for (int u = 0; u < n; u++) {
+              if (!seen[u]) {
+                  dfsOrder(adj, u, seen, order);
+              }
+          }
+          return order;
+      }
+
+      pair<vector<double>, vector<int>> dagShortestPaths(const vector<vector<Arc>>& adj, int s) {
+          int n = int(adj.size());
+          deque<int> order = topologicalSort(adj);  // @sort
+          vector<double> d(n, numeric_limits<double>::infinity());
+          vector<int> parent(n, -1);
+          d[s] = 0;  // @start
+          for (int u : order) {  // @vertex
+              for (const Arc& e : adj[u]) {
+                  if (d[u] + e.w < d[e.to]) {  // @relax
+                      d[e.to] = d[u] + e.w;  // @improve
+                      parent[e.to] = u;
+                  }
+              }
+          }
+          return {d, parent};  // @done
+      }
+    `,
+    java: `
+      // Each arc has a target vertex to and weight w.
+      static void dfsOrder(
+          List<List<Arc>> adj,
+          int u,
+          boolean[] seen,
+          Deque<Integer> order
+      ) {
+          seen[u] = true;
+          for (Arc e : adj.get(u)) {
+              if (!seen[e.to]) {
+                  dfsOrder(adj, e.to, seen, order);
+              }
+          }
+          order.addFirst(u);
+      }
+
+      static Deque<Integer> topologicalSort(List<List<Arc>> adj) {
+          int n = adj.size();
+          boolean[] seen = new boolean[n];
+          Deque<Integer> order = new ArrayDeque<>();
+          for (int u = 0; u < n; u++) {
+              if (!seen[u]) {
+                  dfsOrder(adj, u, seen, order);
+              }
+          }
+          return order;
+      }
+
+      static Paths dagShortestPaths(List<List<Arc>> adj, int s) {
+          int n = adj.size();
+          Deque<Integer> order = topologicalSort(adj);  // @sort
+          double[] d = new double[n];
+          int[] parent = new int[n];
+          Arrays.fill(d, Double.POSITIVE_INFINITY);
+          Arrays.fill(parent, -1);
+          d[s] = 0;  // @start
+          for (int u : order) {  // @vertex
+              for (Arc e : adj.get(u)) {
+                  if (d[u] + e.w < d[e.to]) {  // @relax
+                      d[e.to] = d[u] + e.w;  // @improve
+                      parent[e.to] = u;
+                  }
+              }
+          }
+          return new Paths(d, parent);  // @done
+      }
+    `,
+    javascript: `
+      // Each arc has a target vertex to and weight w.
+      function topologicalSort(adj) {
+          const n = adj.length;
+          const seen = Array(n).fill(false);
+          const order = [];
+          function visit(u) {
+              seen[u] = true;
+              for (const { to: v } of adj[u]) {
+                  if (!seen[v]) {
+                      visit(v);
+                  }
+              }
+              order.unshift(u);
+          }
+          for (let u = 0; u < n; u++) {
+              if (!seen[u]) {
+                  visit(u);
+              }
+          }
+          return order;
+      }
+
+      function dagShortestPaths(adj, s) {
+          const n = adj.length;
+          const order = topologicalSort(adj);  // @sort
+          const d = Array(n).fill(Infinity), parent = Array(n).fill(-1);
+          d[s] = 0;  // @start
+          for (const u of order) {  // @vertex
+              for (const { to: v, w } of adj[u]) {
+                  if (d[u] + w < d[v]) {  // @relax
+                      d[v] = d[u] + w;  // @improve
+                      parent[v] = u;
+                  }
+              }
+          }
+          return { d, parent };  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };
