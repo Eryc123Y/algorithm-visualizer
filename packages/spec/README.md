@@ -1,6 +1,6 @@
 # @algomotion/spec
 
-The algomotion document format: the Zod schemas and TypeScript types of protocol 1.0, 1.1 (B+ trees, ADR 0046) and 1.2 (skip lists, ADR 0047), the parser that checks a document and expands its shorthands, and the JSON Schema. Every other algomotion package reads documents through it.
+The algomotion document format: the Zod schemas and TypeScript types of protocol 1.0, 1.1 (B+ trees, ADR 0046), 1.2 (skip lists, ADR 0047) and 1.3 (cross-structure links, ADR 0049), the parser that checks a document and expands its shorthands, and the JSON Schema. Every other algomotion package reads documents through it.
 
 A document declares structures, such as an array or a graph, and a timeline of steps, each applying actions such as `compare` or `swap`. The [document guide](https://algomotion.turing2234.com/guide/documents/) describes the format.
 
@@ -63,7 +63,7 @@ import schema from '@algomotion/spec/visualization.schema.json' with { type: 'js
 
 ## Also here
 
-- `PROTOCOL_VERSION` (`'1.2'`, the newest version read), `minimumVersion`, which gives the oldest version that holds what a document uses (`'1.2'` with a skip list, `'1.1'` with a B+ tree field), and `upgradeDocument`. A 1.x version only adds to the protocol, and documents that say a 0.x version are read as 1.0.
+- `PROTOCOL_VERSION` (`'1.3'`, the newest version read), `minimumVersion`, which gives the oldest version that holds what a document uses (`'1.3'` with cross-structure links, `'1.2'` with a skip list, `'1.1'` with a B+ tree field), and `upgradeDocument`. A 1.x version only adds to the protocol, and documents that say a 0.x version are read as 1.0.
 - `kinds` and `kindNames`: the twelve structure kinds, from `array` to `skipList`, and their actions.
 - Share links: `shareLink(base, content)`, `shareFragment` and `readShareFragment` write and read a document, or an algorithm and its input, in the fragment of a player page's address ([ADR 0040](https://github.com/Eryc123Y/algorithm-visualizer/blob/main/docs/adr/0040-share-links.md)).
 - Locales: `LOCALES` (`'en'` and `'zh'`) and `localeOf(tag)`, which maps a BCP 47 tag such as `zh-Hans` to one ([ADR 0045](https://github.com/Eryc123Y/algorithm-visualizer/blob/main/docs/adr/0045-chinese-in-the-product.md)). The protocol has no language field: a document is in the language it was written in.

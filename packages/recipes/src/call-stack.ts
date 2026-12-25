@@ -53,6 +53,11 @@ export function callStack(trace: Trace, label: Text = CALL_STACK): CallStack {
       say: (text) => trace.say(text),
       add: (name, decl, options) => trace.add(name, decl, options),
       section: (id, title) => trace.section(id, title),
+      declareLink: (spec) => trace.declareLink(spec),
+      link: (spec) => trace.link(spec),
+      unlink: (id) => trace.unlink(id),
+      relink: (spec) => trace.relink(spec),
+      highlightLinks: (ids) => trace.highlightLinks(ids),
       step(anchor, narration, options) {
         trace.step(anchor, narration, options);
         flush();

@@ -97,6 +97,13 @@ export interface SceneEdge {
   readonly y2: number;
   readonly role: EdgeRole;
   readonly directed: boolean;
+  /**
+   * Draw with a dashed stroke and tail anchor dot to distinguish
+   * cross-structure references without relying on colour alone (ADR 0009, 0049).
+   */
+  readonly dashed?: true;
+  /** Accessible description for screen readers and SVG metadata (ADR 0049). */
+  readonly description?: string;
   /** Bend points between the ends, for edges routed around nodes. */
   readonly via?: readonly { readonly x: number; readonly y: number }[];
   /** Self-loops: direction in degrees clockwise from up (default 0). */

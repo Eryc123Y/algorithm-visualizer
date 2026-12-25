@@ -22,12 +22,23 @@ import {
   type KindedState,
   type VisualizationState,
 } from './kinds/index.ts';
+import {
+  applyLinkStep,
+  beginLinkStep,
+  initLinks,
+  type LinkLayerState,
+} from './links.ts';
 
 /** What a player shows at one point of the timeline. */
 export interface Frame {
   /** 0 is the initial state; frame `n` is the state after step `n`. */
   readonly index: number;
   readonly state: VisualizationState;
+  /**
+   * Active cross-structure links at this frame (protocol 1.3, ADR 0049).
+   * Absent when the document declares and modifies no cross-structure links.
+   */
+  readonly links?: LinkLayerState;
   /** The step that produced this frame, or undefined for frame 0. */
   readonly step: Step | undefined;
 }
@@ -45,23 +56,47 @@ export interface CompileOptions {
   readonly checkpointInterval?: number;
 }
 
-type StepFailure = { readonly action: number; readonly error: ReduceError };
+type StepFailure = {
+  readonly kind: 'actions' | 'links';
+  readonly action: number;
+  readonly error: ReduceError;
+};
+
+interface Snapshot {
+  readonly state: VisualizationState;
+  readonly links?: LinkLayerState;
+}
 
 function applyStep(
-  state: VisualizationState,
+  snapshot: Snapshot,
   step: Step,
-): Result<VisualizationState, StepFailure> {
+  hasLinks: boolean,
+): Result<Snapshot, StepFailure> {
   const next: Record<string, KindedState> = {};
-  for (const [name, entry] of Object.entries(state))
+  for (const [name, entry] of Object.entries(snapshot.state))
     next[name] = beginStructureStep(entry);
 
   for (const [index, action] of step.actions.entries()) {
     // The parser guarantees every target exists.
     const result = applyAction(next[action.target]!, action);
-    if (!result.ok) return err({ action: index, error: result.error });
+    if (!result.ok)
+      return err({ kind: 'actions', action: index, error: result.error });
     next[action.target] = result.value;
   }
-  return ok(next);
+
+  if (!hasLinks) return ok({ state: next });
+
+  const startLinks = beginLinkStep(
+    snapshot.links ?? { links: [], highlight: [] },
+  );
+  const linkResult = applyLinkStep(startLinks, step.links, next);
+  if (!linkResult.ok)
+    return err({
+      kind: 'links',
+      action: linkResult.error.action,
+      error: linkResult.error.error,
+    });
+  return ok({ state: next, links: linkResult.value });
 }
 
 function initialState(vis: Visualization): VisualizationState {
@@ -83,15 +118,26 @@ export function compileTrace(
   if (!Number.isInteger(checkpointInterval) || checkpointInterval < 1)
     throw new RangeError('checkpointInterval must be a positive integer');
 
-  const checkpoints: VisualizationState[] = [];
-  let state = initialState(vis);
-  checkpoints.push(state);
+  const hasLinks =
+    vis.links !== undefined ||
+    vis.steps.some((step) => step.links !== undefined);
+  const startState = initialState(vis);
+  let snapshot: Snapshot;
+  if (hasLinks) {
+    const initialized = initLinks(vis.links, startState);
+    if (!initialized.ok) return err([initialized.error]);
+    snapshot = { state: startState, links: initialized.value };
+  } else {
+    snapshot = { state: startState };
+  }
+
+  const checkpoints: Snapshot[] = [snapshot];
 
   for (const [s, step] of vis.steps.entries()) {
-    const result = applyStep(state, step);
+    const result = applyStep(snapshot, step, hasLinks);
     if (!result.ok) {
-      const { action, error } = result.error;
-      const path = ['steps', s, 'actions', action, ...(error.path ?? [])];
+      const { kind, action, error } = result.error;
+      const path = ['steps', s, kind, action, ...(error.path ?? [])];
       return err([
         {
           code: error.code,
@@ -101,8 +147,8 @@ export function compileTrace(
         },
       ]);
     }
-    state = result.value;
-    if ((s + 1) % checkpointInterval === 0) checkpoints.push(state);
+    snapshot = result.value;
+    if ((s + 1) % checkpointInterval === 0) checkpoints.push(snapshot);
   }
 
   const length = vis.steps.length;
@@ -115,12 +161,17 @@ export function compileTrace(
       const base = Math.floor(index / checkpointInterval);
       let current = checkpoints[base]!;
       for (let s = base * checkpointInterval; s < index; s++) {
-        const result = applyStep(current, vis.steps[s]!);
+        const result = applyStep(current, vis.steps[s]!, hasLinks);
         // Every step was validated by the replay above.
         if (!result.ok) throw new Error('Unreachable: replay failed');
         current = result.value;
       }
-      return { index, state: current, step: vis.steps[index - 1] };
+      return {
+        index,
+        state: current.state,
+        ...(current.links === undefined ? {} : { links: current.links }),
+        step: vis.steps[index - 1],
+      };
     },
   });
 }

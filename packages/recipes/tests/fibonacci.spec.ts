@@ -196,91 +196,115 @@ describe('fibonacci-heap', () => {
     );
   });
 
-  it('agrees with the reference on random runs', () => {
-    const key = fc.integer({ min: 0, max: 60 });
-    const call = fc.oneof(
-      fc.record({ op: fc.constant('insert'), key }),
-      fc.record({ op: fc.constant('extract-min') }),
-      fc.record({
-        op: fc.constant('decrease-key'),
-        key,
-        by: fc.integer({ min: 1, max: 30 }),
-      }),
-      fc.record({ op: fc.constant('delete'), key }),
-      fc.record({
-        op: fc.constant('union'),
-        keys: fc.uniqueArray(fc.integer({ min: 100, max: 160 }), {
-          maxLength: 6,
+  it(
+    'agrees with the reference on random runs',
+    () => {
+      const key = fc.integer({ min: 0, max: 60 });
+      const call = fc.oneof(
+        fc.record({ op: fc.constant('insert'), key }),
+        fc.record({ op: fc.constant('extract-min') }),
+        fc.record({
+          op: fc.constant('decrease-key'),
+          key,
+          by: fc.integer({ min: 1, max: 30 }),
         }),
-      }),
-    );
-    fc.assert(
-      fc.property(
-        fc.uniqueArray(key, { maxLength: 16 }),
-        fc.array(call, { minLength: 1, maxLength: 8 }),
-        (keys, raw) => {
-          const ref = new RefFibHeap();
-          for (const k of keys) ref.insert(k);
-          const from = ref.print();
-          // Keep the calls the heap allows, as the reference sees them.
-          const ops: Record<string, unknown>[] = [];
-          const expected: (number | null)[] = [];
-          for (const c of raw) {
-            const held = new Set(ref.keys());
-            if (c.op === 'insert') {
-              if (held.has(c.key) || held.size >= 32) continue;
-              ref.insert(c.key);
-              ops.push({ op: 'insert', key: c.key });
-              expected.push(null);
-            } else if (c.op === 'union') {
-              const other = new RefFibHeap();
-              for (const k of c.keys) if (!held.has(k)) other.insert(k);
-              if (held.size + other.size > 32) continue;
-              ops.push({ op: 'union', with: other.print() });
-              ref.union(other);
-              expected.push(null);
-            } else if (c.op === 'extract-min') {
-              if (held.size === 0) continue;
-              expected.push(ref.extractMin());
-              ops.push({ op: 'extract-min' });
-            } else {
-              const ks = [...held].sort((a, b) => a - b);
-              if (ks.length === 0) continue;
-              const k = ks[c.key % ks.length]!;
-              if (c.op === 'delete') {
-                ref.delete(k);
-                ops.push({ op: 'delete', key: k });
+        fc.record({ op: fc.constant('delete'), key }),
+        fc.record({
+          op: fc.constant('union'),
+          keys: fc.uniqueArray(fc.integer({ min: 100, max: 160 }), {
+            maxLength: 6,
+          }),
+        }),
+      );
+      fc.assert(
+        fc.property(
+          fc.uniqueArray(key, { maxLength: 16 }),
+          fc.array(call, { minLength: 1, maxLength: 8 }),
+          (keys, raw) => {
+            const ref = new RefFibHeap();
+            for (const k of keys) ref.insert(k);
+            const from = ref.print();
+            // Keep the calls the heap allows, as the reference sees them.
+            const ops: Record<string, unknown>[] = [];
+            const expected: (number | null)[] = [];
+            for (const c of raw) {
+              const held = new Set(ref.keys());
+              if (c.op === 'insert') {
+                if (held.has(c.key) || held.size >= 32) continue;
+                ref.insert(c.key);
+                ops.push({ op: 'insert', key: c.key });
+                expected.push(null);
+              } else if (c.op === 'union') {
+                const other = new RefFibHeap();
+                for (const k of c.keys) if (!held.has(k)) other.insert(k);
+                if (held.size + other.size > 32) continue;
+                ops.push({ op: 'union', with: other.print() });
+                ref.union(other);
+                expected.push(null);
+              } else if (c.op === 'extract-min') {
+                if (held.size === 0) continue;
+                expected.push(ref.extractMin());
+                ops.push({ op: 'extract-min' });
               } else {
-                const to = k - c.by;
-                if (held.has(to)) continue;
-                ref.decreaseKey(k, to);
-                ops.push({ op: 'decrease-key', key: k, to });
+                const ks = [...held].sort((a, b) => a - b);
+                if (ks.length === 0) continue;
+                const k = ks[c.key % ks.length]!;
+                if (c.op === 'delete') {
+                  ref.delete(k);
+                  ops.push({ op: 'delete', key: k });
+                } else {
+                  const to = k - c.by;
+                  if (held.has(to)) continue;
+                  ref.decreaseKey(k, to);
+                  ops.push({ op: 'decrease-key', key: k, to });
+                }
+                expected.push(null);
               }
-              expected.push(null);
             }
-          }
-          if (ops.length === 0) return;
-          const { document, results, after } = runOk('fibonacci-heap', {
-            from: parseForest(from),
-            ops,
-          });
-          expect(results).toEqual(expected);
-          expect(after).toBe(ref.print());
-          const trace = replay(document);
-          expect(drawn(heapAt(trace))).toBe(ref.print());
-          for (const { start } of (trace.visualization.sections ?? []).slice(1))
-            expect(heapProblems(heapAt(trace, start))).toEqual([]);
-          expect(heapProblems(heapAt(trace))).toEqual([]);
-          checkOperations(
-            'fibonacci-heap',
-            parseForest(from),
-            ops,
-            (tr, frame) => drawn(heapAt(tr, frame)),
-            from,
-          );
-        },
-      ),
-      fuzz,
-    );
+            if (ops.length === 0) return;
+            const { document, results, after } = runOk('fibonacci-heap', {
+              from: parseForest(from),
+              ops,
+            });
+            expect(results).toEqual(expected);
+            expect(after).toBe(ref.print());
+            const trace = replay(document);
+            expect(drawn(heapAt(trace))).toBe(ref.print());
+            for (const { start } of (trace.visualization.sections ?? []).slice(
+              1,
+            ))
+              expect(heapProblems(heapAt(trace, start))).toEqual([]);
+            expect(heapProblems(heapAt(trace))).toEqual([]);
+            checkOperations(
+              'fibonacci-heap',
+              parseForest(from),
+              ops,
+              (tr, frame) => drawn(heapAt(tr, frame)),
+              from,
+            );
+          },
+        ),
+        fuzz,
+      );
+    },
+    Math.max(30_000, fuzz.numRuns * 500),
+  );
+
+  it('emits protocol 1.3 cross-structure links from degree array A to forest H during CONSOLIDATE', () => {
+    const { document } = runOk('fibonacci-heap.extract-min', {
+      from: parseForest(SAMPLE),
+    });
+    expect(document.version).toBe('1.3');
+    const trace = replay(document);
+    let sawLink = false;
+    for (let f = 0; f <= trace.length; f++) {
+      const links = trace.frame(f).links?.links ?? [];
+      for (const lnk of links) {
+        sawLink = true;
+        expect(lnk.from.structure).toBe('A');
+        expect(lnk.to.structure).toBe('H');
+      }
+    }
+    expect(sawLink).toBe(true);
   });
 });

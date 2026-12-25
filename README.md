@@ -35,7 +35,7 @@ The same run becomes any of these, drawn by one engine in nine themes, and told 
 
 ## Status: 1.0
 
-`1.0.0` is the first stable release. The protocol was frozen at 1.0, 1.1 adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), and 1.2 adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)); twelve structure kinds and 170 algorithms and data structure operations work end to end, in English and Simplified Chinese.
+`1.0.0` is the first stable release. The protocol was frozen at 1.0, 1.1 adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), 1.2 adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)), and 1.3 adds cross-structure links ([ADR 0049](docs/adr/0049-cross-structure-links.md)); twelve structure kinds and 170 algorithms and data structure operations work end to end, in English and Simplified Chinese.
 
 - **npm:** every package is published as `1.0.0`.
 - **GitHub release:** [v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) carries the standalone `algomotion` command for macOS, Linux and Windows, the Typst and LaTeX packages, and the player's files.
@@ -343,7 +343,7 @@ Every output draws in the same nine built-in themes, and every theme works in ev
 
 ## Packages
 
-Every package reads protocol 1.0, the frozen form of the document format ([ADR 0043](docs/adr/0043-protocol-1-0.md)), 1.1, which adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), and 1.2, which adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)). A 1.x version only adds to 1.0, and writers write the oldest version that holds what a document uses: `1.2` only for a skip list, `1.1` for a B+ tree, and `1.0` for everything else. Documents that say a 0.x version, from before the freeze, are read as 1.0. The JSON Schema is [`packages/spec/schema/visualization.schema.json`](packages/spec/schema/visualization.schema.json).
+Every package reads protocol 1.0, the frozen form of the document format ([ADR 0043](docs/adr/0043-protocol-1-0.md)), 1.1, which adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), 1.2, which adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)), and 1.3, which adds cross-structure links ([ADR 0049](docs/adr/0049-cross-structure-links.md)). A 1.x version only adds to 1.0, and writers write the oldest version that holds what a document uses: `1.3` only for cross-structure links, `1.2` for a skip list, `1.1` for a B+ tree, and `1.0` for everything else. Documents that say a 0.x version, from before the freeze, are read as 1.0. The JSON Schema is [`packages/spec/schema/visualization.schema.json`](packages/spec/schema/visualization.schema.json).
 
 | Package                                     | Status    | Purpose                                                            |
 | ------------------------------------------- | --------- | ------------------------------------------------------------------ |

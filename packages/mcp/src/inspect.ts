@@ -7,6 +7,7 @@ import {
   sectionAt,
   selectorOf,
   stepNameAt,
+  type ActiveLink,
   type FrameRange,
   type Trace,
 } from '@algomotion/core';
@@ -36,6 +37,10 @@ export interface FrameReport {
   readonly vars?: Readonly<Record<string, unknown>>;
   /** Each structure's state: its data, its marks, and settings. */
   readonly structures: Readonly<Record<string, unknown>>;
+  /** Active cross-structure links at this frame (protocol 1.3, ADR 0049). */
+  readonly links?: readonly ActiveLink[];
+  /** Cross-structure link ids highlighted at this frame. */
+  readonly highlightedLinks?: readonly string[];
 }
 
 const isEmpty = (value: unknown) =>
@@ -63,12 +68,14 @@ function compact(state: object): Record<string, unknown> {
 }
 
 export function describeFrame(trace: Trace, index: number): FrameReport {
-  const { state, step } = trace.frame(index);
+  const { state, links, step } = trace.frame(index);
   const meta = step?.meta;
   const vis = trace.visualization;
   const name = stepNameAt(vis, index);
   const section = sectionAt(vis, index);
   const selector = selectorOf(vis, index);
+  const activeLinks = links?.links ?? [];
+  const highlightedLinks = links?.highlight ?? [];
   return {
     frame: index,
     ...(name === undefined ? {} : { step: name }),
@@ -88,6 +95,8 @@ export function describeFrame(trace: Trace, index: number): FrameReport {
         { kind: entry.kind, ...compact(entry.state) },
       ]),
     ),
+    ...(activeLinks.length === 0 ? {} : { links: activeLinks }),
+    ...(highlightedLinks.length === 0 ? {} : { highlightedLinks }),
   };
 }
 
@@ -154,6 +163,10 @@ export function formatInspect(report: InspectReport): string {
       if (f.vars !== undefined) lines.push(`vars: ${JSON.stringify(f.vars)}`);
       for (const [name, state] of Object.entries(f.structures))
         lines.push(`${name}: ${JSON.stringify(state)}`);
+      if (f.links !== undefined)
+        lines.push(`links: ${JSON.stringify(f.links)}`);
+      if (f.highlightedLinks !== undefined)
+        lines.push(`highlightedLinks: ${JSON.stringify(f.highlightedLinks)}`);
       return lines.join('\n');
     })
     .join('\n\n');

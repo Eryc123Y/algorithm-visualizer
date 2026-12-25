@@ -256,6 +256,7 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
   - [x] LRU cache (`lru-cache`: get, put) (#183).
   - [x] B+ tree (`b-plus-tree`: search, range-search, insert, delete), the first addition of protocol 1.1 ([ADR 0046](adr/0046-b-plus-tree.md), #184, #185).
   - [x] skip list (`skip-list`: search, insert, delete), adding the `skipList` kind in protocol 1.2 ([ADR 0047](adr/0047-skip-list-kind.md), #186, #187).
-- An A2UI adapter.
+- Cross-structure links ([ADR 0049](adr/0049-cross-structure-links.md), protocol 1.3):
+  - [x] Links between structures (`links` layer, obstacle-aware routing, dashed visual/accessible encoding, `lru-cache` and `fibonacci-heap`).
 - Third-party structure kinds.
-- Links between structures, such as an array entry pointing at a tree node.
+- An A2UI adapter.

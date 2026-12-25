@@ -298,4 +298,25 @@ describe('the engine in a language (ADR 0045)', () => {
     });
     expect(response.ok && response.figures[0]!.svg).toContain('（空）');
   });
+
+  it('renders protocol 1.3 cross-structure links for custom documents and lru-cache', () => {
+    const engine = createEngine();
+    const res = engine.render({
+      algorithm: 'lru-cache.get',
+      input: {
+        from: {
+          capacity: 2,
+          entries: [
+            { key: 1, value: 10 },
+            { key: 2, value: 20 },
+          ],
+        },
+        key: 2,
+      },
+      step: 'hit',
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.figures[0]!.svg).toContain('data-link="cross-structure"');
+  });
 });

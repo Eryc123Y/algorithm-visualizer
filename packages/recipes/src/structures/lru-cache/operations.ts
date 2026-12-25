@@ -99,6 +99,7 @@ export function get(
       [node.slot, 1],
     ],
   });
+  trace.highlightLinks([`lnk_${node.id}`]);
 
   let nextEntries = s.entries;
   if (at > 0) {
@@ -118,6 +119,7 @@ export function get(
         [node.slot, 1],
       ],
     });
+    trace.highlightLinks([`lnk_${node.id}`]);
     nextEntries = [node, ...s.entries.slice(0, at), ...s.entries.slice(at + 1)];
   }
 
@@ -141,6 +143,7 @@ export function get(
       [node.slot, 1],
     ],
   });
+  trace.highlightLinks([`lnk_${node.id}`]);
 
   return {
     state: at === 0 ? s : { ...s, entries: nextEntries },
@@ -187,6 +190,7 @@ export function put(
         [old.slot, 1],
       ],
     });
+    trace.highlightLinks([`lnk_${old.id}`]);
 
     if (at > 0) {
       trace.step(
@@ -205,6 +209,7 @@ export function put(
           [old.slot, 1],
         ],
       });
+      trace.highlightLinks([`lnk_${old.id}`]);
       const entries = [
         updated,
         ...s.entries.slice(0, at),
@@ -228,6 +233,7 @@ export function put(
         [old.slot, 1],
       ],
     });
+    trace.highlightLinks([`lnk_${old.id}`]);
     const entries = [updated, ...s.entries.slice(1)];
     return { state: { ...s, entries }, result: null };
   }
@@ -261,6 +267,7 @@ export function put(
           [slot, 1],
         ],
       });
+    trace.unlink(`lnk_${victim.id}`);
     entries = entries.slice(0, last);
   } else {
     slot = nextFreeSlot(s);
@@ -300,6 +307,12 @@ export function put(
         [slot, 1],
       ],
     });
+  trace.link({
+    id: `lnk_${fresh.id}`,
+    from: { structure: 'map', cell: [slot, 0] },
+    to: { structure: 'cache', id: fresh.id },
+  });
+  trace.highlightLinks([`lnk_${fresh.id}`]);
 
   return {
     state: {

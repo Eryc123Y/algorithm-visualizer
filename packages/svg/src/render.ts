@@ -74,10 +74,15 @@ export function renderSvg(
       return `<g${key}${attrs} transform="translate(${num(item.x)} ${num(item.y)})${rotate}${scale}">${serializeNode(item.node)}</g>`;
     })
     .join('');
+  const desc =
+    description ??
+    (painted.linkDescriptions !== undefined
+      ? painted.linkDescriptions.join('; ')
+      : undefined);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(painted.width * scale)}" height="${num(painted.height * scale)}" viewBox="0 0 ${w} ${h}" role="img">` +
     `<title>${escapeXml(painted.title)}</title>` +
-    (description ? `<desc>${escapeXml(description)}</desc>` : '') +
+    (desc ? `<desc>${escapeXml(desc)}</desc>` : '') +
     (painted.background === null
       ? ''
       : `<rect width="${w}" height="${h}" fill="${escapeXml(painted.background)}"/>`) +

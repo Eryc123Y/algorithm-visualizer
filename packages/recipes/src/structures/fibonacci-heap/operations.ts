@@ -30,6 +30,16 @@ export interface FibState {
   readonly unions: number;
   /** Cells of A the last CONSOLIDATE wrote, which the next operation blanks. */
   readonly aCells: number;
+  /** Active cross-structure links from A to H left by the last CONSOLIDATE. */
+  readonly aLinks: readonly string[];
+  /** Monotonic counter for unique CONSOLIDATE cross-structure link ids. */
+  readonly linksMade: number;
+}
+
+export interface FibLinkOps {
+  link(id: string, slot: number, node: string): void;
+  unlink(id: string): void;
+  highlight(ids: readonly string[]): void;
 }
 
 export interface FibRun {
@@ -39,6 +49,8 @@ export interface FibRun {
   readonly on: Handle<'tree'>;
   readonly A?: Handle<'array'>;
   readonly H2?: Handle<'tree'>;
+  /** Cross-structure link actions connecting CONSOLIDATE's array `A` to `H`. */
+  readonly links?: FibLinkOps;
   /** Where a silent run records how many cells of A it needs. */
   readonly reach?: { cells: number };
 }
@@ -262,9 +274,15 @@ export function extractMin(
   on.removeNode({ node: z }).pointer({ name: 'min', node: next });
   h = { ...h, roots: left, nodes, min: next };
   // D(n) counts z too: CLRS decrements H.n after CONSOLIDATE.
-  const done = consolidate(h, run, s.heap.nodes.size);
+  const done = consolidate(h, run, s.heap.nodes.size, s.linksMade);
   return {
-    state: { ...s, heap: done.heap, aCells: done.cells },
+    state: {
+      ...s,
+      heap: done.heap,
+      aCells: done.cells,
+      aLinks: done.links,
+      linksMade: done.linksMade,
+    },
     key: nodeOf(s.heap, z).key,
   };
 }
@@ -282,16 +300,24 @@ function consolidate(
   start: FibHeap,
   run: FibRun,
   n: number,
-): { heap: FibHeap; cells: number } {
+  initialLinksMade: number,
+): {
+  heap: FibHeap;
+  cells: number;
+  links: readonly string[];
+  linksMade: number;
+} {
   const { on, step, A } = run;
   if (A === undefined) throw new Error('CONSOLIDATE needs the array A');
   let h = start;
+  let linksMade = initialLinksMade;
   const D = maxDegree(n);
   step('array', {
     en: `Consolidate: start an array A with an empty entry for each degree up to D(${n}) = ${D}, and go through the roots.`,
     zh: `整合：建一个数组 A，从度数 0 到 D(${n}) = ${D} 各有一个空位，再逐个处理每个根。`,
   });
   const slots: (string | null)[] = [];
+  const slotLinks: (string | null)[] = [];
   let cells = D + 1;
   for (let d = 0; d <= D; d++) A.set({ index: d, value: '' });
   for (const r of h.roots) showDegree(on, r, degree(h, r));
@@ -321,6 +347,10 @@ function consolidate(
       showDegree(on, x, d + 1);
       on.pointer({ name: 'x', node: x });
       A.set({ index: d, value: '' });
+      if (slotLinks[d] !== null && slotLinks[d] !== undefined) {
+        run.links?.unlink(slotLinks[d]!);
+        slotLinks[d] = null;
+      }
       h = {
         ...h,
         roots: h.roots.filter((r) => r !== y),
@@ -336,12 +366,19 @@ function consolidate(
       zh: `把 ${key(h, x)} 存入 A[${d}]。`,
     });
     A.set({ index: d, value: nodeOf(h, x).key }).highlight({ indices: [d] });
+    const linkId = `a${linksMade++}`;
+    run.links?.link(linkId, d, x);
+    run.links?.highlight([linkId]);
+    slotLinks[d] = linkId;
     slots[d] = x;
     cells = Math.max(cells, d + 1);
   }
   if (run.reach !== undefined)
     run.reach.cells = Math.max(run.reach.cells, cells);
   const order = slots.filter((r): r is string => r !== null && r !== undefined);
+  const activeLinks = slotLinks.filter(
+    (id): id is string => id !== null && id !== undefined,
+  );
   h = { ...h, roots: order };
   const min = minimumRoot(h)!;
   step('rebuild', {
@@ -353,7 +390,8 @@ function consolidate(
     showDegree(on, r, null);
   });
   on.pointer({ name: 'x', node: null }).pointer({ name: 'min', node: min });
-  return { heap: { ...h, min }, cells };
+  if (activeLinks.length > 0) run.links?.highlight(activeLinks);
+  return { heap: { ...h, min }, cells, links: activeLinks, linksMade };
 }
 
 /** CUT: `x` leaves its parent for the root list, just left of `min`. */

@@ -84,7 +84,11 @@ export function lint(trace: Trace): Diagnostic[] {
       });
   });
   steps.forEach((step, s) => {
-    if (step.actions.length === 0 && step.meta === undefined)
+    if (
+      step.actions.length === 0 &&
+      (step.links?.length ?? 0) === 0 &&
+      step.meta === undefined
+    )
       warnings.push({
         code: 'EMPTY_STEP',
         path: `$.steps[${s}]`,

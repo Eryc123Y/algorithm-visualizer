@@ -6,13 +6,19 @@
  */
 import {
   actionTypesOf,
+  type LinkDeclInput,
   type Locale,
   type StepMeta,
   type StructureDeclInput,
   type StructureKindName,
 } from '@algomotion/spec';
 
-import type { Handle, Recorder } from './recorder.ts';
+import type {
+  Handle,
+  LinkCreateInput,
+  LinkUpdateInput,
+  Recorder,
+} from './recorder.ts';
 import type { JoinedCode, Listing } from './snippet.ts';
 import { textIn, type Text } from './text.ts';
 
@@ -53,6 +59,16 @@ export interface Trace {
    * same in every locale; its title is in the run's locale.
    */
   section(id: string, title: Text): void;
+  /** Declares an initial cross-structure link before the first step (ADR 0049). */
+  declareLink(spec: LinkDeclInput): void;
+  /** Creates a cross-structure link in the current step (ADR 0049). */
+  link(spec: LinkCreateInput): void;
+  /** Removes an active cross-structure link in the current step (ADR 0049). */
+  unlink(id: string): void;
+  /** Retargets or relabels an active cross-structure link in the current step (ADR 0049). */
+  relink(spec: LinkUpdateInput): void;
+  /** Highlights active cross-structure links for the current step only (ADR 0049). */
+  highlightLinks(ids: readonly string[]): void;
 }
 
 /** A handle whose methods record nothing. */
@@ -71,6 +87,11 @@ export function silentTrace(locale: Locale = 'en'): Trace {
       silentHandle(decl.kind),
     step: () => undefined,
     section: () => undefined,
+    declareLink: () => undefined,
+    link: () => undefined,
+    unlink: () => undefined,
+    relink: () => undefined,
+    highlightLinks: () => undefined,
   };
 }
 
@@ -113,6 +134,21 @@ export function recordingTrace(
     section(id, title) {
       recorder.section(id, textIn(title, locale));
     },
+    declareLink(spec) {
+      recorder.declareLink(spec);
+    },
+    link(spec) {
+      recorder.link(spec);
+    },
+    unlink(id) {
+      recorder.unlink(id);
+    },
+    relink(spec) {
+      recorder.relink(spec);
+    },
+    highlightLinks(ids) {
+      recorder.highlightLinks(ids);
+    },
   };
 }
 
@@ -145,6 +181,11 @@ export function listingTrace(
       run?.();
     },
     section: (id, title) => trace.section(id, title),
+    declareLink: (spec) => trace.declareLink(spec),
+    link: (spec) => trace.link(spec),
+    unlink: (id) => trace.unlink(id),
+    relink: (spec) => trace.relink(spec),
+    highlightLinks: (ids) => trace.highlightLinks(ids),
   };
 }
 
@@ -166,5 +207,10 @@ export function afterFirstStep(trace: Trace, first: () => void): Trace {
       run?.();
     },
     section: (id, title) => trace.section(id, title),
+    declareLink: (spec) => trace.declareLink(spec),
+    link: (spec) => trace.link(spec),
+    unlink: (id) => trace.unlink(id),
+    relink: (spec) => trace.relink(spec),
+    highlightLinks: (ids) => trace.highlightLinks(ids),
   };
 }

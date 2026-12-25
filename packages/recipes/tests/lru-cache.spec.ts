@@ -107,6 +107,16 @@ function checkNoStaleMarks(trace: Trace, capacity: number): void {
       expect(r >= 0 && r < capacity, `frame ${f} map row ${r}`).toBe(true);
       expect(c >= 0 && c < 2, `frame ${f} map col ${c}`).toBe(true);
     }
+
+    // Cross-structure links form a 1:1 bijection between occupied map rows and
+    // live cache nodes (ADR 0049, protocol 1.3).
+    const activeLinks = trace.frame(f).links?.links ?? [];
+    expect(activeLinks.length, `frame ${f} link count`).toBe(list.data.length);
+    for (const lnk of activeLinks) {
+      expect(lnk.from.structure).toBe('map');
+      expect(lnk.to.structure).toBe('cache');
+      if ('id' in lnk.to) expect(live.has(lnk.to.id)).toBe(true);
+    }
   }
 }
 

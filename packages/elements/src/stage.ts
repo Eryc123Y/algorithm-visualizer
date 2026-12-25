@@ -78,6 +78,7 @@ export class SceneStage {
   readonly #svg: SVGSVGElement;
   readonly #root: SVGGElement;
   readonly #title: SVGTitleElement;
+  readonly #desc: SVGDescElement;
   readonly #background: SVGRectElement;
   readonly #entries = new Map<string, Entry>();
 
@@ -85,6 +86,7 @@ export class SceneStage {
     this.#svg = svg;
     const doc = svg.ownerDocument;
     this.#title = doc.createElementNS(SVG_NS, 'title');
+    this.#desc = doc.createElementNS(SVG_NS, 'desc');
     this.#root = doc.createElementNS(SVG_NS, 'g');
     this.#background = doc.createElementNS(SVG_NS, 'rect');
     svg.replaceChildren(this.#title, this.#background, this.#root);
@@ -106,6 +108,16 @@ export class SceneStage {
     svg.setAttribute('height', num(scene.height));
     this.#root.setAttribute('font-family', scene.fontFamily);
     this.#title.textContent = scene.title;
+    // Keep accessible link descriptions synced in <desc> only when present.
+    if (
+      scene.linkDescriptions !== undefined &&
+      scene.linkDescriptions.length > 0
+    ) {
+      this.#desc.textContent = scene.linkDescriptions.join('; ');
+      if (this.#desc.parentNode !== svg) this.#title.after(this.#desc);
+    } else if (this.#desc.parentNode === svg) {
+      this.#desc.remove();
+    }
     // Same as renderSvg: the theme's background fills the whole scene.
     const bg = this.#background;
     if (scene.background === null) {

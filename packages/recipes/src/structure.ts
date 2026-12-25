@@ -7,6 +7,7 @@
  * operations asked for.
  */
 import type {
+  LinkDeclInput,
   Locale,
   StructureDeclInput,
   StructureKindName,
@@ -162,6 +163,15 @@ export interface StructureDef<S, From, K extends StructureKindName> {
     calls: readonly Call[],
     locale?: Locale,
   ): Readonly<Record<string, StructureDeclInput>>;
+  /**
+   * Optional cross-structure links present at frame 0 (protocol 1.3, ADR 0049),
+   * connecting the main structure and its auxiliary structures.
+   */
+  initialLinks?(
+    state: S,
+    calls: readonly Call[],
+    locale?: Locale,
+  ): readonly LinkDeclInput[];
   readonly operations: readonly Operation<S, From, K>[];
 }
 
@@ -257,6 +267,8 @@ function runCalls<S, From, K extends StructureKindName>(
       ([name, decl]) => [name, trace.add(name, decl)],
     ),
   );
+  for (const link of def.initialLinks?.(state, calls, trace.locale) ?? [])
+    trace.declareLink(link);
   const results = resolved.map(({ op, args, title, listing }, k) => {
     // Each operation is a section (ADR 0020).
     trace.section(ids[k]!, {

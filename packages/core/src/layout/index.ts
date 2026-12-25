@@ -13,8 +13,18 @@ import type {
 
 import type { Block } from '../kind.ts';
 import type { KindedState, VisualizationState } from '../kinds/index.ts';
+import { initLinks, type LinkLayerState } from '../links.ts';
 import { runtimes, type CoreTypeMap } from '../registry.ts';
 import type { Trace } from '../trace.ts';
+import {
+  layoutCrossLinks,
+  linkMargins,
+  measureLinkLayer,
+  measureTraceLinks,
+  type LinkMetrics,
+  type PlacedBlock,
+  type PlacedColumn,
+} from './links.ts';
 import {
   defaultFonts,
   defaultLayoutOptions,
@@ -34,6 +44,7 @@ export * from './array-heap.ts';
 export * from './common.ts';
 export * from './edge-label.ts';
 export * from './linked-list.ts';
+export * from './links.ts';
 export * from './priority-queue.ts';
 export * from './queue.ts';
 export * from './skip-list.ts';
@@ -136,9 +147,10 @@ export function measureTrace(
   return metrics;
 }
 
-/** A column's items and size; `x` is where the next column may start. */
+/** A column's items, placed blocks, and size. */
 interface ColumnLayout {
   readonly items: readonly SceneItem[];
+  readonly blocks: readonly PlacedBlock[];
   readonly width: number;
   readonly height: number;
 }
@@ -152,14 +164,17 @@ function layoutColumn(
   state: VisualizationState,
   measured: SceneMetrics,
   column: FigureColumn,
+  columnIndex: number,
   origin: { readonly x: number; readonly y: number },
+  structureGap: number,
   o: LayoutOptions,
   closed: ReadonlySet<string>,
 ): ColumnLayout {
   const items: SceneItem[] = [];
+  const blocks: PlacedBlock[] = [];
   let y = origin.y;
   let width = 0;
-  let first = true;
+  let row = 0;
   // Room closed bands give up in this frame, kept in the column's size.
   let reserved = 0;
   // A lone structure's id says nothing the figure does not; a label does.
@@ -170,16 +185,16 @@ function layoutColumn(
     const m =
       measured[name] ?? (entry && measureStructure(entry, decl, o.fonts));
     if (entry === undefined || m === undefined) continue;
-    if (!first) y += o.structureGap;
-    first = false;
+    if (row > 0) y += structureGap;
 
+    const blockTop = y;
     const block = layoutOf(entry.kind, {
       name,
       title: decl.label ?? name,
       decl,
       state: entry.state,
       metrics: m.metrics,
-      origin: { x: origin.x, y },
+      origin: { x: origin.x, y: blockTop },
       region: column.region,
       ...(closed.has(name) ? { pointersShown: false } : {}),
       options:
@@ -187,18 +202,33 @@ function layoutColumn(
     } as Parameters<(typeof runtimes)[typeof entry.kind]['layout']>[0]);
     // A loop, not push(...items): spreading a large array overflows the stack.
     for (const item of block.items) items.push(item);
+    blocks.push({
+      name,
+      column: columnIndex,
+      row,
+      rect: {
+        x1: origin.x,
+        y1: blockTop,
+        x2: origin.x + block.width,
+        y2: blockTop + block.height,
+      },
+      items: block.items,
+    });
     width = Math.max(width, block.width);
     y += block.height;
     reserved += block.reserved ?? 0;
+    row += 1;
   }
-  return { items, width, height: y - origin.y + reserved };
+  return { items, blocks, width, height: y - origin.y + reserved };
 }
 
 /**
  * Lays out one state. `metrics` default to the state's own; metrics passed
  * in must have been measured with `options.fonts`. Structures go in the
  * columns of `arrangeStructures` (ADR 0029): a second column starts after
- * the widest block of the first, plus `columnGap`.
+ * the widest block of the first, plus `columnGap`. When cross-structure links
+ * are present (ADR 0049), routing corridors are reserved from `linkMetrics` so
+ * the canvas size stays constant across every frame of a trace.
  */
 export function layoutState(
   vis: Visualization,
@@ -206,11 +236,28 @@ export function layoutState(
   metrics?: SceneMetrics,
   options: LayoutOptions = defaultLayoutOptions,
   closedBands: ReadonlySet<string> = new Set(),
+  links?: LinkLayerState,
+  linkMetrics?: LinkMetrics,
 ): Scene {
   const o = options;
   const measured = metrics ?? measureState(vis, state, o.fonts);
+  const activeLinks =
+    links !== undefined
+      ? links
+      : vis.links !== undefined && vis.links.length > 0
+        ? (() => {
+            const initialized = initLinks(vis.links, state);
+            return initialized.ok ? initialized.value : undefined;
+          })()
+        : undefined;
+  const resolvedLinkMetrics =
+    linkMetrics ?? measureLinkLayer(activeLinks, o.fonts);
+  const margins = linkMargins(resolvedLinkMetrics, o);
+
   const items: SceneItem[] = [];
-  let x = o.padding;
+  const blocks = new Map<string, PlacedBlock>();
+  const columns: PlacedColumn[] = [];
+  let x = margins.left;
   let width = 0;
   let height = 0;
 
@@ -218,25 +265,54 @@ export function layoutState(
     vis.structures,
     o.layout,
   ).entries()) {
-    if (k > 0) x += o.columnGap;
+    if (k > 0) x += margins.columnGap;
+    const colStart = x;
     const laid = layoutColumn(
       vis,
       state,
       measured,
       column,
-      { x, y: o.padding },
+      k,
+      { x: colStart, y: margins.top },
+      margins.structureGap,
       o,
       closedBands,
     );
     for (const item of laid.items) items.push(item);
+    for (const block of laid.blocks) blocks.set(block.name, block);
+    columns.push({
+      index: k,
+      x1: colStart,
+      x2: colStart + laid.width,
+      y1: margins.top,
+      y2: margins.top + laid.height,
+    });
     x += laid.width;
-    width = x - o.padding;
+    width = x - margins.left;
     height = Math.max(height, laid.height);
   }
 
+  const sceneWidth = margins.left + width + margins.right;
+  const sceneHeight = margins.top + height + margins.bottom;
+
+  if (activeLinks !== undefined && activeLinks.links.length > 0) {
+    const routed = layoutCrossLinks(
+      vis,
+      state,
+      activeLinks,
+      blocks,
+      columns,
+      sceneWidth,
+      sceneHeight,
+      margins.tracks,
+      o,
+    );
+    for (const item of routed) items.push(item);
+  }
+
   return {
-    width: width + 2 * o.padding,
-    height: o.padding + height + o.padding,
+    width: sceneWidth,
+    height: sceneHeight,
     title: vis.title ?? 'Visualization',
     items,
   };
@@ -281,6 +357,7 @@ export function layoutTrace(
     fonts: options.fonts ?? defaultFonts,
   };
   const metrics = measureTrace(trace, o.fonts);
+  const linksMetrics = measureTraceLinks(trace, o.fonts);
   const spans = pointerSpans(trace);
   // Bands below a structure open over the frames from its first pointer to
   // its last, and close outside them (ADR 0031).
@@ -293,13 +370,17 @@ export function layoutTrace(
     );
   return {
     metrics,
-    sceneAt: (index) =>
-      layoutState(
+    sceneAt: (index) => {
+      const frame = trace.frame(index);
+      return layoutState(
         trace.visualization,
-        trace.frame(index).state,
+        frame.state,
         metrics,
         o,
         closedAt(index),
-      ),
+        frame.links,
+        linksMetrics,
+      );
+    },
   };
 }

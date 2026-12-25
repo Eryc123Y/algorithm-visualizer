@@ -159,5 +159,12 @@ export const lruCache = defineStructure<
     };
   },
   clear: clearPointers,
+  initialLinks(state) {
+    return state.entries.map((entry) => ({
+      id: `lnk_${entry.id}`,
+      from: { structure: 'map', cell: [entry.slot, 0] as [number, number] },
+      to: { structure: 'cache', id: entry.id },
+    }));
+  },
   operations: [getOp, putOp],
 });
