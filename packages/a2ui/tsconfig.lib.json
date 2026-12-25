@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    // Pure ES2022, zero DOM and zero Node.js globals (ADR 0005, 0051).
+    "lib": ["ES2022"],
+    "types": [],
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../spec/tsconfig.lib.json" },
+    { "path": "../core/tsconfig.lib.json" },
+    { "path": "../svg/tsconfig.lib.json" },
+    { "path": "../recipes/tsconfig.lib.json" }
+  ]
+}

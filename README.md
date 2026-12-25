@@ -355,6 +355,7 @@ Every package reads protocol 1.0, the frozen form of the document format ([ADR 0
 | [`@algomotion/elements`](packages/elements) | Available | `<algo-player>`: interactive, animated player (Lit Web Component)  |
 | [`@algomotion/recipes`](packages/recipes)   | Available | Typed recorder and visualizations of classic algorithms            |
 | [`@algomotion/mcp`](packages/mcp)           | Available | MCP server, MCP App and CLI: guide, validation, inspection, export |
+| [`@algomotion/a2ui`](packages/a2ui)         | Available | A2UI v1.0 declarative JSON/JSONL adapter for agentic UI renderers  |
 | [`algomotion` for Typst](packages/typst)    | Local     | Typst package: figures and slides, via a Wasm plugin               |
 | [`algomotion` for LaTeX](packages/latex)    | Local     | LaTeX package: TikZ figures in the document's fonts, via the CLI   |
 

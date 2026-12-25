@@ -25,6 +25,7 @@ This is an npm workspaces monorepo.
 | `packages/recipes/`  | `@algomotion/recipes`    | Typed recorder and classic algorithms, each tested against a reference implementation.                                       |
 | `packages/typst/`    | `@algomotion/typst`      | The Typst package: the engine in QuickJS-ng inside a WebAssembly plugin (ADR 0026).                                          |
 | `packages/mcp/`      | `@algomotion/mcp`        | The MCP server and MCP App, the `algomotion` command line and its standalone executable, and the guide for models.           |
+| `packages/a2ui/`     | `@algomotion/a2ui`       | A2UI v1.0 adapter for visualizations and algorithm runs to JSON/JSONL streams (ADR 0051). No DOM or Node.js.                 |
 | `packages/latex/`    | `@algomotion/latex`      | The LaTeX package: `algomotion.sty`, which draws TikZ figures made by the `algomotion` command (ADR 0027).                   |
 | `apps/playground/`   | `@algomotion/playground` | Vite + Vue app for trying documents and the registry's examples, and the E2E tests of the player.                            |
 | `apps/site/`         | `@algomotion/site`       | The static site for Cloudflare Pages: the documentation, generated from the registry, and the share page `play/` (ADR 0040). |

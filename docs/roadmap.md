@@ -260,4 +260,5 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
   - [x] Links between structures (`links` layer, obstacle-aware routing, dashed visual/accessible encoding, `lru-cache` and `fibonacci-heap`).
 - Third-party structure kinds ([ADR 0050](adr/0050-third-party-structure-kinds.md)):
   - [x] Namespaced plugin contract (`CustomKindSpec`, `StructureKindPlugin`, `createPluginRegistry`), sandboxed scene validation, safe fallback rendering, and `<algo-player>` / SVG / TikZ integration.
-- An A2UI adapter.
+- An A2UI adapter ([ADR 0051](adr/0051-a2ui-adapter.md)):
+  - [x] `@algomotion/a2ui` adapter bridging documents, registry runs, and ADR 0020 step selectors to deterministic A2UI v1.0 Basic and `AlgoMotionPlayer` catalogs with pure action dispatch and canonical JSONL serialization.

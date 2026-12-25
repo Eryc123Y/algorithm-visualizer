@@ -29,11 +29,14 @@ export const PLACES: readonly Place[] = [
     product: 'npm',
     pattern: new RegExp(String.raw`^  "version": "${VERSION}"`, 'gm'),
     files:
-      /^(package\.json|packages\/(spec|fonts|core|svg|tikz|recipes|elements|mcp|typst|latex)\/package\.json)$/,
+      /^(package\.json|packages\/(spec|fonts|core|svg|tikz|recipes|elements|mcp|typst|latex|a2ui)\/package\.json)$/,
   },
   {
     product: 'npm',
-    pattern: new RegExp(String.raw`"@algomotion/[a-z]+": "${VERSION}"`, 'g'),
+    pattern: new RegExp(
+      String.raw`"@algomotion/[a-z0-9-]+": "${VERSION}"`,
+      'g',
+    ),
     files: /package\.json$/,
   },
   { product: 'npm', pattern: new RegExp(`SERVER_VERSION = '${VERSION}'`, 'g') },

@@ -69,6 +69,7 @@
     "packages/mcp",
     "packages/latex",
     "packages/elements",
+    "packages/a2ui",
     "apps/playground",
     "apps/site",
     "apps/worker"
