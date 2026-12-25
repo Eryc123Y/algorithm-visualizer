@@ -9,7 +9,7 @@ Algomotion delivers algorithm visualizations to web pages (`@algomotion/elements
 
 Bridging algomotion into A2UI ecosystems requires:
 
-1. **Zero custom host widget requirement by default.** Any compliant A2UI renderer supporting the Basic Catalog (`https://a2ui.org/catalogs/basic/v1`) should render interactive stepped visualizations immediately.
+1. **Zero custom host widget requirement by default.** Any compliant A2UI renderer supporting the Basic Catalog (`https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`) should render interactive stepped visualizations immediately.
 2. **Optional native player catalog.** A2UI hosts that register `<algo-player>` should be able to opt into an `AlgoMotionPlayer` custom catalog component for smooth keyed web animation.
 3. **Deterministic serialization and pure state transitions.** Identical inputs must produce byte-for-byte identical A2UI JSON and JSONL streams (no random UUIDs, timestamps, or insertion-order key drift), with zero DOM or Node.js dependencies and zero `Intl` usage so the adapter runs in browsers, Cloudflare Workers, Node.js, and QuickJS.
 4. **Full reuse of algomotion idioms.** Support both raw/canonical visualization documents (including protocol 1.3 cross-structure links and ADR 0050 third-party structure kind plugins) and registry algorithm runs (`algorithm` + `input`, ADR 0032), ADR 0020 step selectors (`frame`, `relax#2`, `insert-5`, ranges), all nine built-in themes, and `en` / `zh` locales.
@@ -31,13 +31,13 @@ Add `packages/a2ui` (`@algomotion/a2ui`) depending on existing workspace package
 
 Two catalog modes are supported via `options.catalog`:
 
-1. **`'basic'` (default, `https://a2ui.org/catalogs/basic/v1`)**:
-   - Uses only Basic Catalog components: `Card`, `Column`, `Row`, `Text`, `Image`, `Button`, `Slider`, and `Divider`.
-   - Renders each frame as an outlined standalone SVG via `@algomotion/svg` encoded as a deterministic UTF-8 percent-encoded `data:image/svg+xml;charset=utf-8,...` URI (`encodeSvgDataUri`), requiring neither `Buffer` nor `btoa`.
-   - Separates static layout (`updateComponents`) from reactive frame state (`updateDataModel` at `/`): `/title`, `/status`, `/sectionTitle`, `/narration`, `/frame`, `/maxFrame`, `/selector`, `/imageUrl`, `/imageAlt`, `/varsText`, `/codeText`, `/codeLanguage`, `/theme`, `/atStart`, `/atEnd`.
-   - Includes localized EN/ZH controls (`First`, `Previous`, `Next`, `Last`, timeline `Slider`), optional section jump buttons (when `sections` exist), optional code language buttons (when multi-language `sources` exist), and optional multi-frame strip rendering when `steps` selectors are provided to `toA2uiMessages`.
+1. **`'basic'` (default, `https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`)**:
+   - Uses only A2UI v1.0 Basic Catalog components and properties: `Card`, `Column`, `Row`, `Text` (`variant: 'body' | 'caption'`), `Image` (`description`, `fit: 'contain'`), `Button` (`variant: 'default' | 'primary' | 'borderless'`, `action: { event: ... }`, `@checks` bound to `/canPrev` and `/canNext`), `Slider` (`min`, `max`, `steps`, paired with a `Go` / `跳转` seek `Button`), and `Divider` (`axis: 'horizontal'`).
+   - Renders each frame as an outlined standalone SVG via `@algomotion/svg` encoded as a deterministic UTF-8 percent-encoded `data:image/svg+xml;charset=utf-8,...` URI (`encodeSvgDataUri`), sanitizing unpaired UTF-16 surrogates to `U+FFFD` and requiring neither `Buffer` nor `btoa`.
+   - Separates static layout (`updateComponents`) from reactive frame state (`updateDataModel` at `/`): `/title`, `/status`, `/sectionTitle`, `/narration`, `/frame`, `/maxFrame`, `/selector`, `/imageUrl`, `/imageAlt`, `/varsText`, `/codeText`, `/codeLanguage`, `/theme`, `/canPrev`, `/canNext`.
+   - Includes localized EN/ZH controls (`First`, `Previous`, `Next`, `Last`, timeline `Slider` + `Go` seek button), optional section jump buttons (when `sections` exist), optional code language buttons (when multi-language `sources` exist), and optional multi-frame strip rendering when `steps` selectors are provided to `toA2uiMessages`.
 2. **`'algomotion'` (`https://algomotion.turing2234.com/a2ui/catalog/v1`)**:
-   - Emits a declarative `AlgoMotionPlayer` component bound to `/player/*` data model paths (`document`, `frame`, `selector`, `theme`, `layout`, `locale`, `language`), plus exports the machine-readable Draft 2020-12 catalog descriptor `ALGOMOTION_A2UI_CATALOG` for host registration and prompt grounding.
+   - Emits a declarative `AlgoMotionPlayer` component bound to `/player/*` data model paths (`document`, `frame`, `selector`, `theme`, `layout`, `locale`, `language`), plus exports the machine-readable Draft 2020-12 catalog descriptor `ALGOMOTION_A2UI_CATALOG` (`$id`, `catalogId`, `extends: A2UI_BASIC_CATALOG_ID`) for host registration and prompt grounding.
 
 ### 3. Stateful interactive session and action dispatch
 

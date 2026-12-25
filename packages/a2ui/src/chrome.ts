@@ -12,6 +12,7 @@ export interface A2uiChromeText {
   readonly previous: string;
   readonly next: string;
   readonly last: string;
+  readonly seek: string;
   readonly timeline: string;
   readonly variables: string;
   readonly sections: string;
@@ -27,6 +28,7 @@ export const A2UI_CHROME_TEXT: Readonly<Record<Locale, A2uiChromeText>> = {
     previous: 'Previous',
     next: 'Next',
     last: 'Last',
+    seek: 'Go',
     timeline: 'Frame',
     variables: 'Variables',
     sections: 'Sections',
@@ -41,6 +43,7 @@ export const A2UI_CHROME_TEXT: Readonly<Record<Locale, A2uiChromeText>> = {
     previous: '上一步',
     next: '下一步',
     last: '末帧',
+    seek: '跳转',
     timeline: '帧',
     variables: '变量',
     sections: '章节',

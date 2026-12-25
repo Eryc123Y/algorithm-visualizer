@@ -11,7 +11,11 @@
 import type { Locale, Section } from '@algomotion/spec';
 
 import { A2UI_CHROME_TEXT, languageLabel } from './chrome.ts';
-import type { A2uiComponent } from './protocol.ts';
+import type {
+  A2uiActionSpec,
+  A2uiCheckRule,
+  A2uiComponent,
+} from './protocol.ts';
 
 export interface BasicTreeConfig {
   readonly maxFrame: number;
@@ -28,9 +32,9 @@ function pushButton(
   out: A2uiComponent[],
   id: string,
   label: string,
-  action: Extract<A2uiComponent, { component: 'Button' }>['action'],
-  variant: 'primary' | 'secondary' | 'subtle',
-  disabled?: { readonly '@path': string },
+  event: A2uiActionSpec['event'],
+  variant: 'default' | 'primary' | 'borderless',
+  checks?: readonly A2uiCheckRule[],
 ): void {
   const labelId = `${id}_label`;
   out.push(
@@ -38,9 +42,9 @@ function pushButton(
       id,
       component: 'Button',
       child: labelId,
-      action,
+      action: { event },
       variant,
-      ...(disabled === undefined ? {} : { disabled }),
+      ...(checks === undefined ? {} : { '@checks': checks }),
     },
     { id: labelId, component: 'Text', text: label, variant: 'body' },
   );
@@ -63,7 +67,7 @@ function appendCodeBlock(
         id,
         languageLabel(lang, locale),
         { name: 'select_language', context: { language: lang } },
-        'subtle',
+        'borderless',
       );
     });
     components.push(
@@ -75,7 +79,7 @@ function appendCodeBlock(
     id: 'code',
     component: 'Text',
     text: { '@path': '/codeText' },
-    variant: 'code',
+    variant: 'body',
   });
 }
 
@@ -94,7 +98,7 @@ function appendSectionButtons(
       id,
       section.title,
       { name: 'select_section', context: { sectionId: section.id } },
-      'subtle',
+      'borderless',
     );
   });
   components.push(
@@ -103,51 +107,83 @@ function appendSectionButtons(
   );
 }
 
-/** Appends timeline slider and step navigation buttons to a Basic Catalog tree. */
+/** Appends timeline slider + seek button and step navigation buttons to a Basic Catalog tree. */
 function appendControlBar(
   components: A2uiComponent[],
   maxFrame: number,
   locale: Locale,
 ): void {
   const t = A2UI_CHROME_TEXT[locale];
+  const canPrevCheck: readonly A2uiCheckRule[] = [
+    { condition: { '@path': '/canPrev' } },
+  ];
+  const canNextCheck: readonly A2uiCheckRule[] = [
+    { condition: { '@path': '/canNext' } },
+  ];
+
   components.push(
-    { id: 'controls_divider', component: 'Divider' },
+    { id: 'controls_divider', component: 'Divider', axis: 'horizontal' },
+    {
+      id: 'timeline_row',
+      component: 'Row',
+      align: 'center',
+      children: ['timeline_slider', 'btn_seek'],
+    },
     {
       id: 'timeline_slider',
       component: 'Slider',
       value: { '@path': '/frame' },
       min: 0,
       max: maxFrame,
-      step: 1,
+      steps: maxFrame,
       label: t.timeline,
-      action: { name: 'seek', context: { frame: { '@path': '/frame' } } },
-    },
-    {
-      id: 'controls_row',
-      component: 'Row',
-      justify: 'spaceBetween',
-      children: ['btn_first', 'btn_prev', 'btn_next', 'btn_last'],
     },
   );
-  pushButton(components, 'btn_first', t.first, { name: 'first' }, 'subtle', {
-    '@path': '/atStart',
+  pushButton(
+    components,
+    'btn_seek',
+    t.seek,
+    { name: 'seek', context: { frame: { '@path': '/frame' } } },
+    'default',
+  );
+  components.push({
+    id: 'controls_row',
+    component: 'Row',
+    justify: 'spaceBetween',
+    children: ['btn_first', 'btn_prev', 'btn_next', 'btn_last'],
   });
+  pushButton(
+    components,
+    'btn_first',
+    t.first,
+    { name: 'first' },
+    'borderless',
+    canPrevCheck,
+  );
   pushButton(
     components,
     'btn_prev',
     t.previous,
     { name: 'prev' },
-    'secondary',
-    {
-      '@path': '/atStart',
-    },
+    'default',
+    canPrevCheck,
   );
-  pushButton(components, 'btn_next', t.next, { name: 'next' }, 'primary', {
-    '@path': '/atEnd',
-  });
-  pushButton(components, 'btn_last', t.last, { name: 'last' }, 'subtle', {
-    '@path': '/atEnd',
-  });
+  pushButton(
+    components,
+    'btn_next',
+    t.next,
+    { name: 'next' },
+    'primary',
+    canNextCheck,
+  );
+  pushButton(
+    components,
+    'btn_last',
+    t.last,
+    { name: 'last' },
+    'borderless',
+    canNextCheck,
+  );
 }
 
 /**
@@ -170,7 +206,7 @@ export function buildBasicComponents(
   }
   if (config.sections.length > 0) columnChildren.push('sections_row');
   if (config.includeControls && config.maxFrame > 0) {
-    columnChildren.push('controls_divider', 'timeline_slider', 'controls_row');
+    columnChildren.push('controls_divider', 'timeline_row', 'controls_row');
   }
 
   components.push(
@@ -180,7 +216,7 @@ export function buildBasicComponents(
       id: 'header',
       component: 'Text',
       text: { '@path': '/title' },
-      variant: 'h3',
+      variant: 'body',
     },
     {
       id: 'status',
@@ -192,7 +228,7 @@ export function buildBasicComponents(
       id: 'stage',
       component: 'Image',
       url: { '@path': '/imageUrl' },
-      alt: { '@path': '/imageAlt' },
+      description: { '@path': '/imageAlt' },
       fit: 'contain',
     },
     {
@@ -243,7 +279,7 @@ export function buildBasicSeriesComponents(
       id: 'header',
       component: 'Text',
       text: { '@path': '/title' },
-      variant: 'h3',
+      variant: 'body',
     },
   ];
 
@@ -265,7 +301,7 @@ export function buildBasicSeriesComponents(
         id: `frame_img_${i}`,
         component: 'Image',
         url: { '@path': `/frames/${i}/imageUrl` },
-        alt: { '@path': `/frames/${i}/imageAlt` },
+        description: { '@path': `/frames/${i}/imageAlt` },
         fit: 'contain',
       },
       {

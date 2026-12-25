@@ -40,6 +40,12 @@ function canonicalize(value: unknown, seen: Set<object>): unknown {
       return value.map((item) =>
         item === undefined ? null : canonicalize(item, seen),
       );
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) {
+      throw new TypeError(
+        'Cannot canonically serialize non-plain object instance',
+      );
+    }
     const out: Record<string, unknown> = Object.create(null) as Record<
       string,
       unknown
@@ -72,10 +78,16 @@ export function serializeA2uiJsonl(messages: readonly A2uiMessage[]): string {
 /**
  * Encodes an SVG string as a deterministic UTF-8 percent-encoded data URI
  * (`data:image/svg+xml;charset=utf-8,...`) safe across all JS runtimes.
+ * Replaces unpaired UTF-16 surrogates with U+FFFD (WHATWG USVString semantics)
+ * while preserving valid surrogate pairs, avoiding `URIError` on arbitrary text.
  */
 export function encodeSvgDataUri(svg: string): string {
+  const wellFormed = svg.replace(
+    /([\uD800-\uDBFF][\uDC00-\uDFFF])|[\uD800-\uDFFF]/g,
+    (_match, pair: string | undefined) => pair ?? '\uFFFD',
+  );
   // Encode RFC 3986 sub-delimiters that can confuse strict URI parsers too.
-  const encoded = encodeURIComponent(svg).replace(
+  const encoded = encodeURIComponent(wellFormed).replace(
     /[!'()*]/g,
     (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
   );

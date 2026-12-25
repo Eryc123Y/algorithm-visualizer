@@ -17,8 +17,9 @@ import {
 /** Target A2UI protocol version emitted and validated by this adapter. */
 export const A2UI_VERSION = '1.0' as const;
 
-/** Official A2UI v1.0 Basic Catalog identifier (universal host support). */
-export const A2UI_BASIC_CATALOG_ID = 'https://a2ui.org/catalogs/basic/v1';
+/** Official A2UI v1.0 Basic Catalog identifier (`catalogs/basic/v1/catalog.json`). */
+export const A2UI_BASIC_CATALOG_ID =
+  'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 
 /** Custom A2UI catalog identifier adding the native `AlgoMotionPlayer` widget. */
 export const A2UI_ALGOMOTION_CATALOG_ID =
@@ -49,13 +50,33 @@ export interface A2uiPathBinding {
 /** Either a literal value `T` or a dynamic `@path` binding into the data model. */
 export type A2uiBindable<T> = T | A2uiPathBinding;
 
-/** Action definition attached to interactive Basic Catalog widgets (`Button`, `Slider`). */
-export interface A2uiActionSpec {
-  readonly name: A2uiActionName;
-  readonly context?: Readonly<
-    Record<string, A2uiBindable<string | number | boolean | null>>
-  >;
+/** Validation check rule (`common_types.json#/$defs/CheckRule`) on Checkable widgets. */
+export interface A2uiCheckRule {
+  readonly condition: A2uiPathBinding;
+  readonly message?: string;
 }
+
+/** Event action definition (`common_types.json#/$defs/Action`) on interactive widgets. */
+export interface A2uiActionSpec {
+  readonly event: {
+    readonly name: A2uiActionName;
+    readonly userMessage?: A2uiBindable<string>;
+    readonly context?: Readonly<
+      Record<string, A2uiBindable<string | number | boolean | null>>
+    >;
+  };
+}
+
+export type A2uiJustify =
+  | 'start'
+  | 'center'
+  | 'end'
+  | 'spaceBetween'
+  | 'spaceAround'
+  | 'spaceEvenly'
+  | 'stretch';
+
+export type A2uiAlign = 'start' | 'center' | 'end' | 'stretch';
 
 export interface A2uiCardComponent {
   readonly id: string;
@@ -67,32 +88,38 @@ export interface A2uiColumnComponent {
   readonly id: string;
   readonly component: 'Column';
   readonly children: readonly string[];
-  readonly align?: 'start' | 'center' | 'end' | 'stretch';
-  readonly justify?: 'start' | 'center' | 'end' | 'spaceBetween';
+  readonly align?: A2uiAlign;
+  readonly justify?: A2uiJustify;
 }
 
 export interface A2uiRowComponent {
   readonly id: string;
   readonly component: 'Row';
   readonly children: readonly string[];
-  readonly align?: 'start' | 'center' | 'end' | 'stretch';
-  readonly justify?: 'start' | 'center' | 'end' | 'spaceBetween';
+  readonly align?: A2uiAlign;
+  readonly justify?: A2uiJustify;
 }
 
 export interface A2uiTextComponent {
   readonly id: string;
   readonly component: 'Text';
   readonly text: A2uiBindable<string>;
-  readonly variant?:
-    'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'body' | 'caption' | 'code';
+  readonly variant?: 'caption' | 'body';
 }
 
 export interface A2uiImageComponent {
   readonly id: string;
   readonly component: 'Image';
   readonly url: A2uiBindable<string>;
-  readonly alt?: A2uiBindable<string>;
-  readonly fit?: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
+  readonly description?: A2uiBindable<string>;
+  readonly fit?: 'contain' | 'cover' | 'fill' | 'none' | 'scaleDown';
+  readonly variant?:
+    | 'icon'
+    | 'avatar'
+    | 'smallFeature'
+    | 'mediumFeature'
+    | 'largeFeature'
+    | 'header';
 }
 
 export interface A2uiButtonComponent {
@@ -100,24 +127,25 @@ export interface A2uiButtonComponent {
   readonly component: 'Button';
   readonly child: string;
   readonly action: A2uiActionSpec;
-  readonly variant?: 'primary' | 'secondary' | 'subtle';
-  readonly disabled?: A2uiBindable<boolean>;
+  readonly variant?: 'default' | 'primary' | 'borderless';
+  readonly '@checks'?: readonly A2uiCheckRule[];
 }
 
 export interface A2uiSliderComponent {
   readonly id: string;
   readonly component: 'Slider';
   readonly value: A2uiBindable<number>;
-  readonly min: number;
+  readonly min?: number;
   readonly max: number;
-  readonly step?: number;
+  readonly steps?: number;
   readonly label?: A2uiBindable<string>;
-  readonly action: A2uiActionSpec;
+  readonly '@checks'?: readonly A2uiCheckRule[];
 }
 
 export interface A2uiDividerComponent {
   readonly id: string;
   readonly component: 'Divider';
+  readonly axis?: 'horizontal' | 'vertical';
 }
 
 /** Custom catalog component backed by `<algo-player>` on hosts that register it. */
@@ -183,13 +211,17 @@ export type A2uiMessage =
   | UpdateDataModelMessage
   | DeleteSurfaceMessage;
 
-/** Validated renderer-to-agent `action` payload. */
+/** Validated renderer-to-agent `action` payload (`renderer_to_agent.json`). */
 export interface A2uiUserAction {
   readonly surfaceId: string;
   readonly name: A2uiActionName;
   readonly sourceComponentId?: string | undefined;
+  readonly catalogId?: string | undefined;
+  readonly timestamp?: string | undefined;
+  readonly userMessage?: string | undefined;
   readonly context?:
     Readonly<Record<string, string | number | boolean | null>> | undefined;
+  readonly metadata?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** Validated renderer-to-agent A2UI v1.0 action envelope. */
@@ -204,35 +236,84 @@ const DANGEROUS_KEYS: ReadonlySet<string> = new Set([
   'prototype',
 ]);
 
-/** Checks recursively for prototype-polluting own-keys before Zod parsing. */
-function findDangerousKeys(
+const ACTION_TREE_LIMITS = {
+  maxDepth: 8,
+  maxNodes: 256,
+} as const;
+
+interface ActionVisitState {
+  nodes: number;
+  readonly seen: Set<object>;
+  readonly errors: Diagnostic[];
+}
+
+/**
+ * Walks an untrusted A2UI action value with cycle detection, a strict node
+ * budget, and a hard nesting-depth cap, rejecting prototype-polluting keys
+ * anywhere in the tree before Zod parsing.
+ */
+function inspectActionTree(
   value: unknown,
   path: readonly PropertyKey[],
-  out: Diagnostic[],
+  state: ActionVisitState,
   depth = 0,
 ): void {
-  if (depth > 8 || typeof value !== 'object' || value === null) return;
-  if (Array.isArray(value)) {
-    value.forEach((item, i) =>
-      findDangerousKeys(item, [...path, i], out, depth + 1),
-    );
+  state.nodes += 1;
+  if (state.nodes > ACTION_TREE_LIMITS.maxNodes) {
+    if (state.nodes === ACTION_TREE_LIMITS.maxNodes + 1) {
+      state.errors.push({
+        code: 'INVALID_ACTION',
+        path: formatPath(path),
+        message: `A2UI action payload exceeds ${ACTION_TREE_LIMITS.maxNodes} values`,
+      });
+    }
     return;
   }
-  for (const key of Object.keys(value)) {
-    if (DANGEROUS_KEYS.has(key)) {
-      out.push({
-        code: 'INVALID_ACTION',
-        path: formatPath([...path, key]),
-        message: `"${key}" cannot be used as a key in an A2UI action`,
-      });
-      continue;
+  if (depth > ACTION_TREE_LIMITS.maxDepth) {
+    state.errors.push({
+      code: 'INVALID_ACTION',
+      path: formatPath(path),
+      message: `A2UI action payload exceeds nesting depth ${ACTION_TREE_LIMITS.maxDepth}`,
+    });
+    return;
+  }
+  if (typeof value !== 'object' || value === null) return;
+  if (state.seen.has(value)) {
+    state.errors.push({
+      code: 'INVALID_ACTION',
+      path: formatPath(path),
+      message: 'Cyclic reference is not allowed in an A2UI action',
+    });
+    return;
+  }
+  state.seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) {
+        inspectActionTree(value[i], [...path, i], state, depth + 1);
+        if (state.nodes > ACTION_TREE_LIMITS.maxNodes) return;
+      }
+      return;
     }
-    findDangerousKeys(
-      (value as Record<string, unknown>)[key],
-      [...path, key],
-      out,
-      depth + 1,
-    );
+    for (const key of Object.keys(value)) {
+      if (DANGEROUS_KEYS.has(key)) {
+        state.errors.push({
+          code: 'INVALID_ACTION',
+          path: formatPath([...path, key]),
+          message: `"${key}" cannot be used as a key in an A2UI action`,
+        });
+        continue;
+      }
+      inspectActionTree(
+        (value as Record<string, unknown>)[key],
+        [...path, key],
+        state,
+        depth + 1,
+      );
+      if (state.nodes > ACTION_TREE_LIMITS.maxNodes) return;
+    }
+  } finally {
+    state.seen.delete(value);
   }
 }
 
@@ -245,16 +326,42 @@ const ContextScalar = z.union([
   z.null(),
 ]);
 
+const MetadataValue: z.ZodType<unknown> = z.lazy(() =>
+  z.union([
+    z.string().max(500),
+    z
+      .number()
+      .refine(Number.isFinite, { message: 'Metadata numbers must be finite' }),
+    z.boolean(),
+    z.null(),
+    z.array(MetadataValue).max(32),
+    z
+      .record(z.string().min(1).max(64), MetadataValue)
+      .refine((obj) => Object.keys(obj).length <= 16, {
+        message: 'Metadata objects may contain at most 16 fields',
+      }),
+  ]),
+);
+
 const ActionEnvelopeSchema = z.strictObject({
   version: z.literal(A2UI_VERSION),
   action: z.strictObject({
     surfaceId: z.string().regex(A2UI_SURFACE_ID_PATTERN),
     name: z.enum(A2UI_ACTION_NAMES),
     sourceComponentId: z.string().min(1).max(64).optional(),
+    catalogId: z.string().min(1).max(256).optional(),
+    timestamp: z.string().min(1).max(64).optional(),
+    userMessage: z.string().max(500).optional(),
     context: z
       .record(z.string().min(1).max(64), ContextScalar)
       .refine((c) => Object.keys(c).length <= 16, {
         message: 'Action context may contain at most 16 fields',
+      })
+      .optional(),
+    metadata: z
+      .record(z.string().min(1).max(64), MetadataValue)
+      .refine((m) => Object.keys(m).length <= 16, {
+        message: 'Action metadata may contain at most 16 fields',
       })
       .optional(),
   }),
@@ -262,14 +369,21 @@ const ActionEnvelopeSchema = z.strictObject({
 
 /**
  * Validates an untrusted renderer-to-agent A2UI v1.0 `action` message.
- * Rejects prototype-polluting keys, wrong versions, and unknown action names.
+ * Accepts both full A2UI v1.0 renderer envelopes (`timestamp`, `userMessage`,
+ * `catalogId`, `metadata`) and minimal programmatic envelopes, while rejecting
+ * cyclic references, oversized trees, prototype-polluting keys, wrong versions,
+ * and unknown action names.
  */
 export function parseA2uiAction(
   input: unknown,
 ): Result<A2uiUserActionEnvelope, readonly Diagnostic[]> {
-  const dangerous: Diagnostic[] = [];
-  findDangerousKeys(input, [], dangerous);
-  if (dangerous.length > 0) return err(dangerous);
+  const state: ActionVisitState = {
+    nodes: 0,
+    seen: new Set(),
+    errors: [],
+  };
+  inspectActionTree(input, [], state);
+  if (state.errors.length > 0) return err(state.errors);
 
   const parsed = ActionEnvelopeSchema.safeParse(input);
   if (!parsed.success) {
@@ -291,6 +405,7 @@ export function parseA2uiAction(
 export const ALGOMOTION_A2UI_CATALOG = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: A2UI_ALGOMOTION_CATALOG_ID,
+  catalogId: A2UI_ALGOMOTION_CATALOG_ID,
   title: 'AlgoMotion A2UI Catalog',
   version: A2UI_VERSION,
   extends: A2UI_BASIC_CATALOG_ID,

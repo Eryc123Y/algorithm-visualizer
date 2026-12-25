@@ -58,7 +58,7 @@ The tag also starts the **Typst Universe** workflow (`.github/workflows/typst-un
 
 ## 4. Publish (owner)
 
-- **npm.** Run `scripts/publish.sh`. It builds from clean and publishes the eight libraries in dependency order. A prerelease goes under its own tag, such as `alpha`; a release goes under `latest`. npm asks to authenticate each package in the browser.
+- **npm.** Run `scripts/publish.sh`. It builds from clean and publishes the nine libraries in dependency order. A prerelease goes under its own tag, such as `alpha`; a release goes under `latest`. npm asks to authenticate each package in the browser.
 - **GitHub.** Make a release from the tag with the files of step 3, and notes taken from the changelog. Mark it as a prerelease only for one.
 - **Typst Universe.** Fork [typst/packages](https://github.com/typst/packages), with a [sparse checkout](https://github.com/typst/packages/blob/main/docs/tips.md#sparse-checkout-of-the-repository) of `packages/preview/algomotion`. From a checkout of the tag, after `npm ci`, run `scripts/typst-universe.sh <your clone>`: it builds the engine, lays the package out in the clone and checks it there, and leaves a version already there alone unless given `--replace`. Or copy the `typst-universe` artifact's `packages/` into the clone. Commit it, and open a pull request named `algomotion:<version>`, with the repository's template. For the first version, its notes can say:
   - **Description.** Draw step-by-step figures of algorithms and data structures: name an algorithm of the registry and its input, or pass a document, pick a step, and get the SVG figure the player and `algomotion export` draw, in notes, series and slides (polylux and touying), in nine themes and in English or Chinese.

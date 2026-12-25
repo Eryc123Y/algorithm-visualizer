@@ -64,6 +64,97 @@ function assertValidComponentGraph(components: readonly A2uiComponent[]): void {
   expect(visited.size).toBe(components.length);
 }
 
+/**
+ * Validates that every component in a Basic Catalog tree conforms to the
+ * official A2UI v1.0 `catalogs/basic/v1/catalog.json` + `common_types.json`
+ * schema (`unevaluatedProperties: false` equivalent).
+ */
+function assertConformsToBasicCatalogV1(
+  components: readonly A2uiComponent[],
+): void {
+  const allowedKeys: Readonly<Record<string, ReadonlySet<string>>> = {
+    Card: new Set(['id', 'component', 'child', 'weight']),
+    Column: new Set([
+      'id',
+      'component',
+      'children',
+      'align',
+      'justify',
+      'weight',
+    ]),
+    Row: new Set(['id', 'component', 'children', 'align', 'justify', 'weight']),
+    Text: new Set(['id', 'component', 'text', 'variant', 'weight']),
+    Image: new Set([
+      'id',
+      'component',
+      'url',
+      'description',
+      'fit',
+      'variant',
+      'weight',
+    ]),
+    Button: new Set([
+      'id',
+      'component',
+      'child',
+      'variant',
+      'action',
+      '@checks',
+      'weight',
+    ]),
+    Slider: new Set([
+      'id',
+      'component',
+      'label',
+      'min',
+      'max',
+      'value',
+      'steps',
+      '@checks',
+      'weight',
+    ]),
+    Divider: new Set(['id', 'component', 'axis', 'weight']),
+  };
+
+  for (const comp of components) {
+    expect(comp.id).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/);
+    const allowed = allowedKeys[comp.component];
+    expect(
+      allowed,
+      `unexpected Basic component ${comp.component}`,
+    ).toBeDefined();
+    for (const key of Object.keys(comp)) {
+      expect(
+        allowed!.has(key),
+        `illegal key "${key}" on ${comp.component}#${comp.id}`,
+      ).toBe(true);
+    }
+    if (comp.component === 'Text' && comp.variant !== undefined) {
+      expect(['caption', 'body']).toContain(comp.variant);
+    }
+    if (comp.component === 'Image' && comp.fit !== undefined) {
+      expect(['contain', 'cover', 'fill', 'none', 'scaleDown']).toContain(
+        comp.fit,
+      );
+    }
+    if (comp.component === 'Button') {
+      if (comp.variant !== undefined) {
+        expect(['default', 'primary', 'borderless']).toContain(comp.variant);
+      }
+      expect(Object.keys(comp.action)).toEqual(['event']);
+      expect(typeof comp.action.event.name).toBe('string');
+      if (comp['@checks'] !== undefined) {
+        for (const rule of comp['@checks']) {
+          expect(typeof rule.condition['@path']).toBe('string');
+        }
+      }
+    }
+    if (comp.component === 'Slider' && comp.steps !== undefined) {
+      expect(Number.isInteger(comp.steps) && comp.steps >= 1).toBe(true);
+    }
+  }
+}
+
 describe('deterministic serialization (ADR 0051)', () => {
   it('canonicalJson sorts keys recursively and normalizes -0 regardless of insertion order', () => {
     const a = {
@@ -80,7 +171,7 @@ describe('deterministic serialization (ADR 0051)', () => {
     expect(canonicalJson(withOwnProto)).toBe('{"__proto__":{"a":2},"z":1}');
   });
 
-  it('rejects non-finite numbers and cycles in canonicalJson', () => {
+  it('rejects non-finite numbers, cycles, and non-plain objects in canonicalJson', () => {
     expect(() => canonicalJson({ bad: Number.NaN })).toThrow(RangeError);
     expect(() => canonicalJson({ bad: Number.POSITIVE_INFINITY })).toThrow(
       RangeError,
@@ -88,15 +179,29 @@ describe('deterministic serialization (ADR 0051)', () => {
     const cyclic: Record<string, unknown> = {};
     cyclic['self'] = cyclic;
     expect(() => canonicalJson(cyclic)).toThrow(RangeError);
+    expect(() => canonicalJson(new Date())).toThrow(TypeError);
+    expect(() => canonicalJson(new Map())).toThrow(TypeError);
+    expect(() => canonicalJson(new Set())).toThrow(TypeError);
+    expect(() => canonicalJson(/abc/)).toThrow(TypeError);
   });
 
-  it('encodes SVG safely as UTF-8 percent-encoded data URI including CJK text', () => {
-    const uri = encodeSvgDataUri('<svg><text>你好 #1</text></svg>');
+  it('encodes SVG safely as UTF-8 percent-encoded data URI including CJK, valid surrogate pairs, and lone surrogates', () => {
+    const uri = encodeSvgDataUri('<svg><text>你好 #1 🚀</text></svg>');
     expect(uri.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true);
     expect(uri).not.toContain('#');
     expect(
       decodeURIComponent(uri.slice('data:image/svg+xml;charset=utf-8,'.length)),
-    ).toBe('<svg><text>你好 #1</text></svg>');
+    ).toBe('<svg><text>你好 #1 🚀</text></svg>');
+
+    // Lone high and low UTF-16 surrogates normalize to U+FFFD without throwing URIError.
+    const loneUri = encodeSvgDataUri(
+      '<svg>hi\uD800mid\uDC00end\uD840\uDC00</svg>',
+    );
+    expect(
+      decodeURIComponent(
+        loneUri.slice('data:image/svg+xml;charset=utf-8,'.length),
+      ),
+    ).toBe('<svg>hi\uFFFDmid\uFFFDend\uD840\uDC00</svg>');
   });
 });
 
@@ -131,6 +236,7 @@ describe('createA2uiSession and Basic Catalog streaming', () => {
     });
     const compMsg = msgs[1] as UpdateComponentsMessage;
     assertValidComponentGraph(compMsg.updateComponents.components);
+    assertConformsToBasicCatalogV1(compMsg.updateComponents.components);
 
     const dataMsg = msgs[2] as UpdateDataModelMessage;
     const model = dataMsg.updateDataModel.value as Record<string, unknown>;
@@ -139,6 +245,8 @@ describe('createA2uiSession and Basic Catalog streaming', () => {
     );
     expect(String(model['codeText'])).toContain('>');
     expect(model['theme']).toBe('light');
+    expect(model['canPrev']).toBe(true);
+    expect(typeof model['canNext']).toBe('boolean');
 
     // Byte-for-byte deterministic JSONL across independent calls.
     const second = createA2uiSession(
@@ -177,14 +285,34 @@ describe('createA2uiSession and Basic Catalog streaming', () => {
     if (!created.ok) return;
     const session = created.value;
 
-    const initModel = (session.initialMessages()[2] as UpdateDataModelMessage)
-      .updateDataModel.value as Record<string, unknown>;
+    const initMsgs = session.initialMessages();
+    assertValidComponentGraph(
+      (initMsgs[1] as UpdateComponentsMessage).updateComponents.components,
+    );
+    assertConformsToBasicCatalogV1(
+      (initMsgs[1] as UpdateComponentsMessage).updateComponents.components,
+    );
+    const initModel = (initMsgs[2] as UpdateDataModelMessage).updateDataModel
+      .value as Record<string, unknown>;
     expect(String(initModel['status'])).toContain('第 0 帧');
+    expect(initModel['canPrev']).toBe(false);
+    expect(initModel['canNext']).toBe(true);
 
-    // Next step
+    // Full A2UI v1.0 renderer_to_agent action envelope (timestamp, sourceComponentId, userMessage, metadata).
     const nextRes = session.handleAction({
       version: '1.0',
-      action: { surfaceId: 'bst-demo', name: 'next' },
+      action: {
+        surfaceId: 'bst-demo',
+        name: 'next',
+        sourceComponentId: 'btn_next',
+        catalogId: A2UI_BASIC_CATALOG_ID,
+        timestamp: '2026-12-25T12:00:00Z',
+        userMessage: 'Step forward',
+        context: {},
+        metadata: {
+          extensions: { client: 'web_core', version: 1 },
+        },
+      },
     });
     expect(nextRes.ok).toBe(true);
     expect(session.state.frame).toBe(1);
@@ -355,6 +483,7 @@ describe('multi-frame series strips and custom AlgoMotionPlayer catalog', () => 
     const comps = (res.value[1] as UpdateComponentsMessage).updateComponents
       .components;
     assertValidComponentGraph(comps);
+    assertConformsToBasicCatalogV1(comps);
     const model = (res.value[2] as UpdateDataModelMessage).updateDataModel
       .value as { frames: { imageUrl: string; frame: number }[] };
     expect(model.frames).toHaveLength(2);
@@ -370,6 +499,8 @@ describe('multi-frame series strips and custom AlgoMotionPlayer catalog', () => 
 
   it('supports catalog: "algomotion" with AlgoMotionPlayer component and catalog descriptor', () => {
     expect(ALGOMOTION_A2UI_CATALOG.$id).toBe(A2UI_ALGOMOTION_CATALOG_ID);
+    expect(ALGOMOTION_A2UI_CATALOG.catalogId).toBe(A2UI_ALGOMOTION_CATALOG_ID);
+    expect(ALGOMOTION_A2UI_CATALOG.extends).toBe(A2UI_BASIC_CATALOG_ID);
     const res = createA2uiSession(
       {
         algorithm: 'binary-search',
@@ -514,6 +645,67 @@ describe('multi-frame series strips and custom AlgoMotionPlayer catalog', () => 
         action: { surfaceId: 's', name: 'seek', context: tooManyKeys },
       }).ok,
     ).toBe(false);
+
+    // Prototype pollution inside metadata, cyclic action objects, and deep DAGs fail fast (< 20ms).
+    const protoMeta = JSON.parse(
+      '{"version":"1.0","action":{"surfaceId":"s","name":"next","metadata":{"extensions":{"__proto__":{"pwn":true}}}}}',
+    );
+    expect(parseA2uiAction(protoMeta).ok).toBe(false);
+
+    const cyclicNode: Record<string, unknown> = {};
+    for (let i = 0; i < 16; i++) cyclicNode[`k${i}`] = cyclicNode;
+    const t0 = Date.now();
+    const cycRes = parseA2uiAction({
+      version: '1.0',
+      action: { surfaceId: 's', name: 'next', metadata: cyclicNode },
+    });
+    expect(Date.now() - t0).toBeLessThan(100);
+    expect(cycRes.ok).toBe(false);
+    if (!cycRes.ok) expect(cycRes.error[0]?.code).toBe('INVALID_ACTION');
+
+    // Deep nesting past depth 8 returns explicit INVALID_ACTION instead of skipping checks.
+    let deep: Record<string, unknown> = { leaf: 1 };
+    for (let i = 0; i < 10; i++) deep = { nested: deep };
+    const deepRes = parseA2uiAction({
+      version: '1.0',
+      action: { surfaceId: 's', name: 'next', metadata: deep },
+    });
+    expect(deepRes.ok).toBe(false);
+    if (!deepRes.ok) expect(deepRes.error[0]?.code).toBe('INVALID_ACTION');
+
+    // Untyped non-object options and non-boolean panel flags return INVALID_OPTIONS without throwing.
+    expect(
+      createA2uiSession(
+        { algorithm: 'binary-search' },
+        null as unknown as Record<string, never>,
+      ).ok,
+    ).toBe(false);
+    expect(
+      toA2uiMessages(
+        { algorithm: 'binary-search' },
+        [] as unknown as Record<string, never>,
+      ).ok,
+    ).toBe(false);
+    expect(
+      createA2uiSession(
+        { algorithm: 'binary-search' },
+        { includeCode: 'yes' as unknown as boolean },
+      ).ok,
+    ).toBe(false);
+
+    // Documents containing lone UTF-16 surrogates succeed deterministically in single-frame and steps modes.
+    const loneSurrogateDoc = {
+      version: '1.0',
+      structures: { a: { kind: 'array', initial: ['\uD800', '\uDC00'] } },
+      steps: [],
+    };
+    const singleLone = toA2uiMessages({ document: loneSurrogateDoc });
+    expect(singleLone.ok).toBe(true);
+    const seriesLone = toA2uiMessages(
+      { document: loneSurrogateDoc },
+      { steps: [0] },
+    );
+    expect(seriesLone.ok).toBe(true);
   });
 });
 

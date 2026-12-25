@@ -189,6 +189,17 @@ interface ValidatedOptions {
 function validateOptions(
   options: A2uiOptions,
 ): Result<ValidatedOptions, readonly Diagnostic[]> {
+  if (
+    typeof options !== 'object' ||
+    options === null ||
+    Array.isArray(options)
+  ) {
+    return fail(
+      'INVALID_OPTIONS',
+      '$',
+      'A2UI options must be a plain object when provided',
+    );
+  }
   const surfaceId = options.surfaceId ?? 'algomotion';
   if (
     typeof surfaceId !== 'string' ||
@@ -236,6 +247,26 @@ function validateOptions(
       `No locale named ${JSON.stringify(locale)}`,
       `Locales: ${LOCALES.join(', ')}.`,
     );
+  }
+  if (options.language !== undefined && typeof options.language !== 'string') {
+    return fail(
+      'INVALID_OPTIONS',
+      '$.language',
+      'A2UI option `language` must be a string when provided',
+    );
+  }
+  for (const flag of [
+    ['includeCode', options.includeCode],
+    ['includeControls', options.includeControls],
+    ['includeSections', options.includeSections],
+  ] as const) {
+    if (flag[1] !== undefined && typeof flag[1] !== 'boolean') {
+      return fail(
+        'INVALID_OPTIONS',
+        `$.${flag[0]}`,
+        `A2UI option \`${flag[0]}\` must be a boolean when provided`,
+      );
+    }
   }
   const unknownCustomKinds = options.unknownCustomKinds ?? 'error';
   if (unknownCustomKinds !== 'error' && unknownCustomKinds !== 'fallback') {
@@ -446,8 +477,8 @@ function basicFrameDataModel(
     codeText: formatCodeText(listing, activeLine),
     codeLanguage: listing?.language ?? '',
     theme,
-    atStart: frame === 0,
-    atEnd: frame === maxFrame,
+    canPrev: frame > 0,
+    canNext: frame < maxFrame,
   };
 }
 
@@ -608,22 +639,23 @@ function createDataModelRenderer(
       prepared = built.value;
       figureCache.set(theme, prepared);
     }
+    let fig: Result<Figure, readonly Diagnostic[]>;
     try {
-      const fig = prepared.figure(frame);
-      if (!fig.ok) return fig;
-      return ok(
-        basicFrameDataModel(
-          doc,
-          fig.value,
-          theme,
-          opts.locale,
-          listings,
-          language,
-        ),
-      );
+      fig = prepared.figure(frame);
     } catch (error) {
       return err(pluginErrorToDiagnostics(error));
     }
+    if (!fig.ok) return fig;
+    return ok(
+      basicFrameDataModel(
+        doc,
+        fig.value,
+        theme,
+        opts.locale,
+        listings,
+        language,
+      ),
+    );
   };
 }
 
@@ -783,6 +815,17 @@ export function toA2uiMessages(
   source: A2uiSource,
   options: A2uiSeriesOptions = {},
 ): Result<readonly A2uiMessage[], readonly Diagnostic[]> {
+  if (
+    typeof options !== 'object' ||
+    options === null ||
+    Array.isArray(options)
+  ) {
+    return fail(
+      'INVALID_OPTIONS',
+      '$',
+      'A2UI options must be a plain object when provided',
+    );
+  }
   if (options.steps === undefined) {
     const session = createA2uiSession(source, options);
     return session.ok ? ok(session.value.initialMessages()) : session;
