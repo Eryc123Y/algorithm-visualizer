@@ -10,19 +10,26 @@
  */
 import {
   SKIP_LIST_HEAD,
+  type ExtendedVisualization,
   type LinkEndpoint,
-  type Visualization,
 } from '@algomotion/spec';
 
-import type { KindedState, VisualizationState } from '../kinds/index.ts';
+import {
+  isCustomState,
+  type AnyKindedState,
+  type CustomKindState,
+  type ExtendedVisualizationState,
+} from '../kinds/index.ts';
 import {
   describeLink,
   type ActiveLink,
   type LinkLayerState,
 } from '../links.ts';
-import type { Trace } from '../trace.ts';
+import { PluginSafetyError, type PluginRegistry } from '../plugins.ts';
+import type { ExtendedTrace } from '../trace.ts';
 import { maxWidth } from './common.ts';
 import { edgeLabelBox, labelSegment, type Point } from './edge-label.ts';
+import { fallbackKindRuntime } from './fallback.ts';
 import type { LayoutFonts, LayoutOptions } from './options.ts';
 import type { SceneEdge, SceneItem } from './scene.ts';
 
@@ -70,7 +77,7 @@ export function mergeLinkMetrics(a: LinkMetrics, b: LinkMetrics): LinkMetrics {
 
 /** Measures cross-structure link metrics across every frame of a trace. */
 export function measureTraceLinks(
-  trace: Trace,
+  trace: ExtendedTrace,
   fonts: LayoutFonts,
 ): LinkMetrics {
   let out = measureLinkLayer(trace.frame(0).links, fonts);
@@ -206,15 +213,75 @@ function itemAnchor(item: SceneItem): Anchor | undefined {
   return undefined;
 }
 
+/** Resolves a link anchor for a registered custom kind or fallback structure. */
+function resolveCustomAnchor(
+  endpoint: LinkEndpoint,
+  entry: CustomKindState,
+  block: PlacedBlock,
+  byKey: ReadonlyMap<string, SceneItem>,
+  plugins?: PluginRegistry,
+): Anchor | undefined {
+  const name = endpoint.structure;
+  if (entry.fallback === true) {
+    const fallbackItem = fallbackKindRuntime.resolveLinkAnchor?.(
+      endpoint,
+      entry.state as Parameters<
+        NonNullable<typeof fallbackKindRuntime.resolveLinkAnchor>
+      >[1],
+      block.items,
+      name,
+    );
+    return fallbackItem === undefined ? undefined : itemAnchor(fallbackItem);
+  }
+  const plugin = plugins?.get(entry.kind);
+  if (plugin?.runtime.resolveLinkAnchor !== undefined) {
+    const customItem = plugin.runtime.resolveLinkAnchor(
+      endpoint,
+      entry.state,
+      block.items,
+      name,
+    );
+    if (customItem === undefined) return undefined;
+    // Enforce sandbox isolation: resolveLinkAnchor may only return an item
+    // that already passed `sandboxBlock` inside this structure's block.
+    if (
+      typeof customItem !== 'object' ||
+      customItem === null ||
+      typeof customItem.key !== 'string' ||
+      byKey.get(customItem.key) !== customItem
+    ) {
+      throw new PluginSafetyError(
+        'INVALID_GEOMETRY',
+        entry.kind,
+        name,
+        'resolveLinkAnchor must return a SceneItem belonging to the structure block',
+      );
+    }
+    return itemAnchor(customItem);
+  }
+  if ('id' in endpoint) {
+    const direct = byKey.get(`${name}/element/${endpoint.id}`);
+    if (direct !== undefined) return itemAnchor(direct);
+  }
+  const first = block.items.find(
+    (item) => item.type === 'box' || item.type === 'node',
+  );
+  return first === undefined ? undefined : itemAnchor(first);
+}
+
 /** Resolves a link endpoint to its rendered anchor geometry inside its block. */
 function resolveAnchor(
   endpoint: LinkEndpoint,
-  entry: KindedState,
+  entry: AnyKindedState,
   block: PlacedBlock,
+  plugins?: PluginRegistry,
 ): Anchor | undefined {
   const byKey = new Map<string, SceneItem>();
   for (const item of block.items) byKey.set(item.key, item);
   const name = endpoint.structure;
+
+  if (isCustomState(entry))
+    return resolveCustomAnchor(endpoint, entry, block, byKey, plugins);
 
   if ('index' in endpoint) {
     if (
@@ -658,8 +725,8 @@ function placeCrossLinkLabels(
  * allocation.
  */
 export function layoutCrossLinks(
-  vis: Visualization,
-  state: VisualizationState,
+  vis: ExtendedVisualization,
+  state: ExtendedVisualizationState,
   layer: LinkLayerState | undefined,
   blocks: ReadonlyMap<string, PlacedBlock>,
   columns: readonly PlacedColumn[],
@@ -667,6 +734,7 @@ export function layoutCrossLinks(
   sceneHeight: number,
   tracks: number,
   options: LayoutOptions,
+  plugins?: PluginRegistry,
 ): SceneItem[] {
   if (layer === undefined || layer.links.length === 0) return [];
   const highlighted = new Set(layer.highlight);
@@ -686,8 +754,8 @@ export function layoutCrossLinks(
     const blockA = blocks.get(link.from.structure);
     const blockB = blocks.get(link.to.structure);
     if (!entryA || !entryB || !blockA || !blockB) continue;
-    const from = resolveAnchor(link.from, entryA, blockA);
-    const to = resolveAnchor(link.to, entryB, blockB);
+    const from = resolveAnchor(link.from, entryA, blockA, plugins);
+    const to = resolveAnchor(link.to, entryB, blockB, plugins);
     if (!from || !to) continue;
     resolved.push({ link, from, blockA, to, blockB });
   }

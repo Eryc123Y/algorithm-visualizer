@@ -258,5 +258,6 @@ The owner's brief (2026-11-14): the site still looks bare and says too little. M
   - [x] skip list (`skip-list`: search, insert, delete), adding the `skipList` kind in protocol 1.2 ([ADR 0047](adr/0047-skip-list-kind.md), #186, #187).
 - Cross-structure links ([ADR 0049](adr/0049-cross-structure-links.md), protocol 1.3):
   - [x] Links between structures (`links` layer, obstacle-aware routing, dashed visual/accessible encoding, `lru-cache` and `fibonacci-heap`).
-- Third-party structure kinds.
+- Third-party structure kinds ([ADR 0050](adr/0050-third-party-structure-kinds.md)):
+  - [x] Namespaced plugin contract (`CustomKindSpec`, `StructureKindPlugin`, `createPluginRegistry`), sandboxed scene validation, safe fallback rendering, and `<algo-player>` / SVG / TikZ integration.
 - An A2UI adapter.

@@ -12,9 +12,11 @@ import {
   selectFrame,
   selectorOf,
   selectSeries,
+  type AnyStructureKindPlugin,
+  type ExtendedTrace,
   type FigureLayout,
+  type PluginRegistry,
   type Scene,
-  type Trace,
 } from '@algomotion/core';
 import {
   err,
@@ -24,6 +26,7 @@ import {
   type Diagnostic,
   type Locale,
   type Result,
+  type UnknownCustomKindPolicy,
 } from '@algomotion/spec';
 
 import { renderSvg } from './render.ts';
@@ -71,6 +74,11 @@ export interface SeriesOptions {
    * (ADR 0045); the document's own text is as it was written. Default `'en'`.
    */
   readonly locale?: Locale;
+  /** Registered third-party structure kind plugins (ADR 0050). */
+  readonly plugins?:
+    PluginRegistry | readonly AnyStructureKindPlugin[] | undefined;
+  /** Policy for unregistered namespaced custom kinds. Default `'error'`. */
+  readonly unknownCustomKinds?: UnknownCustomKindPolicy | undefined;
 }
 
 /** The figure layouts, for checking a name from another language. */
@@ -140,7 +148,7 @@ type Framer = (frames: readonly number[]) => readonly SceneFrame[];
  * lay out only their own frames.
  */
 function framerOf(
-  trace: Trace,
+  trace: ExtendedTrace,
   theme: SvgTheme,
   layout: FigureLayout = defaultLayoutOptions.layout,
   locale: Locale = defaultLayoutOptions.locale,
@@ -214,7 +222,7 @@ function figureOf(frame: SceneFrame, theme: SvgTheme): Figure {
  * @throws RangeError for a frame outside `[0, trace.length]`.
  */
 export function renderSeries(
-  trace: Trace,
+  trace: ExtendedTrace,
   frames: readonly number[],
   options: SeriesOptions = {},
 ): readonly Figure[] {
@@ -244,7 +252,7 @@ export function prepareScenes(
   options: SeriesOptions = {},
 ): Result<PreparedScenes, readonly Diagnostic[]> {
   // Callers from other languages, such as the Typst plugin, pass any text.
-  const { theme, layout, locale } = options;
+  const { theme, layout, locale, plugins, unknownCustomKinds } = options;
   if (typeof theme === 'string' && !isThemeName(theme))
     return err([
       {
@@ -272,7 +280,13 @@ export function prepareScenes(
         hint: `Locales: ${LOCALES.join(', ')}.`,
       },
     ]);
-  const loaded = loadTrace(document);
+  const loaded =
+    plugins === undefined && unknownCustomKinds === undefined
+      ? loadTrace(document)
+      : loadTrace(document, {
+          ...(plugins === undefined ? {} : { plugins }),
+          ...(unknownCustomKinds === undefined ? {} : { unknownCustomKinds }),
+        });
   if (!loaded.ok) return loaded;
   const trace = loaded.value;
   const doc = trace.visualization;

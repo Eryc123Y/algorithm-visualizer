@@ -68,6 +68,14 @@ A scene is a list of items (boxes, nodes, edges, text, badges and arrows) with s
 - `fonts`: the metrics text is measured with, from [`@algomotion/fonts`](https://www.npmjs.com/package/@algomotion/fonts).
 - `locale`: `'en'` (the default) or `'zh'`, for the few words the layout draws itself, such as "(empty)" and "top". A document's own text is drawn as written.
 
+## Third-party structure kinds
+
+Custom structure kinds use namespaced `<namespace>:<name>` identifiers (ADR 0050) and pair a `CustomKindSpec` with a pure `CustomKindRuntime` via `defineStructureKindPlugin` and `createPluginRegistry`:
+
+- Pass `{ plugins }` to `loadTrace`, `compileTrace`, `prepareScenes`, `prepareFigures`, `prepareTikzFigures`, or `<algo-player>.plugins`.
+- Pass `{ unknownCustomKinds: 'fallback' }` to draw a safe, theme-aware placeholder block for unregistered namespaced kinds while replaying the rest of the document normally.
+- Every custom layout block is validated by `sandboxBlock` for `${name}/` key prefix isolation, uniqueness, finite bounded coordinates, and item limits.
+
 ## Related packages
 
 - [`@algomotion/spec`](https://www.npmjs.com/package/@algomotion/spec): the document format and its parser.

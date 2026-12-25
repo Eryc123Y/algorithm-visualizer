@@ -53,6 +53,7 @@ Each file records one architectural decision: the context, what we decided, and 
 | [0047](0047-skip-list-kind.md)                      | Skip lists get a kind of their own, `skipList`, in protocol 1.2            | Accepted                                 |
 | [0048](0048-more-languages.md)                      | Recipes add C++, Java and JavaScript                                       | Accepted                                 |
 | [0049](0049-cross-structure-links.md)               | Cross-structure links in protocol 1.3                                      | Accepted                                 |
+| [0050](0050-third-party-structure-kinds.md)         | Third-party structure kinds via explicit, sandboxed plugin registries      | Accepted                                 |
 
 The project was called algoviz until ADR 0044, so the records before it use that name.
 
