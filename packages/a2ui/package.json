@@ -1,0 +1,48 @@
+{
+  "name": "@algomotion/a2ui",
+  "version": "1.0.0",
+  "description": "Adapts algomotion visualizations and algorithm runs to declarative A2UI v1.0 JSON message streams (ADR 0051).",
+  "keywords": [
+    "algorithms",
+    "visualization",
+    "education",
+    "a2ui",
+    "agents"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://algomotion.turing2234.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Eryc123Y/algorithm-visualizer.git",
+    "directory": "packages/a2ui"
+  },
+  "bugs": {
+    "url": "https://github.com/Eryc123Y/algorithm-visualizer/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@algomotion/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc --build tsconfig.lib.json"
+  },
+  "dependencies": {
+    "@algomotion/core": "1.0.0",
+    "@algomotion/recipes": "1.0.0",
+    "@algomotion/spec": "1.0.0",
+    "@algomotion/svg": "1.0.0",
+    "zod": "^4.6.7"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

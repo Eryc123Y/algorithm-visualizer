@@ -16,7 +16,7 @@ esac
 tag="${TAG:-$default}"
 echo "Publishing $version under the tag $tag."
 packages=("$@")
-[ ${#packages[@]} -gt 0 ] || packages=(spec fonts core svg tikz recipes elements mcp)
+[ ${#packages[@]} -gt 0 ] || packages=(spec fonts core svg tikz recipes elements mcp a2ui)
 for p in "${packages[@]}"; do rm -rf "packages/$p/dist"; done
 npm run build
 for p in "${packages[@]}"; do

@@ -21,6 +21,7 @@ const RUN_IN_QUICKJS = [
   'tikz',
   'recipes',
   'mcp',
+  'a2ui',
 ];
 const NEEDS_INTL = /\btoLocale\w*\(|\bIntl\.|\.localeCompare\(/;
 /** A line of code without its comment; doc comment lines are empty. */

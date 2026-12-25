@@ -35,6 +35,9 @@
       "path": "./packages/elements"
     },
     {
+      "path": "./packages/a2ui"
+    },
+    {
       "path": "./apps/playground"
     },
     {
