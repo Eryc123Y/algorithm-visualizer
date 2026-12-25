@@ -65,6 +65,12 @@ import {
   TableDecl,
   TableDeclInput,
 } from './kinds/index.ts';
+import {
+  LinkAction,
+  LinkActionInput,
+  LinkDecl,
+  LinkDeclInput,
+} from './links.ts';
 import { PROTOCOL_VERSIONS } from './version.ts';
 
 const targetField = {
@@ -160,7 +166,10 @@ export const StructureDeclInput = z.discriminatedUnion('kind', [
 ]);
 export type StructureDeclInput = z.infer<typeof StructureDeclInput>;
 
-const steps = <A extends z.ZodType>(action: A) =>
+const steps = <A extends z.ZodType, L extends z.ZodType>(
+  action: A,
+  linkAction: L,
+) =>
   z
     .array(
       z
@@ -170,6 +179,13 @@ const steps = <A extends z.ZodType>(action: A) =>
             .max(LIMITS.actionsPerStep)
             .describe(
               'Actions applied in order; a step may have none and only narrate.',
+            ),
+          links: z
+            .array(linkAction)
+            .max(LIMITS.actionsPerStep)
+            .optional()
+            .describe(
+              'Cross-structure link actions applied after structure actions (protocol 1.3, ADR 0049).',
             ),
           meta: StepMeta.optional(),
         })
@@ -190,9 +206,16 @@ const structures = <D extends z.ZodType>(decl: D) =>
     // The refinements above are invisible to JSON Schema; state them there too.
     .meta({ minProperties: 1, maxProperties: LIMITS.structures });
 
-const document = <D extends z.ZodType, A extends z.ZodType>(
+const document = <
+  D extends z.ZodType,
+  A extends z.ZodType,
+  LD extends z.ZodType,
+  LA extends z.ZodType,
+>(
   decl: D,
   action: A,
+  linkDecl: LD,
+  linkAction: LA,
 ) =>
   z
     .strictObject({
@@ -212,7 +235,14 @@ const document = <D extends z.ZodType, A extends z.ZodType>(
           'The code in one or more languages, one entry per language, instead of `source`. Steps point into every language at once with `meta.at`.',
         ),
       structures: structures(decl),
-      steps: steps(action),
+      links: z
+        .array(linkDecl)
+        .max(LIMITS.links)
+        .optional()
+        .describe(
+          'Initial directed links connecting elements of different structures (protocol 1.3, ADR 0049).',
+        ),
+      steps: steps(action, linkAction),
       sections: z
         .array(Section)
         .max(LIMITS.sections)
@@ -225,15 +255,20 @@ const document = <D extends z.ZodType, A extends z.ZodType>(
     // Schema validators too.
     .meta({ not: { required: ['source', 'sources'] } });
 
-export const Visualization = document(StructureDecl, TargetedAction).describe(
-  'A step-by-step visualization in canonical form.',
-);
+export const Visualization = document(
+  StructureDecl,
+  TargetedAction,
+  LinkDecl,
+  LinkAction,
+).describe('A step-by-step visualization in canonical form.');
 export type Visualization = z.infer<typeof Visualization>;
 export type Step = Visualization['steps'][number];
 
 export const VisualizationInput = document(
   StructureDeclInput,
   TargetedActionInput,
+  LinkDeclInput,
+  LinkActionInput,
 ).describe(
   'A step-by-step visualization: declared structures plus a timeline of steps, each applying actions to those structures.',
 );
@@ -242,9 +277,12 @@ export type VisualizationInput = z.infer<typeof VisualizationInput>;
 /**
  * First-pass schema used by the parser: actions are only checked for
  * `target` and `type`, so that their payload can then be validated against
- * the schema of the target's kind with precise error messages.
+ * the schema of the target's kind with precise error messages. Step link
+ * actions are likewise checked for `type` first, then validated in full.
  */
 export const Envelope = document(
   StructureDeclInput,
   z.looseObject({ target: StructureName, type: z.string().min(1) }),
+  LinkDeclInput,
+  z.looseObject({ type: z.string().min(1) }),
 );

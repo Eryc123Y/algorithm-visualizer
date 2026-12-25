@@ -1,0 +1,104 @@
+{
+  "description": "Cross-structure links (protocol 1.3): declared links with written and generated ids plus step link, relink, highlight, and unlink actions.",
+  "input": {
+    "version": "1.3",
+    "structures": {
+      "A": { "kind": "array", "initial": [10, 20] },
+      "T": {
+        "kind": "tree",
+        "nodes": [
+          { "id": "r0", "value": 10 },
+          { "id": "r1", "value": 20 }
+        ],
+        "roots": ["r0", "r1"]
+      }
+    },
+    "links": [
+      {
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "T", "id": "r0" },
+        "label": "d=0"
+      },
+      {
+        "id": "l0",
+        "from": { "structure": "A", "index": 1 },
+        "to": { "structure": "T", "id": "r1" }
+      }
+    ],
+    "steps": [
+      {
+        "actions": [],
+        "links": [
+          { "type": "highlight", "ids": ["l1", "l0"] },
+          {
+            "type": "relink",
+            "id": "l0",
+            "to": { "structure": "T", "id": "r0" },
+            "label": "shared"
+          },
+          { "type": "unlink", "id": "l1" },
+          {
+            "type": "link",
+            "from": { "structure": "A", "index": 0 },
+            "to": { "structure": "T", "id": "r1" }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": "1.3",
+    "structures": {
+      "A": {
+        "kind": "array",
+        "initial": [
+          { "id": "e0", "value": 10 },
+          { "id": "e1", "value": 20 }
+        ]
+      },
+      "T": {
+        "kind": "tree",
+        "binary": false,
+        "nodes": [
+          { "id": "r0", "value": 10 },
+          { "id": "r1", "value": 20 }
+        ],
+        "roots": ["r0", "r1"]
+      }
+    },
+    "links": [
+      {
+        "id": "l1",
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "T", "id": "r0" },
+        "label": "d=0"
+      },
+      {
+        "id": "l0",
+        "from": { "structure": "A", "index": 1 },
+        "to": { "structure": "T", "id": "r1" }
+      }
+    ],
+    "steps": [
+      {
+        "actions": [],
+        "links": [
+          { "type": "highlight", "ids": ["l1", "l0"] },
+          {
+            "type": "relink",
+            "id": "l0",
+            "to": { "structure": "T", "id": "r0" },
+            "label": "shared"
+          },
+          { "type": "unlink", "id": "l1" },
+          {
+            "type": "link",
+            "id": "l2",
+            "from": { "structure": "A", "index": 0 },
+            "to": { "structure": "T", "id": "r1" }
+          }
+        ]
+      }
+    ]
+  }
+}

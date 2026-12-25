@@ -2,6 +2,7 @@ export * from './common.ts';
 export * from './errors.ts';
 export * from './json-schema.ts';
 export * from './kinds/index.ts';
+export * from './links.ts';
 export * from './parse.ts';
 export * from './result.ts';
 export {

@@ -33,6 +33,14 @@ import {
   type KindTypeMap,
   type StructureKindName,
 } from './kinds/index.ts';
+import {
+  LINK_ACTION_TYPES,
+  LinkActionInput,
+  validateLinkEndpoint,
+  type LinkAction,
+  type LinkDecl,
+  type LinkDeclInput,
+} from './links.ts';
 import type { AnchoredSource, Section, Source, StepMeta } from './common.ts';
 import { err, ok, type Result } from './result.ts';
 import {
@@ -95,6 +103,13 @@ function parseCurrent(
     usedIds.set(name, ids);
   }
 
+  // Cross-structure link ids are unique across the whole trace (ADR 0007, 0049).
+  const usedLinkIds = new Set<string>();
+  const links =
+    doc.links === undefined
+      ? undefined
+      : parseInitialLinks(doc.links, structures, usedLinkIds, errors);
+
   const code = codeOf(doc.source, doc.sources);
   const steps = doc.steps.map((step, s) => {
     if (step.meta !== undefined)
@@ -108,7 +123,23 @@ function parseCurrent(
       }
       return [result.value];
     });
-    return step.meta === undefined ? { actions } : { actions, meta: step.meta };
+    const stepLinks =
+      step.links === undefined
+        ? undefined
+        : step.links.flatMap((raw, a): LinkAction[] => {
+            const path = ['steps', s, 'links', a];
+            const result = parseLinkAction(raw, structures, usedLinkIds, path);
+            if (!result.ok) {
+              errors.push(...result.error);
+              return [];
+            }
+            return [result.value];
+          });
+    return {
+      actions,
+      ...(stepLinks === undefined ? {} : { links: stepLinks }),
+      ...(step.meta === undefined ? {} : { meta: step.meta }),
+    };
   });
   if (doc.sections !== undefined)
     errors.push(...checkSections(doc.sections, steps.length));
@@ -119,6 +150,7 @@ function parseCurrent(
     ...(doc.source === undefined ? {} : { source: doc.source }),
     ...(doc.sources === undefined ? {} : { sources: doc.sources }),
     structures,
+    ...(links === undefined ? {} : { links }),
     steps,
     ...(doc.sections === undefined ? {} : { sections: doc.sections }),
   };
@@ -514,4 +546,201 @@ function fail(
   hint: string,
 ): Result<never, ProtocolError[]> {
   return err([{ code, path: formatPath(path), message, hint }]);
+}
+
+/** Allocates the next free `l<n>` link id, avoiding both used and reserved sets. */
+function allocateLinkId(
+  used: Set<string>,
+  reserved: ReadonlySet<string> = new Set(),
+): string {
+  let n = 0;
+  while (used.has(`l${n}`) || reserved.has(`l${n}`)) n += 1;
+  const id = `l${n}`;
+  used.add(id);
+  return id;
+}
+
+function duplicateLinkId(
+  id: string,
+  path: readonly PropertyKey[],
+): ProtocolError {
+  return {
+    code: 'DUPLICATE_ID',
+    path: formatPath(path),
+    message: `Link id "${id}" is already used`,
+    hint: 'Link ids must be unique across the whole trace, even after removal; choose a new id.',
+  };
+}
+
+/**
+ * Validates and normalizes top-level `links` declarations (ADR 0049).
+ * Written ids are reserved up front so generated `l0`, `l1`, ... ids never
+ * collide with explicit ids written later in the array.
+ */
+function parseInitialLinks(
+  rawLinks: readonly LinkDeclInput[],
+  structures: Readonly<Record<string, StructureDecl>>,
+  usedLinkIds: Set<string>,
+  errors: ProtocolError[],
+): LinkDecl[] {
+  const reserved = new Set<string>();
+  for (const item of rawLinks) {
+    if (item.id !== undefined) reserved.add(item.id);
+  }
+  const normalized: LinkDecl[] = [];
+  rawLinks.forEach((item, k) => {
+    const path = ['links', k];
+    let id: string;
+    if (item.id === undefined) {
+      id = allocateLinkId(usedLinkIds, reserved);
+    } else {
+      id = item.id;
+      if (usedLinkIds.has(id))
+        errors.push(duplicateLinkId(id, [...path, 'id']));
+      usedLinkIds.add(id);
+    }
+    const fromErr = validateLinkEndpoint(
+      item.from,
+      structures,
+      [...path, 'from'],
+      'INVALID_STRUCTURE',
+    );
+    if (fromErr !== undefined) errors.push(fromErr);
+    const toErr = validateLinkEndpoint(
+      item.to,
+      structures,
+      [...path, 'to'],
+      'INVALID_STRUCTURE',
+    );
+    if (toErr !== undefined) errors.push(toErr);
+    if (
+      fromErr === undefined &&
+      toErr === undefined &&
+      item.from.structure === item.to.structure
+    ) {
+      errors.push({
+        code: 'INVALID_STRUCTURE',
+        path: formatPath([...path, 'to', 'structure']),
+        message: `Cross-structure link "${id}" cannot connect "${item.from.structure}" to itself`,
+        hint: 'Point `from` and `to` at two different declared structures.',
+      });
+    }
+    normalized.push({
+      id,
+      from: item.from,
+      to: item.to,
+      ...(item.label === undefined ? {} : { label: item.label }),
+    });
+  });
+  return normalized;
+}
+
+/** Validates and normalizes one step-level cross-structure link action. */
+function parseLinkAction(
+  raw: { type: string; [key: string]: unknown },
+  structures: Readonly<Record<string, StructureDecl>>,
+  usedLinkIds: Set<string>,
+  path: readonly PropertyKey[],
+): Result<LinkAction, ProtocolError[]> {
+  if (!(LINK_ACTION_TYPES as readonly string[]).includes(raw.type)) {
+    return fail(
+      'UNKNOWN_ACTION',
+      [...path, 'type'],
+      `"${raw.type}" is not a cross-structure link action`,
+      `Valid link actions: ${LINK_ACTION_TYPES.join(', ')}.`,
+    );
+  }
+  const parsed = LinkActionInput.safeParse(raw);
+  if (!parsed.success)
+    return err(fromZodIssues(parsed.error.issues, path, 'INVALID_ACTION'));
+
+  const action = parsed.data;
+  const errors: ProtocolError[] = [];
+
+  if (action.type === 'link') {
+    let id: string;
+    if (action.id === undefined) {
+      id = allocateLinkId(usedLinkIds);
+    } else {
+      id = action.id;
+      if (usedLinkIds.has(id))
+        errors.push(duplicateLinkId(id, [...path, 'id']));
+      usedLinkIds.add(id);
+    }
+    const fromErr = validateLinkEndpoint(
+      action.from,
+      structures,
+      [...path, 'from'],
+      'INVALID_ACTION',
+    );
+    if (fromErr !== undefined) errors.push(fromErr);
+    const toErr = validateLinkEndpoint(
+      action.to,
+      structures,
+      [...path, 'to'],
+      'INVALID_ACTION',
+    );
+    if (toErr !== undefined) errors.push(toErr);
+    if (
+      fromErr === undefined &&
+      toErr === undefined &&
+      action.from.structure === action.to.structure
+    ) {
+      errors.push({
+        code: 'INVALID_ACTION',
+        path: formatPath([...path, 'to', 'structure']),
+        message: `Cross-structure link "${id}" cannot connect "${action.from.structure}" to itself`,
+        hint: 'Point `from` and `to` at two different declared structures.',
+      });
+    }
+    if (errors.length > 0) return err(errors);
+    return ok({
+      type: 'link',
+      id,
+      from: action.from,
+      to: action.to,
+      ...(action.label === undefined ? {} : { label: action.label }),
+    });
+  }
+
+  if (action.type === 'relink') {
+    const fromErr =
+      action.from === undefined
+        ? undefined
+        : validateLinkEndpoint(
+            action.from,
+            structures,
+            [...path, 'from'],
+            'INVALID_ACTION',
+          );
+    if (fromErr !== undefined) errors.push(fromErr);
+    const toErr =
+      action.to === undefined
+        ? undefined
+        : validateLinkEndpoint(
+            action.to,
+            structures,
+            [...path, 'to'],
+            'INVALID_ACTION',
+          );
+    if (toErr !== undefined) errors.push(toErr);
+    if (
+      fromErr === undefined &&
+      toErr === undefined &&
+      action.from !== undefined &&
+      action.to !== undefined &&
+      action.from.structure === action.to.structure
+    ) {
+      errors.push({
+        code: 'INVALID_ACTION',
+        path: formatPath([...path, 'to', 'structure']),
+        message: `Cross-structure link "${action.id}" cannot connect "${action.from.structure}" to itself`,
+        hint: 'Point `from` and `to` at two different declared structures.',
+      });
+    }
+    if (errors.length > 0) return err(errors);
+    return ok(action);
+  }
+
+  return ok(action);
 }

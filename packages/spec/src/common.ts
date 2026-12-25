@@ -21,6 +21,8 @@ export const LIMITS = {
   sources: 8,
   /** Anchors in one source. */
   anchors: 1_000,
+  /** Active cross-structure links (ADR 0049). */
+  links: 256,
 } as const;
 
 /**

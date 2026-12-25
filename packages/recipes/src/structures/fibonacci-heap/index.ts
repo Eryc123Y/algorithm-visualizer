@@ -135,18 +135,38 @@ function runOf(
   const shown = afterFirstStep(trace, () => {
     showHeap(on, s.heap, trace.locale);
     for (let d = 0; d < s.aCells; d++) A?.set({ index: d, value: '' });
+    for (const id of s.aLinks) trace.unlink(id);
   });
   return {
     step: stepsOf(shown, listing, stands),
     locale: trace.locale,
     on,
-    ...(A === undefined ? {} : { A }),
+    ...(A === undefined
+      ? {}
+      : {
+          A,
+          links: {
+            link(id, slot, node) {
+              shown.link({
+                id,
+                from: { structure: 'A', index: slot },
+                to: { structure: 'H', id: node },
+              });
+            },
+            unlink(id) {
+              shown.unlink(id);
+            },
+            highlight(ids) {
+              shown.highlightLinks(ids);
+            },
+          },
+        }),
     ...(H2 === undefined ? {} : { H2 }),
   };
 }
 
-/** The state an operation starts from: A's old cells are blanked by then. */
-const fresh = (s: FibState): FibState => ({ ...s, aCells: 0 });
+/** The state an operation starts from: A's old cells and links are cleared by then. */
+const fresh = (s: FibState): FibState => ({ ...s, aCells: 0, aLinks: [] });
 
 const silentRun = (): FibRun => ({
   step: () => undefined,
@@ -162,7 +182,13 @@ const silentRun = (): FibRun => ({
  * hand-written forest has a root of greater degree than D(n).
  */
 function cellsOfA(from: From, calls: readonly Call[]): number {
-  let s: FibState = { heap: heapOf(from), unions: 0, aCells: 0 };
+  let s: FibState = {
+    heap: heapOf(from),
+    unions: 0,
+    aCells: 0,
+    aLinks: [],
+    linksMade: 0,
+  };
   let most = s.heap.nodes.size;
   const reach = { cells: 0 };
   const run = { ...silentRun(), reach };
@@ -223,7 +249,13 @@ export const fibonacciHeap = defineStructure<FibState, From, 'tree'>({
       ],
     },
   ],
-  start: (from) => ({ heap: heapOf(from), unions: 0, aCells: 0 }),
+  start: (from) => ({
+    heap: heapOf(from),
+    unions: 0,
+    aCells: 0,
+    aLinks: [],
+    linksMade: 0,
+  }),
   describe: (s) => printHeap(s.heap),
   declare: (s) => declareHeap(s.heap),
   auxiliary(from, calls) {

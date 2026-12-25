@@ -1,0 +1,20 @@
+{
+  "description": "A cross-structure link cannot connect a structure to itself.",
+  "input": {
+    "version": "1.3",
+    "structures": {
+      "A": { "kind": "array", "initial": [1, 2] }
+    },
+    "links": [
+      {
+        "id": "self",
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "A", "index": 1 }
+      }
+    ],
+    "steps": []
+  },
+  "expectedErrors": [
+    { "code": "INVALID_STRUCTURE", "path": "$.links[0].to.structure" }
+  ]
+}

@@ -98,6 +98,43 @@ describe('SceneStage', () => {
     expect(el(svg, 'arr/pointer/i')).toBeNull();
     expect(stage.keys).not.toContain('arr/pointer/i');
   });
+
+  it('syncs cross-structure link attributes and accessible <desc> on <svg>', () => {
+    const linked = loadTrace({
+      version: '1.3',
+      title: 'Linked stage',
+      structures: {
+        A: { kind: 'array', initial: [1] },
+        B: { kind: 'array', place: 'side', initial: [2] },
+      },
+      links: [
+        {
+          id: 'p0',
+          from: { structure: 'A', index: 0 },
+          to: { structure: 'B', index: 0 },
+          label: 'ptr',
+        },
+      ],
+      steps: [{ actions: [], links: [{ type: 'unlink', id: 'p0' }] }],
+    });
+    if (!linked.ok) throw new Error('fixture');
+    const laid = layoutTrace(linked.value);
+    const { svg, stage } = mount();
+
+    stage.render(paintScene(laid.sceneAt(0)), { duration: 0 });
+    const linkEl = el(svg, '$links/edge/p0');
+    expect(linkEl?.getAttribute('data-link')).toBe('cross-structure');
+    expect(linkEl?.getAttribute('aria-label')).toContain(
+      'Cross-structure link ptr',
+    );
+    expect(svg.querySelector(':scope > desc')?.textContent).toContain(
+      'Cross-structure link ptr',
+    );
+
+    stage.render(paintScene(laid.sceneAt(1)), { duration: 0 });
+    expect(el(svg, '$links/edge/p0')).toBeNull();
+    expect(svg.querySelector(':scope > desc')).toBeNull();
+  });
 });
 
 describe('SceneStage motion', () => {

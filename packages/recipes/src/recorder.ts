@@ -26,6 +26,8 @@ import {
   SectionId,
   type AnchoredSource,
   type KindTypeMap,
+  type LinkActionInput,
+  type LinkDeclInput,
   type Section,
   type Source,
   type StepMeta,
@@ -56,6 +58,18 @@ export type Handle<K extends StructureKindName> = {
 type Step = VisualizationInput['steps'][number];
 type Action = Step['actions'][number];
 
+/** Payload of a step-level `link` action without its `type` tag. */
+export type LinkCreateInput = Omit<
+  Extract<LinkActionInput, { readonly type: 'link' }>,
+  'type'
+>;
+
+/** Payload of a step-level `relink` action without its `type` tag. */
+export type LinkUpdateInput = Omit<
+  Extract<LinkActionInput, { readonly type: 'relink' }>,
+  'type'
+>;
+
 export interface RecorderOptions {
   readonly title?: string;
   /** Source code whose lines steps refer to with `line`. */
@@ -82,6 +96,7 @@ export class Recorder {
   readonly #options: RecorderOptions;
   readonly #structures: Record<string, StructureDeclInput> = {};
   readonly #headings = new Map<string, string>();
+  readonly #links: LinkDeclInput[] = [];
   readonly #steps: Step[] = [];
   readonly #sections: Section[] = [];
 
@@ -120,6 +135,41 @@ export class Recorder {
       D['kind']
     >;
     return handle;
+  }
+
+  /**
+   * Declares an initial cross-structure link present at frame 0 (protocol 1.3,
+   * ADR 0049). Must be called before the first step.
+   */
+  declareLink(spec: LinkDeclInput): this {
+    if (this.#steps.length > 0)
+      throw new Error('Declare initial links before the first step');
+    this.#links.push(spec);
+    return this;
+  }
+
+  /** Creates a persistent cross-structure link in the current step. */
+  link(spec: LinkCreateInput): this {
+    this.#pushLink({ type: 'link', ...spec });
+    return this;
+  }
+
+  /** Removes an active cross-structure link in the current step. */
+  unlink(id: string): this {
+    this.#pushLink({ type: 'unlink', id });
+    return this;
+  }
+
+  /** Updates endpoints or label of an active cross-structure link in the current step. */
+  relink(spec: LinkUpdateInput): this {
+    this.#pushLink({ type: 'relink', ...spec });
+    return this;
+  }
+
+  /** Highlights active cross-structure links for the current step only. */
+  highlightLinks(ids: readonly string[]): this {
+    this.#pushLink({ type: 'highlight', ids: [...ids] });
+    return this;
   }
 
   /**
@@ -164,6 +214,13 @@ export class Recorder {
     // Actions before any step, or right after `section`, start a step.
     if (this.#steps.length === 0 || this.#sectionPending()) this.step();
     this.#steps.at(-1)!.actions.push(action);
+  }
+
+  #pushLink(action: LinkActionInput): void {
+    if (this.#steps.length === 0 || this.#sectionPending()) this.step();
+    const current = this.#steps.at(-1)!;
+    if (current.links === undefined) current.links = [action];
+    else current.links.push(action);
   }
 
   /** Whether the last section is still waiting for its first step. */
@@ -213,6 +270,7 @@ export class Recorder {
       ...(source === undefined ? {} : { source }),
       ...(sources === undefined ? {} : { sources: [...sources] }),
       structures: this.#headed(),
+      ...(this.#links.length === 0 ? {} : { links: [...this.#links] }),
       steps: [...this.#steps],
       ...(this.#sections.length === 0 ? {} : { sections: [...this.#sections] }),
     };

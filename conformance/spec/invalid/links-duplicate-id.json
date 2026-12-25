@@ -1,0 +1,34 @@
+{
+  "description": "Link ids are unique across the whole trace even after unlink.",
+  "input": {
+    "version": "1.3",
+    "structures": {
+      "A": { "kind": "array", "initial": [1] },
+      "B": { "kind": "array", "initial": [2] }
+    },
+    "links": [
+      {
+        "id": "k0",
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "B", "index": 0 }
+      }
+    ],
+    "steps": [
+      {
+        "actions": [],
+        "links": [
+          { "type": "unlink", "id": "k0" },
+          {
+            "type": "link",
+            "id": "k0",
+            "from": { "structure": "A", "index": 0 },
+            "to": { "structure": "B", "index": 0 }
+          }
+        ]
+      }
+    ]
+  },
+  "expectedErrors": [
+    { "code": "DUPLICATE_ID", "path": "$.steps[0].links[1].id" }
+  ]
+}

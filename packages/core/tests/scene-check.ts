@@ -228,9 +228,12 @@ export function overlapProblems(
       )
         problems.push(`boxes ${p.key} and ${q.key} overlap`);
     }
-  // Each structure's extent must not reach into another's.
+  // Each structure's extent must not reach into another's. Cross-structure
+  // links (`$links/...`, ADR 0049) intentionally connect two structures and
+  // are excluded from structure-area overlap checks.
   const areas = new Map<string, [number, number, number, number]>();
   for (const item of scene.items) {
+    if (item.key.startsWith('$links/')) continue;
     const name = structureOf(item.key);
     const [x1, y1, x2, y2] = extent(item);
     const area = areas.get(name);

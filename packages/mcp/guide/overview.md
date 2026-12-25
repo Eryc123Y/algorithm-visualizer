@@ -47,7 +47,7 @@ A recipe from `algomotion_list_recipes` covers most classic algorithms and singl
 }
 ```
 
-- `version` is the protocol version: write `"1.0"`, `"1.1"` when the document uses a B+ tree field of protocol 1.1 (`leafLinks`, or `copy`, `drop`, `relabel` or `links` on a `btree`; see `btree`), or `"1.2"` when it declares a `skipList` (see `skipList`). (Documents that say a 0.x version, from before the protocol was frozen, are still read as 1.0.)
+- `version` is the protocol version: write `"1.0"`, `"1.1"` when the document uses a B+ tree field of protocol 1.1 (`leafLinks`, or `copy`, `drop`, `relabel` or `links` on a `btree`; see `btree`), `"1.2"` when it declares a `skipList` (see `skipList`), or `"1.3"` when it uses cross-structure `links` (below). (Documents that say a 0.x version, from before the protocol was frozen, are still read as 1.0.)
 - `title` and `source` are optional. `source.code` is the code being taught; `meta.line` (1-based) highlights a line of it. Without `source`, leave out `line`. To show the code in pseudocode and Python, give `sources` instead (below).
 - `structures` maps names to declarations (at most 16). Names are identifiers: letters, digits and `_`, not starting with a digit, e.g. `arr`, `dist`, `call_stack`.
 - A structure's caption is its `label`, or else its name. A structure alone in its document gets no caption unless it has a `label`; give one only when it says more than the figure does, such as `"label": "call stack"`.
@@ -259,6 +259,63 @@ Draw what the algorithm keeps besides its main structure: Dijkstra's priority qu
         { "target": "g", "type": "visit", "node": "B" }
       ],
       "meta": { "narration": "B is new: go deeper and visit it." }
+    }
+  ]
+}
+```
+
+## Cross-structure links
+
+In protocol `"1.3"`, top-level `links` declare initial directed pointers between two distinct structures, and each step may carry `links` actions (`link`, `unlink`, `relink`, `highlight`) applied after `actions`.
+
+Each endpoint names a declared `structure` plus the locator matching its kind:
+
+- `{ "structure": "a", "index": 0 }` for `array`, `stack`, `queue`, or `linkedList` slots.
+- `{ "structure": "t", "id": "n1" }` for elements, nodes, keys, or points by stable id (all kinds except `table`; `skipList` also accepts optional `level`, defaulting to `0`).
+- `{ "structure": "m", "cell": [0, 1] }` for `table` cells.
+- `{ "structure": "h", "bucket": 2 }` for `hashTable` bucket headers.
+
+Link ids are unique across the whole trace (omitting `id` generates `l0`, `l1`, ...). Links are drawn as dashed directed arrows with a tail anchor dot so they stay distinct from intra-structure edges, and dangling links are pruned automatically when a structure action removes a referenced element.
+
+```json
+{
+  "version": "1.3",
+  "title": "Index array pointing to tree roots",
+  "structures": {
+    "T": {
+      "kind": "tree",
+      "nodes": [
+        { "id": "r0", "value": 7 },
+        { "id": "r1", "value": 12 }
+      ],
+      "roots": ["r0", "r1"]
+    },
+    "A": { "kind": "array", "place": "side", "initial": [7, ""] }
+  },
+  "links": [
+    {
+      "id": "deg0",
+      "from": { "structure": "A", "index": 0 },
+      "to": { "structure": "T", "id": "r0" },
+      "label": "d=0"
+    }
+  ],
+  "steps": [
+    {
+      "actions": [{ "target": "A", "type": "set", "index": 1, "value": 12 }],
+      "links": [
+        {
+          "type": "link",
+          "id": "deg1",
+          "from": { "structure": "A", "index": 1 },
+          "to": { "structure": "T", "id": "r1" }
+        },
+        { "type": "highlight", "ids": ["deg1"] }
+      ],
+      "meta": {
+        "id": "store",
+        "narration": "Record root 12 in slot A[1] and point A[1] at node r1."
+      }
     }
   ]
 }

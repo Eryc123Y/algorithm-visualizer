@@ -71,6 +71,8 @@ export interface PaintedScene {
   readonly width: number;
   readonly height: number;
   readonly title: string;
+  /** Accessible descriptions of cross-structure links in this frame (ADR 0049). */
+  readonly linkDescriptions?: readonly string[];
   readonly background: string | null;
   /** Default font family for the scene. */
   readonly fontFamily: string;
@@ -323,8 +325,31 @@ const EDGE_HEAD_HALF_WIDTH = 4.5;
  */
 function paintEdge(e: SceneEdge, t: SvgTheme): PaintedItem[] {
   const style = t.edge[e.role];
-  const stroke = { stroke: style.stroke, 'stroke-width': num(style.width) };
+  const dash =
+    e.dashed === true
+      ? { 'stroke-dasharray': e.role === 'highlight' ? '7 3' : '5 4' }
+      : {};
+  const stroke = {
+    stroke: style.stroke,
+    'stroke-width': num(style.width),
+    ...dash,
+  };
   const opacity = style.opacity === 1 ? {} : { opacity: String(style.opacity) };
+  const edgeAttrs: Readonly<Record<string, string>> = {
+    'data-edge': e.role,
+    ...(e.dashed === true ? { 'data-link': 'cross-structure' } : {}),
+    ...(e.description === undefined ? {} : { 'aria-label': e.description }),
+  };
+  const tailDot = (): PaintedItem => ({
+    key: `${e.key}#tail`,
+    x: e.x1,
+    y: e.y1,
+    attrs: {},
+    node: {
+      tag: 'circle',
+      attrs: { r: '2.5', fill: style.stroke, ...opacity },
+    },
+  });
   const dx = e.x2 - e.x1;
   const dy = e.y2 - e.y1;
   const length = Math.hypot(dx, dy);
@@ -351,7 +376,7 @@ function paintEdge(e: SceneEdge, t: SvgTheme): PaintedItem[] {
       key: e.key,
       x: e.x1,
       y: e.y1,
-      attrs: { 'data-edge': e.role },
+      attrs: edgeAttrs,
       node: {
         tag: 'path',
         attrs: {
@@ -363,6 +388,7 @@ function paintEdge(e: SceneEdge, t: SvgTheme): PaintedItem[] {
         },
       },
     });
+    if (e.dashed === true) items.push(tailDot());
     if (e.directed)
       items.push(
         arrowHead(
@@ -408,7 +434,7 @@ function paintEdge(e: SceneEdge, t: SvgTheme): PaintedItem[] {
       x: e.x1,
       y: e.y1,
       ...(loopAngle === 0 ? {} : { rotate: loopAngle }),
-      attrs: { 'data-edge': e.role },
+      attrs: edgeAttrs,
       node: loop,
     });
     if (e.label !== undefined) {
@@ -438,9 +464,10 @@ function paintEdge(e: SceneEdge, t: SvgTheme): PaintedItem[] {
     y: e.y1,
     rotate: angle,
     scaleX: length - head,
-    attrs: { 'data-edge': e.role },
+    attrs: edgeAttrs,
     node: { tag: 'line', attrs: { x2: '1', ...stroke, ...opacity } },
   });
+  if (e.dashed === true) items.push(tailDot());
   if (e.directed)
     items.push(arrowHead(e, e.x2, e.y2, angle, head, style.stroke, opacity));
   if (e.label !== undefined)
@@ -730,10 +757,16 @@ export function paintScene(
   const painted = labelsOnTop(
     scene.items.flatMap((item) => paintItem(item, t)),
   );
+  const linkDescriptions = scene.items.flatMap((item) =>
+    item.type === 'edge' && item.description !== undefined
+      ? [item.description]
+      : [],
+  );
   return {
     width: scene.width,
     height: scene.height,
     title: scene.title,
+    ...(linkDescriptions.length === 0 ? {} : { linkDescriptions }),
     background: t.background,
     fontFamily: t.fonts.value,
     items:

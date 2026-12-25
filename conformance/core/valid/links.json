@@ -1,0 +1,168 @@
+{
+  "description": "Cross-structure links replay: initial links, highlight, relink, auto-pruning when a target is removed, and explicit unlink.",
+  "input": {
+    "version": "1.3",
+    "structures": {
+      "A": { "kind": "array", "initial": [{ "id": "a0", "value": 10 }] },
+      "L": {
+        "kind": "linkedList",
+        "initial": [
+          { "id": "n0", "value": 10 },
+          { "id": "n1", "value": 20 }
+        ]
+      }
+    },
+    "links": [
+      {
+        "id": "p0",
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "L", "id": "n0" },
+        "label": "head"
+      }
+    ],
+    "steps": [
+      {
+        "actions": [],
+        "links": [
+          { "type": "highlight", "ids": ["p0"] },
+          {
+            "type": "relink",
+            "id": "p0",
+            "to": { "structure": "L", "id": "n1" },
+            "label": null
+          }
+        ]
+      },
+      {
+        "actions": [{ "target": "L", "type": "remove", "index": 1 }]
+      }
+    ]
+  },
+  "expectedLength": 2,
+  "expectedFrames": [
+    {
+      "index": 0,
+      "state": {
+        "A": {
+          "kind": "array",
+          "state": {
+            "data": [{ "id": "a0", "value": 10 }],
+            "marks": {
+              "compare": null,
+              "swapped": null,
+              "highlight": [],
+              "settled": [],
+              "pointers": {}
+            }
+          }
+        },
+        "L": {
+          "kind": "linkedList",
+          "state": {
+            "doubly": false,
+            "data": [
+              { "id": "n0", "value": 10, "next": "n1", "prev": null },
+              { "id": "n1", "value": 20, "next": null, "prev": null }
+            ],
+            "marks": {
+              "highlight": [],
+              "visited": [],
+              "settled": [],
+              "pointers": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "links": [
+          {
+            "id": "p0",
+            "from": { "structure": "A", "index": 0 },
+            "to": { "structure": "L", "id": "n0" },
+            "label": "head"
+          }
+        ],
+        "highlight": []
+      }
+    },
+    {
+      "index": 1,
+      "state": {
+        "A": {
+          "kind": "array",
+          "state": {
+            "data": [{ "id": "a0", "value": 10 }],
+            "marks": {
+              "compare": null,
+              "swapped": null,
+              "highlight": [],
+              "settled": [],
+              "pointers": {}
+            }
+          }
+        },
+        "L": {
+          "kind": "linkedList",
+          "state": {
+            "doubly": false,
+            "data": [
+              { "id": "n0", "value": 10, "next": "n1", "prev": null },
+              { "id": "n1", "value": 20, "next": null, "prev": null }
+            ],
+            "marks": {
+              "highlight": [],
+              "visited": [],
+              "settled": [],
+              "pointers": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "links": [
+          {
+            "id": "p0",
+            "from": { "structure": "A", "index": 0 },
+            "to": { "structure": "L", "id": "n1" }
+          }
+        ],
+        "highlight": ["p0"]
+      }
+    },
+    {
+      "index": 2,
+      "state": {
+        "A": {
+          "kind": "array",
+          "state": {
+            "data": [{ "id": "a0", "value": 10 }],
+            "marks": {
+              "compare": null,
+              "swapped": null,
+              "highlight": [],
+              "settled": [],
+              "pointers": {}
+            }
+          }
+        },
+        "L": {
+          "kind": "linkedList",
+          "state": {
+            "doubly": false,
+            "data": [{ "id": "n0", "value": 10, "next": null, "prev": null }],
+            "marks": {
+              "highlight": [],
+              "visited": [],
+              "settled": [],
+              "pointers": {}
+            }
+          }
+        }
+      },
+      "links": {
+        "links": [],
+        "highlight": []
+      }
+    }
+  ]
+}

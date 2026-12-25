@@ -283,4 +283,22 @@ describe('fibonacci-heap', () => {
       fuzz,
     );
   });
+
+  it('emits protocol 1.3 cross-structure links from degree array A to forest H during CONSOLIDATE', () => {
+    const { document } = runOk('fibonacci-heap.extract-min', {
+      from: parseForest(SAMPLE),
+    });
+    expect(document.version).toBe('1.3');
+    const trace = replay(document);
+    let sawLink = false;
+    for (let f = 0; f <= trace.length; f++) {
+      const links = trace.frame(f).links?.links ?? [];
+      for (const lnk of links) {
+        sawLink = true;
+        expect(lnk.from.structure).toBe('A');
+        expect(lnk.to.structure).toBe('H');
+      }
+    }
+    expect(sawLink).toBe(true);
+  });
 });

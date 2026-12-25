@@ -27,9 +27,13 @@ describe('conformance: replay', () => {
     const frames = fixture['expectedFrames'] as {
       index: number;
       state: unknown;
+      links?: unknown;
     }[];
-    for (const { index, state } of frames)
+    for (const { index, state, links } of frames) {
       expect(trace.frame(index).state, `frame ${index}`).toEqual(state);
+      if (links !== undefined)
+        expect(trace.frame(index).links, `frame ${index} links`).toEqual(links);
+    }
   });
 });
 

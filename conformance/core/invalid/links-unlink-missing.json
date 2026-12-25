@@ -1,0 +1,17 @@
+{
+  "description": "Unlinking a link id that is not active fails replay with NOT_FOUND.",
+  "input": {
+    "version": "1.3",
+    "structures": {
+      "A": { "kind": "array", "initial": [10] },
+      "B": { "kind": "array", "initial": [20] }
+    },
+    "steps": [
+      {
+        "actions": [],
+        "links": [{ "type": "unlink", "id": "ghost" }]
+      }
+    ]
+  },
+  "expectedErrors": [{ "code": "NOT_FOUND", "path": "$.steps[0].links[0].id" }]
+}

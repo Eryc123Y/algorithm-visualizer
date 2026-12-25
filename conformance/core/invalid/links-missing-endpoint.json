@@ -1,0 +1,23 @@
+{
+  "description": "Initial link referencing a non-existent node fails replay with NOT_FOUND.",
+  "input": {
+    "version": "1.3",
+    "structures": {
+      "A": { "kind": "array", "initial": [10] },
+      "T": {
+        "kind": "tree",
+        "nodes": [{ "id": "r0", "value": 10 }],
+        "roots": ["r0"]
+      }
+    },
+    "links": [
+      {
+        "id": "p0",
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "T", "id": "missing" }
+      }
+    ],
+    "steps": []
+  },
+  "expectedErrors": [{ "code": "NOT_FOUND", "path": "$.links[0].to.id" }]
+}

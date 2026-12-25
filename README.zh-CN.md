@@ -33,7 +33,7 @@
 
 ## 现状：1.0
 
-`1.0.0` 是第一个正式版本。协议在 1.0 冻结，1.1 在其上新增了 B+ 树（[ADR 0046](docs/adr/0046-b-plus-tree.md)），1.2 新增了跳表（[ADR 0047](docs/adr/0047-skip-list-kind.md)）；十二种数据结构和 170 个算法及数据结构操作都已完整可用，支持英文和简体中文。文档写能覆盖所用功能的最老版本：只有跳表文档写 `1.2`，B+ 树文档写 `1.1`，其余都写 `1.0`。
+`1.0.0` 是第一个正式版本。协议在 1.0 冻结，1.1 在其上新增了 B+ 树（[ADR 0046](docs/adr/0046-b-plus-tree.md)），1.2 新增了跳表（[ADR 0047](docs/adr/0047-skip-list-kind.md)），1.3 新增了跨结构链接（[ADR 0049](docs/adr/0049-cross-structure-links.md)）；十二种数据结构和 170 个算法及数据结构操作都已完整可用，支持英文和简体中文。文档写能覆盖所用功能的最老版本：用到跨结构链接的文档写 `1.3`，跳表文档写 `1.2`，B+ 树文档写 `1.1`，其余都写 `1.0`。
 
 - **npm**：所有包都以 `1.0.0` 发布。
 - **GitHub Release**：[v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) 里有 macOS、Linux 和 Windows 的独立 `algomotion` 命令，以及 Typst 包、LaTeX 包和播放器文件。

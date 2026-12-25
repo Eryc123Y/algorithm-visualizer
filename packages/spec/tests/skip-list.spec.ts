@@ -13,9 +13,7 @@ import {
   minimumVersion,
   parseVisualization,
   PROTOCOL_FEATURES,
-  PROTOCOL_VERSION,
   PROTOCOL_VERSIONS,
-  SCHEMA_ID,
   SKIP_LIST_HEAD,
   skipListSpec,
   visualizationJsonSchema,
@@ -63,14 +61,10 @@ const list = {
 
 describe('skipList (ADR 0047, protocol 1.2)', () => {
   it('adds protocol 1.2, the skipList kind and its five actions', () => {
-    expect(PROTOCOL_VERSIONS).toEqual(['1.0', '1.1', '1.2']);
-    expect(PROTOCOL_VERSION).toBe('1.2');
-    expect(PROTOCOL_FEATURES.map((f) => [f.name, f.since])).toEqual([
-      ['leaf links', '1.1'],
-      ['B+ tree separators', '1.1'],
-      ['skip lists', '1.2'],
-    ]);
-    expect(SCHEMA_ID).toBe('urn:algomotion:schema:visualization:1.2');
+    expect(PROTOCOL_VERSIONS).toContain('1.2');
+    expect(PROTOCOL_FEATURES.find((f) => f.name === 'skip lists')?.since).toBe(
+      '1.2',
+    );
     expect(kindNames).toHaveLength(12);
     expect(kindNames.at(-1)).toBe('skipList');
     expect(actionTypesOf('skipList')).toEqual([
@@ -86,7 +80,7 @@ describe('skipList (ADR 0047, protocol 1.2)', () => {
     const schema = visualizationJsonSchema() as {
       properties: { version: { enum: string[] } };
     };
-    expect(schema.properties.version.enum).toEqual(['1.0', '1.1', '1.2']);
+    expect(schema.properties.version.enum).toContain('1.2');
     expect(JSON.stringify(schema)).toContain('skipList');
   });
 

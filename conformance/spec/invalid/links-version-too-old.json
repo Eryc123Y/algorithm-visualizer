@@ -1,0 +1,19 @@
+{
+  "description": "Cross-structure links in a 1.2 document are rejected with VERSION_TOO_OLD at $.version.",
+  "input": {
+    "version": "1.2",
+    "structures": {
+      "A": { "kind": "array", "initial": [1] },
+      "B": { "kind": "array", "initial": [2] }
+    },
+    "links": [
+      {
+        "id": "k0",
+        "from": { "structure": "A", "index": 0 },
+        "to": { "structure": "B", "index": 0 }
+      }
+    ],
+    "steps": []
+  },
+  "expectedErrors": [{ "code": "VERSION_TOO_OLD", "path": "$.version" }]
+}

@@ -135,7 +135,7 @@ describe('checkVersion', () => {
   });
 
   it('rejects a newer minor version with a hint to update algomotion', () => {
-    const error = checkVersion('1.3');
+    const error = checkVersion('1.4');
     expect(error).toMatchObject({
       code: 'UNSUPPORTED_VERSION',
       path: '$.version',

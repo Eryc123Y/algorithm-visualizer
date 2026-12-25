@@ -7,7 +7,8 @@
       "enum": [
         "1.0",
         "1.1",
-        "1.2"
+        "1.2",
+        "1.3"
       ],
       "description": "Protocol version, \"major.minor\": the oldest version that has every feature the document uses. Readers also accept a 0.x version and read the document as 1.0; this schema lists only the versions to write."
     },
@@ -1563,6 +1564,258 @@
       "description": "Structures shown in the visualization, keyed by name.",
       "minProperties": 1,
       "maxProperties": 16
+    },
+    "links": {
+      "description": "Initial directed links connecting elements of different structures (protocol 1.3, ADR 0049).",
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Optional link identifier (\"l0\", \"l1\", ... generated when omitted).",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                    "description": "Element, node, key, or point id (or \"head\" in a skipList)."
+                  },
+                  "level": {
+                    "description": "Level of a skipList tower (0 at bottom); valid only for skipList.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15
+                  }
+                },
+                "required": [
+                  "structure",
+                  "id"
+                ],
+                "additionalProperties": false,
+                "description": "Reference by stable element, node, key, or point id."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Zero-based slot position in an array, stack, queue, or linkedList."
+                  }
+                },
+                "required": [
+                  "structure",
+                  "index"
+                ],
+                "additionalProperties": false,
+                "description": "Reference by zero-based index in a linear structure."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "cell": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Zero-based position."
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Zero-based position."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Zero-based [row, column] cell of a table."
+                  }
+                },
+                "required": [
+                  "structure",
+                  "cell"
+                ],
+                "additionalProperties": false,
+                "description": "Reference to a cell of a table."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "bucket": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Zero-based bucket index of a hashTable."
+                  }
+                },
+                "required": [
+                  "structure",
+                  "bucket"
+                ],
+                "additionalProperties": false,
+                "description": "Reference to a bucket header of a hashTable."
+              }
+            ],
+            "description": "One end of a cross-structure link: a declared structure plus an id, index, cell, or bucket locator."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                    "description": "Element, node, key, or point id (or \"head\" in a skipList)."
+                  },
+                  "level": {
+                    "description": "Level of a skipList tower (0 at bottom); valid only for skipList.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15
+                  }
+                },
+                "required": [
+                  "structure",
+                  "id"
+                ],
+                "additionalProperties": false,
+                "description": "Reference by stable element, node, key, or point id."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Zero-based slot position in an array, stack, queue, or linkedList."
+                  }
+                },
+                "required": [
+                  "structure",
+                  "index"
+                ],
+                "additionalProperties": false,
+                "description": "Reference by zero-based index in a linear structure."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "cell": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Zero-based position."
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Zero-based position."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Zero-based [row, column] cell of a table."
+                  }
+                },
+                "required": [
+                  "structure",
+                  "cell"
+                ],
+                "additionalProperties": false,
+                "description": "Reference to a cell of a table."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "structure": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                    "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                  },
+                  "bucket": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Zero-based bucket index of a hashTable."
+                  }
+                },
+                "required": [
+                  "structure",
+                  "bucket"
+                ],
+                "additionalProperties": false,
+                "description": "Reference to a bucket header of a hashTable."
+              }
+            ],
+            "description": "One end of a cross-structure link: a declared structure plus an id, index, cell, or bucket locator."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Short caption drawn beside the cross-structure link."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false,
+        "description": "A directed cross-structure link in authoring form."
+      }
     },
     "steps": {
       "maxItems": 10000,
@@ -5963,6 +6216,586 @@
             },
             "description": "Actions applied in order; a step may have none and only narrate."
           },
+          "links": {
+            "description": "Cross-structure link actions applied after structure actions (protocol 1.3, ADR 0049).",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "link"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "description": "Identifier of an element, unique within its structure and stable for the whole trace."
+                    },
+                    "from": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                              "description": "Element, node, key, or point id (or \"head\" in a skipList)."
+                            },
+                            "level": {
+                              "description": "Level of a skipList tower (0 at bottom); valid only for skipList.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 15
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "id"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by stable element, node, key, or point id."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based slot position in an array, stack, queue, or linkedList."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "index"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by zero-based index in a linear structure."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "cell": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "Zero-based [row, column] cell of a table."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "cell"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a cell of a table."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "bucket": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based bucket index of a hashTable."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "bucket"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a bucket header of a hashTable."
+                        }
+                      ],
+                      "description": "One end of a cross-structure link: a declared structure plus an id, index, cell, or bucket locator."
+                    },
+                    "to": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                              "description": "Element, node, key, or point id (or \"head\" in a skipList)."
+                            },
+                            "level": {
+                              "description": "Level of a skipList tower (0 at bottom); valid only for skipList.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 15
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "id"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by stable element, node, key, or point id."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based slot position in an array, stack, queue, or linkedList."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "index"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by zero-based index in a linear structure."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "cell": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "Zero-based [row, column] cell of a table."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "cell"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a cell of a table."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "bucket": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based bucket index of a hashTable."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "bucket"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a bucket header of a hashTable."
+                        }
+                      ],
+                      "description": "One end of a cross-structure link: a declared structure plus an id, index, cell, or bucket locator."
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "description": "Short caption drawn beside the cross-structure link."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Create a persistent directed link between two declared structures."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "unlink"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "description": "Identifier of an element, unique within its structure and stable for the whole trace."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Remove an active cross-structure link."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "relink"
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "description": "Identifier of an element, unique within its structure and stable for the whole trace."
+                    },
+                    "from": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                              "description": "Element, node, key, or point id (or \"head\" in a skipList)."
+                            },
+                            "level": {
+                              "description": "Level of a skipList tower (0 at bottom); valid only for skipList.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 15
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "id"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by stable element, node, key, or point id."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based slot position in an array, stack, queue, or linkedList."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "index"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by zero-based index in a linear structure."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "cell": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "Zero-based [row, column] cell of a table."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "cell"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a cell of a table."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "bucket": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based bucket index of a hashTable."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "bucket"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a bucket header of a hashTable."
+                        }
+                      ],
+                      "description": "One end of a cross-structure link: a declared structure plus an id, index, cell, or bucket locator."
+                    },
+                    "to": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                              "description": "Element, node, key, or point id (or \"head\" in a skipList)."
+                            },
+                            "level": {
+                              "description": "Level of a skipList tower (0 at bottom); valid only for skipList.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 15
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "id"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by stable element, node, key, or point id."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based slot position in an array, stack, queue, or linkedList."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "index"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference by zero-based index in a linear structure."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "cell": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Zero-based position."
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "Zero-based [row, column] cell of a table."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "cell"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a cell of a table."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "structure": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+                              "description": "Identifier of a structure, e.g. \"arr\" or \"dist\". Letters, digits and underscores; must not start with a digit; must not be a built-in JavaScript property name such as \"constructor\" or \"__proto__\"."
+                            },
+                            "bucket": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Zero-based bucket index of a hashTable."
+                            }
+                          },
+                          "required": [
+                            "structure",
+                            "bucket"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Reference to a bucket header of a hashTable."
+                        }
+                      ],
+                      "description": "One end of a cross-structure link: a declared structure plus an id, index, cell, or bucket locator."
+                    },
+                    "label": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "description": "Short caption drawn beside the cross-structure link."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "anyOf": [
+                    {
+                      "required": [
+                        "from"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "to"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "label"
+                      ]
+                    }
+                  ],
+                  "description": "Update endpoints or label of an active cross-structure link while keeping its id; null clears the label."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "highlight"
+                    },
+                    "ids": {
+                      "maxItems": 256,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                        "description": "Identifier of an element, unique within its structure and stable for the whole trace."
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ids"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Highlight active cross-structure links for this step only."
+                }
+              ]
+            }
+          },
           "meta": {
             "type": "object",
             "properties": {
@@ -6093,6 +6926,6 @@
       ]
     }
   },
-  "$id": "urn:algomotion:schema:visualization:1.2",
+  "$id": "urn:algomotion:schema:visualization:1.3",
   "title": "Visualization"
 }

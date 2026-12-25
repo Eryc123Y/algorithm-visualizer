@@ -9,11 +9,12 @@
  * The protocol is 1.0 (ADR 0043): 0.9 as it stood. Documents of the 0.x
  * versions are read by relabelling them as 1.0, before validation. 1.1
  * adds B+ trees to the `btree` kind (ADR 0046). 1.2 adds skip lists
- * (ADR 0047).
+ * (ADR 0047). 1.3 adds cross-structure links (ADR 0049).
  */
 import type { ProtocolError } from './errors.ts';
 import { usesBPlusSeparators, usesLeafLinks } from './kinds/btree.ts';
 import { usesSkipLists } from './kinds/skip-list.ts';
+import { usesCrossStructureLinks } from './links.ts';
 import type { VisualizationInput } from './visualization.ts';
 
 /**
@@ -21,7 +22,7 @@ import type { VisualizationInput } from './visualization.ts';
  * change appends a version here and adds its features to
  * `PROTOCOL_FEATURES`.
  */
-export const PROTOCOL_VERSIONS = ['1.0', '1.1', '1.2'] as const;
+export const PROTOCOL_VERSIONS = ['1.0', '1.1', '1.2', '1.3'] as const;
 
 /**
  * The versions before 1.0, which a reader reads by relabelling a document
@@ -207,12 +208,17 @@ export interface ProtocolFeature<V extends string = ProtocolVersion> {
  * Features added after 1.0, with the version that added each: a minor
  * version adds its entries here. 1.0 holds everything the 0.x versions
  * added (ADR 0043); 1.1 adds B+ trees (ADR 0046); 1.2 adds skip lists
- * (ADR 0047).
+ * (ADR 0047); 1.3 adds cross-structure links (ADR 0049).
  */
 export const PROTOCOL_FEATURES: readonly ProtocolFeature[] = [
   { name: 'leaf links', since: '1.1', usedBy: usesLeafLinks },
   { name: 'B+ tree separators', since: '1.1', usedBy: usesBPlusSeparators },
   { name: 'skip lists', since: '1.2', usedBy: usesSkipLists },
+  {
+    name: 'cross-structure links',
+    since: '1.3',
+    usedBy: usesCrossStructureLinks,
+  },
 ];
 
 /**
