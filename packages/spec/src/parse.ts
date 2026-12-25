@@ -26,6 +26,24 @@ import {
   type ProtocolErrorCode,
 } from './errors.ts';
 import {
+  cloneSafeJson,
+  FallbackDeclBase,
+  isBuiltInKindName,
+  isCustomDecl,
+  isCustomKindName,
+  RESERVED_KIND_NAMESPACES,
+  resolveSpecRegistry,
+  validateFallbackPayload,
+  type AnyCustomKindSpec,
+  type AnyStructureDecl,
+  type AnyTargetedAction,
+  type CustomStructureDecl,
+  type ExtendedVisualization,
+  type ParseOptions,
+  type SpecExtensionRegistry,
+  type UnknownCustomKindPolicy,
+} from './extensions.ts';
+import {
   kinds,
   type ActionContext,
   type DeclIssue,
@@ -41,7 +59,13 @@ import {
   type LinkDecl,
   type LinkDeclInput,
 } from './links.ts';
-import type { AnchoredSource, Section, Source, StepMeta } from './common.ts';
+import {
+  LIMITS,
+  type AnchoredSource,
+  type Section,
+  type Source,
+  type StepMeta,
+} from './common.ts';
 import { err, ok, type Result } from './result.ts';
 import {
   checkFeatures,
@@ -52,54 +76,177 @@ import {
   type ProtocolVersion,
 } from './version.ts';
 import {
-  Envelope,
+  ExtendedEnvelope,
+  StructureDeclInput,
   type StructureDecl,
-  type StructureDeclInput,
-  type TargetedAction,
+  type StructureDeclInput as StructureDeclInputType,
   type Visualization,
 } from './visualization.ts';
 
 export function parseVisualization(
   input: unknown,
-): Result<Visualization, readonly ProtocolError[]> {
+): Result<Visualization, readonly ProtocolError[]>;
+export function parseVisualization(
+  input: unknown,
+  options: ParseOptions | undefined,
+): Result<ExtendedVisualization, readonly ProtocolError[]>;
+export function parseVisualization(
+  input: unknown,
+  options?: ParseOptions,
+): Result<ExtendedVisualization, readonly ProtocolError[]> {
   const versionError = checkDocumentVersion(input);
   if (versionError) return err([versionError]);
-  return parseCurrent(upgradeDocument(input).document);
+  return parseCurrent(upgradeDocument(input).document, options);
+}
+
+/** Parses one structure declaration against built-in, registered custom, or fallback rules. */
+function parseStructureDecl(
+  name: string,
+  raw: { readonly kind: string; [key: string]: unknown },
+  extensions: SpecExtensionRegistry | undefined,
+  unknownPolicy: UnknownCustomKindPolicy,
+): Result<
+  { readonly decl: AnyStructureDecl; readonly fallback: boolean },
+  readonly ProtocolError[]
+> {
+  const path = ['structures', name];
+  if (isBuiltInKindName(raw.kind)) {
+    const parsed = kinds[raw.kind].declInput.safeParse(raw);
+    if (!parsed.success)
+      return err(fromZodIssues(parsed.error.issues, path, 'INVALID_SHAPE'));
+    return ok({
+      decl: normalizeDecl(parsed.data),
+      fallback: false,
+    });
+  }
+
+  const customSpec = extensions?.get(raw.kind);
+  if (customSpec !== undefined) {
+    const parsed = customSpec.declInput.safeParse(raw);
+    if (!parsed.success)
+      return err(fromZodIssues(parsed.error.issues, path, 'INVALID_SHAPE'));
+    const normalized = customSpec.normalizeDecl(parsed.data);
+    if (normalized.kind !== raw.kind) {
+      return err([
+        {
+          code: 'INVALID_STRUCTURE',
+          path: formatPath([...path, 'kind']),
+          message: `Plugin for "${raw.kind}" normalized declaration kind to "${normalized.kind}"`,
+          hint: 'Custom kind normalizeDecl must preserve the declared kind.',
+        },
+      ]);
+    }
+    const canonical = customSpec.decl.safeParse(normalized);
+    if (!canonical.success)
+      return err(fromZodIssues(canonical.error.issues, path, 'INVALID_SHAPE'));
+    return ok({ decl: canonical.data, fallback: false });
+  }
+
+  if (isCustomKindName(raw.kind)) {
+    if (unknownPolicy === 'error') {
+      return err([
+        {
+          code: 'UNKNOWN_KIND',
+          path: formatPath([...path, 'kind']),
+          message: `Custom structure kind "${raw.kind}" is not registered`,
+          hint: `Register a plugin for "${raw.kind}" in options.extensions, or pass unknownCustomKinds: "fallback" to render a placeholder.`,
+        },
+      ]);
+    }
+    const base = FallbackDeclBase.safeParse(raw);
+    if (!base.success)
+      return err(fromZodIssues(base.error.issues, path, 'INVALID_SHAPE'));
+    const payloadErrors = validateFallbackPayload(raw, path, 'INVALID_SHAPE');
+    if (payloadErrors.length > 0) return err(payloadErrors);
+    return ok({
+      decl: cloneSafeJson(raw) as CustomStructureDecl,
+      fallback: true,
+    });
+  }
+
+  if (raw.kind.includes(':')) {
+    return err([
+      {
+        code: 'INVALID_SHAPE',
+        path: formatPath([...path, 'kind']),
+        message: `Invalid custom structure kind "${raw.kind}"`,
+        hint: `Use "<namespace>:<name>" in lower-case kebab-case (each part <= 32 chars), excluding reserved namespaces (${RESERVED_KIND_NAMESPACES.join(', ')}).`,
+      },
+    ]);
+  }
+
+  const fallbackShape = StructureDeclInput.safeParse(raw);
+  return err(
+    fallbackShape.success
+      ? [
+          {
+            code: 'INVALID_SHAPE',
+            path: formatPath([...path, 'kind']),
+            message: `Unknown structure kind "${raw.kind}"`,
+          },
+        ]
+      : fromZodIssues(fallbackShape.error.issues, path, 'INVALID_SHAPE'),
+  );
 }
 
 /** Parses a document of the current version. */
 function parseCurrent(
   input: unknown,
-): Result<Visualization, readonly ProtocolError[]> {
+  options?: ParseOptions,
+): Result<ExtendedVisualization, readonly ProtocolError[]> {
+  const extensions = resolveSpecRegistry(options?.extensions);
+  const unknownPolicy = options?.unknownCustomKinds ?? 'error';
+
   const protoErrors = checkProtoKeys(input);
   if (protoErrors.length > 0) return err(protoErrors);
 
-  const envelope = Envelope.safeParse(input);
+  const envelope = ExtendedEnvelope.safeParse(input);
   if (!envelope.success)
     return err(fromZodIssues(envelope.error.issues, [], 'INVALID_SHAPE'));
   const doc = envelope.data;
 
+  const structureErrors: ProtocolError[] = [];
+  const structures: Record<string, AnyStructureDecl> = {};
+  const fallbackStructures = new Set<string>();
+  for (const [name, raw] of Object.entries(doc.structures)) {
+    const parsed = parseStructureDecl(name, raw, extensions, unknownPolicy);
+    if (!parsed.ok) {
+      structureErrors.push(...parsed.error);
+      continue;
+    }
+    structures[name] = parsed.value.decl;
+    if (parsed.value.fallback) fallbackStructures.add(name);
+  }
+  // Stop on structure shape or unknown-kind errors just as the built-in
+  // envelope pass does, before validating actions against broken structures.
+  if (structureErrors.length > 0) return err(structureErrors);
+
   const errors: ProtocolError[] = checkSources(doc.source, doc.sources);
-  const structures: Record<string, StructureDecl> = {};
   // Ids are unique per structure for the whole trace (ADR 0007), so an id
   // removed earlier cannot be reused by a later action.
   const usedIds = new Map<string, Set<string>>();
-  for (const [name, input] of Object.entries(doc.structures)) {
-    const decl = normalizeDecl(input);
-    structures[name] = decl;
+  for (const [name, decl] of Object.entries(structures)) {
     const ids = new Set<string>();
-    for (const { id, path } of declIds(decl)) {
-      if (ids.has(id))
-        errors.push(duplicateId(id, name, ['structures', name, ...path]));
-      ids.add(id);
+    if (!fallbackStructures.has(name)) {
+      const idRefs = isCustomDecl(decl)
+        ? (extensions?.get(decl.kind)?.declIds(decl) ?? [])
+        : declIds(decl);
+      for (const { id, path } of idRefs) {
+        if (ids.has(id))
+          errors.push(duplicateId(id, name, ['structures', name, ...path]));
+        ids.add(id);
+      }
+      const issues = isCustomDecl(decl)
+        ? (extensions?.get(decl.kind)?.validateDecl?.(decl) ?? [])
+        : validateDecl(decl);
+      for (const issue of issues)
+        errors.push({
+          code: 'INVALID_STRUCTURE',
+          path: formatPath(['structures', name, ...issue.path]),
+          message: issue.message,
+          ...(issue.hint === undefined ? {} : { hint: issue.hint }),
+        });
     }
-    for (const issue of validateDecl(decl))
-      errors.push({
-        code: 'INVALID_STRUCTURE',
-        path: formatPath(['structures', name, ...issue.path]),
-        message: issue.message,
-        ...(issue.hint === undefined ? {} : { hint: issue.hint }),
-      });
     usedIds.set(name, ids);
   }
 
@@ -117,15 +264,24 @@ function parseCurrent(
           usedLinkIds,
           reservedLinkIds,
           errors,
+          extensions,
+          fallbackStructures,
         );
 
   const code = codeOf(doc.source, doc.sources);
   const steps = doc.steps.map((step, s) => {
     if (step.meta !== undefined)
       errors.push(...checkStepCode(step.meta, ['steps', s, 'meta'], code));
-    const actions = step.actions.flatMap((raw, a): TargetedAction[] => {
+    const actions = step.actions.flatMap((raw, a): AnyTargetedAction[] => {
       const path = ['steps', s, 'actions', a];
-      const result = parseAction(raw, structures, usedIds, path);
+      const result = parseAction(
+        raw,
+        structures,
+        usedIds,
+        path,
+        extensions,
+        fallbackStructures,
+      );
       if (!result.ok) {
         errors.push(...result.error);
         return [];
@@ -143,6 +299,8 @@ function parseCurrent(
               usedLinkIds,
               reservedLinkIds,
               path,
+              extensions,
+              fallbackStructures,
             );
             if (!result.ok) {
               errors.push(...result.error);
@@ -159,7 +317,7 @@ function parseCurrent(
   if (doc.sections !== undefined)
     errors.push(...checkSections(doc.sections, steps.length));
 
-  const vis: Visualization = {
+  const vis: ExtendedVisualization = {
     version: doc.version,
     ...(doc.title === undefined ? {} : { title: doc.title }),
     ...(doc.source === undefined ? {} : { source: doc.source }),
@@ -441,7 +599,7 @@ function introducedIdsOf<K extends StructureKindName>(
   return kinds[kind].introducedIds(action);
 }
 
-const normalizeDecl = (input: StructureDeclInput): StructureDecl =>
+const normalizeDecl = (input: StructureDeclInputType): StructureDecl =>
   normalizeDeclOf(input.kind, input);
 
 function validateDeclOf<K extends StructureKindName>(
@@ -470,12 +628,73 @@ function duplicateId(
   };
 }
 
-function parseAction(
-  raw: { target: string; type: string; [key: string]: unknown },
-  structures: Readonly<Record<string, StructureDecl>>,
+/** Parses and normalizes an action targeting a registered custom kind. */
+function parseCustomAction(
+  target: string,
+  payload: { type: string; [key: string]: unknown },
+  spec: AnyCustomKindSpec,
   usedIds: ReadonlyMap<string, Set<string>>,
   path: readonly PropertyKey[],
-): Result<TargetedAction, ProtocolError[]> {
+): Result<AnyTargetedAction, ProtocolError[]> {
+  if (!spec.actionTypes.includes(payload.type)) {
+    return fail(
+      'UNKNOWN_ACTION',
+      [...path, 'type'],
+      `"${payload.type}" is not an action of ${spec.kind} "${target}"`,
+      `Valid actions for ${spec.kind}: ${spec.actionTypes.join(', ')}.`,
+    );
+  }
+  const parsed = spec.actionInput.safeParse(payload);
+  if (!parsed.success)
+    return err(fromZodIssues(parsed.error.issues, path, 'INVALID_ACTION'));
+
+  const ids = usedIds.get(target) ?? new Set<string>();
+  const allocated = new Set<string>();
+  const action = spec.normalizeAction(parsed.data, {
+    allocateId(prefix, avoid = []) {
+      let n = 0;
+      while (ids.has(`${prefix}${n}`) || avoid.includes(`${prefix}${n}`))
+        n += 1;
+      const id = `${prefix}${n}`;
+      ids.add(id);
+      allocated.add(id);
+      return id;
+    },
+  });
+  if (!spec.actionTypes.includes(action.type)) {
+    return fail(
+      'INVALID_ACTION',
+      [...path, 'type'],
+      `Plugin for "${spec.kind}" normalized action type to undeclared "${action.type}"`,
+      `Valid actions for ${spec.kind}: ${spec.actionTypes.join(', ')}.`,
+    );
+  }
+  const canonical = spec.action.safeParse(action);
+  if (!canonical.success)
+    return err(fromZodIssues(canonical.error.issues, path, 'INVALID_ACTION'));
+  const errors: ProtocolError[] = [];
+  for (const ref of spec.introducedIds(canonical.data)) {
+    if (
+      ids.has(ref.id) &&
+      !allocated.has(ref.id) &&
+      !wasAllocated(parsed.data, ref)
+    ) {
+      errors.push(duplicateId(ref.id, target, [...path, ...ref.path]));
+    }
+    ids.add(ref.id);
+  }
+  if (errors.length > 0) return err(errors);
+  return ok({ target, ...canonical.data });
+}
+
+function parseAction(
+  raw: { target: string; type: string; [key: string]: unknown },
+  structures: Readonly<Record<string, AnyStructureDecl>>,
+  usedIds: ReadonlyMap<string, Set<string>>,
+  path: readonly PropertyKey[],
+  extensions?: SpecExtensionRegistry,
+  fallbackStructures?: ReadonlySet<string>,
+): Result<AnyTargetedAction, ProtocolError[]> {
   const { target, ...payload } = raw;
   const decl = Object.hasOwn(structures, target)
     ? structures[target]
@@ -487,6 +706,40 @@ function parseAction(
       `No structure named "${target}"`,
       `Declared structures: ${Object.keys(structures).join(', ')}.`,
     );
+  }
+
+  if (fallbackStructures?.has(target)) {
+    if (payload.type.length > LIMITS.nameLength) {
+      return fail(
+        'INVALID_ACTION',
+        [...path, 'type'],
+        `Action type exceeds ${LIMITS.nameLength} characters`,
+        'Choose a shorter action type name.',
+      );
+    }
+    const payloadErrors = validateFallbackPayload(
+      payload,
+      path,
+      'INVALID_ACTION',
+    );
+    if (payloadErrors.length > 0) return err(payloadErrors);
+    return ok({
+      target,
+      ...(cloneSafeJson(payload) as { type: string; [key: string]: unknown }),
+    });
+  }
+
+  if (isCustomDecl(decl)) {
+    const customSpec = extensions?.get(decl.kind);
+    if (customSpec === undefined) {
+      return fail(
+        'UNKNOWN_KIND',
+        [...path, 'target'],
+        `Custom structure kind "${decl.kind}" for "${target}" is not registered`,
+        `Register a plugin for "${decl.kind}" in options.extensions.`,
+      );
+    }
+    return parseCustomAction(target, payload, customSpec, usedIds, path);
   }
 
   const kind: StructureKindName = decl.kind;
@@ -616,10 +869,12 @@ function collectExplicitLinkIds(
  */
 function parseInitialLinks(
   rawLinks: readonly LinkDeclInput[],
-  structures: Readonly<Record<string, StructureDecl>>,
+  structures: Readonly<Record<string, AnyStructureDecl>>,
   usedLinkIds: Set<string>,
   reservedLinkIds: ReadonlySet<string>,
   errors: ProtocolError[],
+  extensions?: SpecExtensionRegistry,
+  fallbackStructures?: ReadonlySet<string>,
 ): LinkDecl[] {
   const normalized: LinkDecl[] = [];
   rawLinks.forEach((item, k) => {
@@ -638,6 +893,8 @@ function parseInitialLinks(
       structures,
       [...path, 'from'],
       'INVALID_STRUCTURE',
+      extensions,
+      fallbackStructures,
     );
     if (fromErr !== undefined) errors.push(fromErr);
     const toErr = validateLinkEndpoint(
@@ -645,6 +902,8 @@ function parseInitialLinks(
       structures,
       [...path, 'to'],
       'INVALID_STRUCTURE',
+      extensions,
+      fallbackStructures,
     );
     if (toErr !== undefined) errors.push(toErr);
     if (
@@ -672,10 +931,12 @@ function parseInitialLinks(
 /** Validates and normalizes one step-level cross-structure link action. */
 function parseLinkAction(
   raw: { type: string; [key: string]: unknown },
-  structures: Readonly<Record<string, StructureDecl>>,
+  structures: Readonly<Record<string, AnyStructureDecl>>,
   usedLinkIds: Set<string>,
   reservedLinkIds: ReadonlySet<string>,
   path: readonly PropertyKey[],
+  extensions?: SpecExtensionRegistry,
+  fallbackStructures?: ReadonlySet<string>,
 ): Result<LinkAction, ProtocolError[]> {
   if (!(LINK_ACTION_TYPES as readonly string[]).includes(raw.type)) {
     return fail(
@@ -707,6 +968,8 @@ function parseLinkAction(
       structures,
       [...path, 'from'],
       'INVALID_ACTION',
+      extensions,
+      fallbackStructures,
     );
     if (fromErr !== undefined) errors.push(fromErr);
     const toErr = validateLinkEndpoint(
@@ -714,6 +977,8 @@ function parseLinkAction(
       structures,
       [...path, 'to'],
       'INVALID_ACTION',
+      extensions,
+      fallbackStructures,
     );
     if (toErr !== undefined) errors.push(toErr);
     if (
@@ -747,6 +1012,8 @@ function parseLinkAction(
             structures,
             [...path, 'from'],
             'INVALID_ACTION',
+            extensions,
+            fallbackStructures,
           );
     if (fromErr !== undefined) errors.push(fromErr);
     const toErr =
@@ -757,6 +1024,8 @@ function parseLinkAction(
             structures,
             [...path, 'to'],
             'INVALID_ACTION',
+            extensions,
+            fallbackStructures,
           );
     if (toErr !== undefined) errors.push(toErr);
     if (

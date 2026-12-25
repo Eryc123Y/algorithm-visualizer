@@ -43,10 +43,12 @@ import {
   loadTrace,
   sectionAt,
   stepNameAt,
+  type AnyStructureKindPlugin,
+  type ExtendedTrace,
   type FigureLayout,
   type LayoutFonts,
   type LayoutOptions,
-  type Trace,
+  type PluginRegistry,
   type TraceLayout,
 } from '@algomotion/core';
 import {
@@ -55,6 +57,7 @@ import {
   type Diagnostic,
   type Locale,
   type Section,
+  type UnknownCustomKindPolicy,
 } from '@algomotion/spec';
 import {
   paintScene,
@@ -168,6 +171,8 @@ export class AlgoPlayer extends LitElement {
     hideControls: { type: Boolean, attribute: 'hide-controls' },
     hideCode: { type: Boolean, attribute: 'hide-code' },
     language: { type: String },
+    plugins: { attribute: false },
+    unknownCustomKinds: { type: String, attribute: 'unknown-custom-kinds' },
     preferredLanguage: { state: true },
     playback: { state: true },
     errors: { state: true },
@@ -227,6 +232,11 @@ export class AlgoPlayer extends LitElement {
    * chose wins.
    */
   declare language: string | undefined;
+  /** Third-party structure kind plugins registered on this player instance (ADR 0050). */
+  declare plugins:
+    PluginRegistry | readonly AnyStructureKindPlugin[] | undefined;
+  /** How unregistered namespaced custom kinds are handled: `'error'` (default) or `'fallback'`. */
+  declare unknownCustomKinds: UnknownCustomKindPolicy;
 
   /** The language the reader chose, in this page or before on the site. */
   declare protected preferredLanguage: string | undefined;
@@ -234,7 +244,7 @@ export class AlgoPlayer extends LitElement {
   declare protected playback: PlaybackState;
   declare protected errors: readonly Diagnostic[] | null;
   declare protected frameError: FrameError | null;
-  declare protected trace: Trace | null;
+  declare protected trace: ExtendedTrace | null;
   declare protected darkScheme: boolean;
   /**
    * Whether the page is being printed: `auto` and day-and-night pairs
@@ -281,6 +291,8 @@ export class AlgoPlayer extends LitElement {
     this.hideControls = false;
     this.hideCode = false;
     this.language = undefined;
+    this.plugins = undefined;
+    this.unknownCustomKinds = 'error';
     this.preferredLanguage = storedLanguage();
     this.errors = null;
     this.frameError = null;
@@ -460,7 +472,9 @@ export class AlgoPlayer extends LitElement {
       changed.has('visualization') ||
       changed.has('src') ||
       changed.has('algorithm') ||
-      changed.has('input');
+      changed.has('input') ||
+      changed.has('plugins') ||
+      changed.has('unknownCustomKinds');
     if (changed.has('frame')) this.#onFrame(reload);
     if (reload) void this.#load();
     const resolved = this.#resolvedTheme();
@@ -544,7 +558,15 @@ export class AlgoPlayer extends LitElement {
     }
     if (content.value === undefined) return;
 
-    const result = loadTrace(content.value);
+    const policy: UnknownCustomKindPolicy =
+      this.unknownCustomKinds === 'fallback' ? 'fallback' : 'error';
+    const result =
+      this.plugins === undefined && policy === 'error'
+        ? loadTrace(content.value)
+        : loadTrace(content.value, {
+            ...(this.plugins === undefined ? {} : { plugins: this.plugins }),
+            unknownCustomKinds: policy,
+          });
     if (!result.ok) {
       this.#fail(result.error);
       return;

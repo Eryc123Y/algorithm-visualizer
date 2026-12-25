@@ -13,6 +13,8 @@ export type ProtocolErrorCode =
   | 'UNSUPPORTED_VERSION'
   /** An action's `target` names no declared structure. */
   | 'UNKNOWN_TARGET'
+  /** A structure declares an unregistered third-party kind (ADR 0050). */
+  | 'UNKNOWN_KIND'
   /** An action's `type` is not defined for its target's kind. */
   | 'UNKNOWN_ACTION'
   /** An action's fields are missing or invalid. */

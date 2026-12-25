@@ -12,6 +12,7 @@
  * (ADR 0047). 1.3 adds cross-structure links (ADR 0049).
  */
 import type { ProtocolError } from './errors.ts';
+import type { ExtendedVisualization } from './extensions.ts';
 import { usesBPlusSeparators, usesLeafLinks } from './kinds/btree.ts';
 import { usesSkipLists } from './kinds/skip-list.ts';
 import { usesCrossStructureLinks } from './links.ts';
@@ -192,7 +193,8 @@ export function checkVersion(
 }
 
 /** A document without its version: what features are found in. */
-type Content = Omit<VisualizationInput, 'version'>;
+type Content =
+  Omit<VisualizationInput, 'version'> | Omit<ExtendedVisualization, 'version'>;
 
 /** Something added to the protocol after its first version. */
 export interface ProtocolFeature<V extends string = ProtocolVersion> {

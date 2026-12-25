@@ -22,7 +22,14 @@ import {
 } from '@algomotion/spec';
 
 import type { EngineError, ReduceError } from './errors.ts';
-import type { KindedState, VisualizationState } from './kinds/index.ts';
+import {
+  isCustomState,
+  type CustomKindState,
+  type ExtendedVisualizationState,
+  type KindedState,
+} from './kinds/index.ts';
+import { fallbackKindRuntime } from './layout/fallback.ts';
+import type { PluginRegistry } from './plugins.ts';
 
 /** One live directed cross-structure link in a frame. */
 export interface ActiveLink {
@@ -45,6 +52,42 @@ export interface LinkStepFailure {
   readonly error: ReduceError;
 }
 
+/** Validates a cross-structure link endpoint against a custom or fallback structure state. */
+function validateCustomEndpointInState(
+  endpoint: LinkEndpoint,
+  entry: CustomKindState,
+  path: readonly PropertyKey[],
+  plugins?: PluginRegistry,
+): ReduceError | undefined {
+  if ('id' in endpoint && endpoint.level !== undefined) {
+    return {
+      code: 'INVALID_OPERATION',
+      path: [...path, 'level'],
+      message: `level is only valid for skipList endpoints, not ${entry.kind} "${endpoint.structure}"`,
+    };
+  }
+  if (entry.fallback === true) {
+    return fallbackKindRuntime.validateLinkEndpoint?.(
+      endpoint,
+      entry.state as Parameters<
+        NonNullable<typeof fallbackKindRuntime.validateLinkEndpoint>
+      >[1],
+      path,
+    );
+  }
+  const plugin = plugins?.get(entry.kind);
+  if (plugin?.runtime.validateLinkEndpoint !== undefined)
+    return plugin.runtime.validateLinkEndpoint(endpoint, entry.state, path);
+  if ('id' in endpoint) return undefined;
+  const field =
+    'index' in endpoint ? 'index' : 'cell' in endpoint ? 'cell' : 'bucket';
+  return {
+    code: 'INVALID_OPERATION',
+    path: [...path, field],
+    message: `${entry.kind} "${endpoint.structure}" cannot be addressed by ${field}`,
+  };
+}
+
 /**
  * Checks whether `endpoint` resolves to an existing element, node, key, point,
  * cell, or bucket in `state`. Returns a `ReduceError` on failure, or undefined
@@ -52,8 +95,9 @@ export interface LinkStepFailure {
  */
 export function validateEndpointInState(
   endpoint: LinkEndpoint,
-  state: VisualizationState,
+  state: ExtendedVisualizationState,
   path: readonly PropertyKey[],
+  plugins?: PluginRegistry,
 ): ReduceError | undefined {
   const entry = Object.hasOwn(state, endpoint.structure)
     ? state[endpoint.structure]
@@ -65,6 +109,9 @@ export function validateEndpointInState(
       message: `No structure named "${endpoint.structure}"`,
     };
   }
+
+  if (isCustomState(entry))
+    return validateCustomEndpointInState(endpoint, entry, path, plugins);
 
   if ('index' in endpoint) {
     if (
@@ -259,8 +306,10 @@ function validateIdEndpointInState(
 /** True when `endpoint` resolves to a live item in `state`. */
 export const endpointExists = (
   endpoint: LinkEndpoint,
-  state: VisualizationState,
-): boolean => validateEndpointInState(endpoint, state, []) === undefined;
+  state: ExtendedVisualizationState,
+  plugins?: PluginRegistry,
+): boolean =>
+  validateEndpointInState(endpoint, state, [], plugins) === undefined;
 
 /**
  * Builds the frame-0 link layer from top-level `vis.links`, checking that
@@ -268,7 +317,8 @@ export const endpointExists = (
  */
 export function initLinks(
   decls: readonly LinkDecl[] | undefined,
-  state: VisualizationState,
+  state: ExtendedVisualizationState,
+  plugins?: PluginRegistry,
 ): Result<LinkLayerState, EngineError> {
   if (decls === undefined || decls.length === 0)
     return ok({ links: [], highlight: [] });
@@ -296,11 +346,12 @@ export function initLinks(
         message: `Cross-structure link "${decl.id}" cannot connect "${decl.from.structure}" to itself`,
       });
     }
-    const fromErr = validateEndpointInState(decl.from, state, [
-      'links',
-      k,
-      'from',
-    ]);
+    const fromErr = validateEndpointInState(
+      decl.from,
+      state,
+      ['links', k, 'from'],
+      plugins,
+    );
     if (fromErr !== undefined) {
       return err({
         code: fromErr.code,
@@ -309,7 +360,12 @@ export function initLinks(
         ...(fromErr.hint === undefined ? {} : { hint: fromErr.hint }),
       });
     }
-    const toErr = validateEndpointInState(decl.to, state, ['links', k, 'to']);
+    const toErr = validateEndpointInState(
+      decl.to,
+      state,
+      ['links', k, 'to'],
+      plugins,
+    );
     if (toErr !== undefined) {
       return err({
         code: toErr.code,
@@ -338,7 +394,8 @@ export function beginLinkStep(layer: LinkLayerState): LinkLayerState {
 function applyLinkCreate(
   links: ActiveLink[],
   action: Extract<LinkAction, { readonly type: 'link' }>,
-  state: VisualizationState,
+  state: ExtendedVisualizationState,
+  plugins?: PluginRegistry,
 ): ReduceError | undefined {
   if (links.some((l) => l.id === action.id)) {
     return {
@@ -360,9 +417,14 @@ function applyLinkCreate(
       message: `Cross-structure link "${action.id}" cannot connect "${action.from.structure}" to itself`,
     };
   }
-  const fromErr = validateEndpointInState(action.from, state, ['from']);
+  const fromErr = validateEndpointInState(
+    action.from,
+    state,
+    ['from'],
+    plugins,
+  );
   if (fromErr !== undefined) return fromErr;
-  const toErr = validateEndpointInState(action.to, state, ['to']);
+  const toErr = validateEndpointInState(action.to, state, ['to'], plugins);
   if (toErr !== undefined) return toErr;
   links.push({
     id: action.id,
@@ -377,7 +439,8 @@ function applyLinkCreate(
 function applyLinkRelink(
   links: ActiveLink[],
   action: Extract<LinkAction, { readonly type: 'relink' }>,
-  state: VisualizationState,
+  state: ExtendedVisualizationState,
+  plugins?: PluginRegistry,
 ): ReduceError | undefined {
   const at = links.findIndex((l) => l.id === action.id);
   if (at < 0) {
@@ -408,12 +471,14 @@ function applyLinkRelink(
     nextFrom,
     state,
     action.from !== undefined ? ['from'] : ['id'],
+    plugins,
   );
   if (fromErr !== undefined) return fromErr;
   const toErr = validateEndpointInState(
     nextTo,
     state,
     action.to !== undefined ? ['to'] : ['id'],
+    plugins,
   );
   if (toErr !== undefined) return toErr;
   links[at] = {
@@ -429,7 +494,8 @@ function applyLinkRelink(
 function applyLinkHighlight(
   links: readonly ActiveLink[],
   action: Extract<LinkAction, { readonly type: 'highlight' }>,
-  state: VisualizationState,
+  state: ExtendedVisualizationState,
+  plugins?: PluginRegistry,
 ): Result<string[], ReduceError> {
   const seen = new Set<string>();
   const nextHighlight: string[] = [];
@@ -443,8 +509,8 @@ function applyLinkHighlight(
       });
     }
     if (
-      !endpointExists(found.from, state) ||
-      !endpointExists(found.to, state)
+      !endpointExists(found.from, state, plugins) ||
+      !endpointExists(found.to, state, plugins)
     ) {
       return err({
         code: 'NOT_FOUND',
@@ -469,7 +535,8 @@ function applyLinkHighlight(
 export function applyLinkStep(
   layer: LinkLayerState,
   actions: readonly LinkAction[] | undefined,
-  state: VisualizationState,
+  state: ExtendedVisualizationState,
+  plugins?: PluginRegistry,
 ): Result<LinkLayerState, LinkStepFailure> {
   let links: ActiveLink[] = [...layer.links];
   let highlight: string[] = [...layer.highlight];
@@ -477,7 +544,7 @@ export function applyLinkStep(
   for (const [index, action] of (actions ?? []).entries()) {
     switch (action.type) {
       case 'link': {
-        const error = applyLinkCreate(links, action, state);
+        const error = applyLinkCreate(links, action, state, plugins);
         if (error !== undefined) return err({ action: index, error });
         break;
       }
@@ -498,12 +565,12 @@ export function applyLinkStep(
         break;
       }
       case 'relink': {
-        const error = applyLinkRelink(links, action, state);
+        const error = applyLinkRelink(links, action, state, plugins);
         if (error !== undefined) return err({ action: index, error });
         break;
       }
       case 'highlight': {
-        const result = applyLinkHighlight(links, action, state);
+        const result = applyLinkHighlight(links, action, state, plugins);
         if (!result.ok) return err({ action: index, error: result.error });
         highlight = result.value;
         break;
@@ -518,7 +585,9 @@ export function applyLinkStep(
   // Prune any link whose endpoint no longer resolves after this step's
   // structure actions (e.g., node removed without an explicit unlink).
   links = links.filter(
-    (l) => endpointExists(l.from, state) && endpointExists(l.to, state),
+    (l) =>
+      endpointExists(l.from, state, plugins) &&
+      endpointExists(l.to, state, plugins),
   );
   const alive = new Set(links.map((l) => l.id));
   highlight = highlight.filter((id) => alive.has(id));

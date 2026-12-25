@@ -286,3 +286,15 @@ export const Envelope = document(
   LinkDeclInput,
   z.looseObject({ type: z.string().min(1) }),
 );
+
+/**
+ * First-pass envelope that defers per-structure `kind` validation to the
+ * parser so built-in kinds, registered third-party kinds, and fallback
+ * custom kinds (ADR 0050) can each produce precise diagnostics.
+ */
+export const ExtendedEnvelope = document(
+  z.looseObject({ kind: z.string().min(1) }),
+  z.looseObject({ target: StructureName, type: z.string().min(1) }),
+  LinkDeclInput,
+  z.looseObject({ type: z.string().min(1) }),
+);

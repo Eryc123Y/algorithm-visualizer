@@ -16,10 +16,14 @@ import {
   type ProtocolError,
   type ProtocolErrorCode,
 } from './errors.ts';
+import {
+  isBuiltInKindName,
+  type CustomLinkLocator,
+  type SpecExtensionRegistry,
+} from './extensions.ts';
 import type { StructureKindName } from './kinds/index.ts';
 import { MAX_SKIP_LIST_LEVEL } from './kinds/skip-list.ts';
 import { Cell } from './kinds/table.ts';
-import type { VisualizationInput } from './visualization.ts';
 
 const SkipLevel = z
   .int()
@@ -198,15 +202,28 @@ export function allowedLocatorsForKind(kind: StructureKindName): string {
   return '`id`';
 }
 
+/** Human-readable locator hint for a custom structure kind's allowed locators. */
+function allowedLocatorsForCustom(
+  locators: readonly CustomLinkLocator[],
+): string {
+  if (locators.length === 0) return 'no cross-structure links';
+  return locators
+    .map((loc) => (loc === 'cell' ? '`cell` ([row, column])' : `\`${loc}\``))
+    .join(' or ');
+}
+
 /**
  * Validates statically that a link endpoint targets a declared structure and
- * uses a locator field compatible with that structure's kind.
+ * uses a locator field compatible with that structure's kind. Supports both
+ * built-in kinds and third-party custom kinds (ADR 0049, 0050).
  */
 export function validateLinkEndpoint(
   endpoint: LinkEndpoint,
-  structures: Readonly<Record<string, { readonly kind: StructureKindName }>>,
+  structures: Readonly<Record<string, { readonly kind: string }>>,
   path: readonly PropertyKey[],
   mismatchCode: ProtocolErrorCode,
+  extensions?: SpecExtensionRegistry,
+  fallbackStructures?: ReadonlySet<string>,
 ): ProtocolError | undefined {
   const decl = Object.hasOwn(structures, endpoint.structure)
     ? structures[endpoint.structure]
@@ -220,6 +237,42 @@ export function validateLinkEndpoint(
     };
   }
   const kind = decl.kind;
+
+  if (!isBuiltInKindName(kind)) {
+    if ('id' in endpoint && endpoint.level !== undefined) {
+      return {
+        code: mismatchCode,
+        path: formatPath([...path, 'level']),
+        message: `\`level\` is only valid for skipList endpoints, not ${kind} "${endpoint.structure}"`,
+        hint: 'Remove `level`, or target a skipList structure.',
+      };
+    }
+    if (fallbackStructures?.has(endpoint.structure)) return undefined;
+    const spec = extensions?.get(kind);
+    const locators: readonly CustomLinkLocator[] = spec?.linkLocators ?? ['id'];
+    const used: CustomLinkLocator =
+      'index' in endpoint
+        ? 'index'
+        : 'cell' in endpoint
+          ? 'cell'
+          : 'bucket' in endpoint
+            ? 'bucket'
+            : 'id';
+    if (!locators.includes(used)) {
+      const hint =
+        locators.length === 0
+          ? `${kind} "${endpoint.structure}" does not support cross-structure links.`
+          : `Address ${kind} "${endpoint.structure}" with ${allowedLocatorsForCustom(locators)}.`;
+      return {
+        code: mismatchCode,
+        path: formatPath([...path, used]),
+        message: `${kind} "${endpoint.structure}" cannot be addressed by ${used}`,
+        hint,
+      };
+    }
+    return undefined;
+  }
+
   const allowed = allowedLocatorsForKind(kind);
 
   if ('index' in endpoint) {
@@ -279,9 +332,10 @@ export function validateLinkEndpoint(
  * Protocol 1.3 feature predicate (ADR 0049): true whenever top-level `links`
  * or any step's `links` field is present on the document.
  */
-export function usesCrossStructureLinks(
-  document: Omit<VisualizationInput, 'version'>,
-): boolean {
+export function usesCrossStructureLinks(document: {
+  readonly links?: unknown;
+  readonly steps: readonly { readonly links?: unknown }[];
+}): boolean {
   return (
     document.links !== undefined ||
     document.steps.some((step) => step.links !== undefined)

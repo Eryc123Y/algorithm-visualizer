@@ -5,17 +5,33 @@
  * whole trace (ADR 0008) so that sizes and positions do not jump between
  * frames, with text measured in the fonts of the layout options (ADR 0024).
  */
-import type {
-  StructureDecl,
-  StructureKindName,
-  Visualization,
+import {
+  isBuiltInKindName,
+  type AnyStructureDecl,
+  type CustomKindName,
+  type CustomStructureDecl,
+  type ExtendedVisualization,
+  type StructureDecl,
+  type StructureKindName,
+  type Visualization,
 } from '@algomotion/spec';
 
 import type { Block } from '../kind.ts';
-import type { KindedState, VisualizationState } from '../kinds/index.ts';
+import {
+  isCustomState,
+  type AnyKindedState,
+  type ExtendedVisualizationState,
+  type VisualizationState,
+} from '../kinds/index.ts';
 import { initLinks, type LinkLayerState } from '../links.ts';
+import { sandboxBlock, type PluginRegistry } from '../plugins.ts';
 import { runtimes, type CoreTypeMap } from '../registry.ts';
-import type { Trace } from '../trace.ts';
+import type { ExtendedTrace } from '../trace.ts';
+import {
+  fallbackKindRuntime,
+  type FallbackMetrics,
+  type FallbackState,
+} from './fallback.ts';
 import {
   layoutCrossLinks,
   linkMargins,
@@ -43,6 +59,7 @@ export * from './table.ts';
 export * from './array-heap.ts';
 export * from './common.ts';
 export * from './edge-label.ts';
+export * from './fallback.ts';
 export * from './linked-list.ts';
 export * from './links.ts';
 export * from './priority-queue.ts';
@@ -57,13 +74,30 @@ export * from './words.ts';
 export * from './placement.ts';
 export * from './scene.ts';
 
-/** Metrics of one structure, tagged with its kind. */
+/** Metrics of one built-in structure, tagged with its kind. */
 export type KindedMetrics<K extends StructureKindName = StructureKindName> = {
   [P in K]: { readonly kind: P; readonly metrics: CoreTypeMap[P]['metrics'] };
 }[K];
 
-/** Metrics of every structure in a visualization, keyed by name. */
+/** Metrics of one third-party structure (plugin or fallback). */
+export interface CustomKindMetrics {
+  readonly kind: CustomKindName;
+  readonly metrics: unknown;
+  readonly fallback?: true;
+}
+
+/** Any structure metrics: built-in or third-party. */
+export type AnyKindedMetrics = KindedMetrics | CustomKindMetrics;
+
+function isCustomMetrics(m: AnyKindedMetrics): m is CustomKindMetrics {
+  return !isBuiltInKindName(m.kind);
+}
+
+/** Metrics of every built-in structure in a visualization, keyed by name. */
 export type SceneMetrics = Readonly<Record<string, KindedMetrics>>;
+
+/** Metrics of every structure in an extended visualization, keyed by name. */
+export type ExtendedSceneMetrics = Readonly<Record<string, AnyKindedMetrics>>;
 
 // Generic dispatch helpers; see kinds/index.ts for the pattern.
 
@@ -92,59 +126,179 @@ function layoutOf<K extends StructureKindName>(
 }
 
 function measureStructure(
-  entry: KindedState,
-  decl: StructureDecl,
+  entry: AnyKindedState,
+  decl: AnyStructureDecl,
   fonts: LayoutFonts,
-): KindedMetrics {
+  plugins?: PluginRegistry,
+): AnyKindedMetrics {
+  if (!isCustomState(entry)) {
+    return {
+      kind: entry.kind,
+      metrics: measureOf(entry.kind, entry.state, decl as StructureDecl, fonts),
+    } as KindedMetrics;
+  }
+  if (entry.fallback === true) {
+    return {
+      kind: entry.kind,
+      metrics: fallbackKindRuntime.measure(
+        entry.state as FallbackState,
+        decl as CustomStructureDecl,
+        fonts,
+      ),
+      fallback: true,
+    };
+  }
+  const plugin = plugins?.get(entry.kind);
+  if (plugin === undefined)
+    throw new Error(`Custom structure kind "${entry.kind}" is not registered`);
   return {
     kind: entry.kind,
-    metrics: measureOf(entry.kind, entry.state, decl, fonts),
-  } as KindedMetrics;
+    metrics: plugin.runtime.measure(entry.state, decl, fonts),
+  };
 }
 
-function mergeStructure(a: KindedMetrics, b: KindedMetrics): KindedMetrics {
+function mergeStructure(
+  a: AnyKindedMetrics,
+  b: AnyKindedMetrics,
+  plugins?: PluginRegistry,
+): AnyKindedMetrics {
+  if (!isCustomMetrics(a) && !isCustomMetrics(b)) {
+    return {
+      kind: a.kind,
+      metrics: mergeOf(a.kind, a.metrics, b.metrics),
+    } as KindedMetrics;
+  }
+  if (!isCustomMetrics(a)) {
+    throw new Error(
+      `Cannot merge metrics for built-in kind "${a.kind}" with custom kind "${b.kind}"`,
+    );
+  }
+  if (a.fallback === true) {
+    return {
+      kind: a.kind,
+      metrics: fallbackKindRuntime.mergeMetrics(
+        a.metrics as FallbackMetrics,
+        b.metrics as FallbackMetrics,
+      ),
+      fallback: true,
+    };
+  }
+  const plugin = plugins?.get(a.kind);
+  if (plugin === undefined)
+    throw new Error(`Custom structure kind "${a.kind}" is not registered`);
   return {
     kind: a.kind,
-    metrics: mergeOf(a.kind, a.metrics, b.metrics),
-  } as KindedMetrics;
+    metrics: plugin.runtime.mergeMetrics(a.metrics, b.metrics),
+  };
 }
 
 /** Metrics of one state, with text measured in `fonts`. */
 export function measureState(
   vis: Visualization,
   state: VisualizationState,
+  fonts?: LayoutFonts,
+): SceneMetrics;
+export function measureState(
+  vis: ExtendedVisualization,
+  state: ExtendedVisualizationState,
+  fonts?: LayoutFonts,
+  plugins?: PluginRegistry,
+): ExtendedSceneMetrics;
+export function measureState(
+  vis: ExtendedVisualization,
+  state: ExtendedVisualizationState,
   fonts: LayoutFonts = defaultFonts,
-): SceneMetrics {
-  const out: Record<string, KindedMetrics> = {};
+  plugins?: PluginRegistry,
+): ExtendedSceneMetrics {
+  const out: Record<string, AnyKindedMetrics> = {};
   for (const [name, entry] of Object.entries(state)) {
     const decl = vis.structures[name];
-    if (decl !== undefined) out[name] = measureStructure(entry, decl, fonts);
+    if (decl !== undefined)
+      out[name] = measureStructure(entry, decl, fonts, plugins);
   }
   return out;
 }
 
-export function mergeMetrics(a: SceneMetrics, b: SceneMetrics): SceneMetrics {
-  const out: Record<string, KindedMetrics> = { ...a };
+export function mergeMetrics(a: SceneMetrics, b: SceneMetrics): SceneMetrics;
+export function mergeMetrics(
+  a: ExtendedSceneMetrics,
+  b: ExtendedSceneMetrics,
+  plugins?: PluginRegistry,
+): ExtendedSceneMetrics;
+export function mergeMetrics(
+  a: ExtendedSceneMetrics,
+  b: ExtendedSceneMetrics,
+  plugins?: PluginRegistry,
+): ExtendedSceneMetrics {
+  const out: Record<string, AnyKindedMetrics> = { ...a };
   for (const [name, m] of Object.entries(b)) {
     const prev = out[name];
-    out[name] = prev === undefined ? m : mergeStructure(prev, m);
+    out[name] = prev === undefined ? m : mergeStructure(prev, m, plugins);
   }
   return out;
 }
 
 /** Measures every frame of a trace, with text measured in `fonts`. */
 export function measureTrace(
-  trace: Trace,
+  trace: ExtendedTrace,
   fonts: LayoutFonts = defaultFonts,
-): SceneMetrics {
+): ExtendedSceneMetrics {
   const vis = trace.visualization;
-  let metrics = measureState(vis, trace.frame(0).state, fonts);
+  let metrics = measureState(vis, trace.frame(0).state, fonts, trace.plugins);
   for (let i = 1; i <= trace.length; i++)
     metrics = mergeMetrics(
       metrics,
-      measureState(vis, trace.frame(i).state, fonts),
+      measureState(vis, trace.frame(i).state, fonts, trace.plugins),
+      trace.plugins,
     );
   return metrics;
+}
+
+/** Lays out one structure entry (built-in, registered plugin, or fallback). */
+function layoutEntry(
+  name: string,
+  title: string,
+  decl: AnyStructureDecl,
+  entry: AnyKindedState,
+  m: AnyKindedMetrics,
+  origin: { readonly x: number; readonly y: number },
+  region: FigureColumn['region'],
+  closed: boolean,
+  options: LayoutOptions,
+  plugins?: PluginRegistry,
+): Block {
+  const baseInput = {
+    name,
+    title,
+    decl,
+    state: entry.state,
+    metrics: m.metrics,
+    origin,
+    region,
+    ...(closed ? { pointersShown: false } : {}),
+    options,
+  };
+  if (!isCustomState(entry)) {
+    return layoutOf(
+      entry.kind,
+      baseInput as Parameters<
+        (typeof runtimes)[typeof entry.kind]['layout']
+      >[0],
+    );
+  }
+  if (entry.fallback === true) {
+    return sandboxBlock(
+      name,
+      fallbackKindRuntime.layout(
+        baseInput as Parameters<typeof fallbackKindRuntime.layout>[0],
+      ),
+      entry.kind,
+    );
+  }
+  const plugin = plugins?.get(entry.kind);
+  if (plugin === undefined)
+    throw new Error(`Custom structure kind "${entry.kind}" is not registered`);
+  return sandboxBlock(name, plugin.runtime.layout(baseInput), entry.kind);
 }
 
 /** A column's items, placed blocks, and size. */
@@ -160,15 +314,16 @@ interface ColumnLayout {
  * skipping any the state lacks.
  */
 function layoutColumn(
-  vis: Visualization,
-  state: VisualizationState,
-  measured: SceneMetrics,
+  vis: ExtendedVisualization,
+  state: ExtendedVisualizationState,
+  measured: ExtendedSceneMetrics,
   column: FigureColumn,
   columnIndex: number,
   origin: { readonly x: number; readonly y: number },
   structureGap: number,
   o: LayoutOptions,
   closed: ReadonlySet<string>,
+  plugins?: PluginRegistry,
 ): ColumnLayout {
   const items: SceneItem[] = [];
   const blocks: PlacedBlock[] = [];
@@ -183,23 +338,24 @@ function layoutColumn(
     const decl = vis.structures[name]!;
     const entry = state[name];
     const m =
-      measured[name] ?? (entry && measureStructure(entry, decl, o.fonts));
+      measured[name] ??
+      (entry && measureStructure(entry, decl, o.fonts, plugins));
     if (entry === undefined || m === undefined) continue;
     if (row > 0) y += structureGap;
 
     const blockTop = y;
-    const block = layoutOf(entry.kind, {
+    const block = layoutEntry(
       name,
-      title: decl.label ?? name,
+      decl.label ?? name,
       decl,
-      state: entry.state,
-      metrics: m.metrics,
-      origin: { x: origin.x, y: blockTop },
-      region: column.region,
-      ...(closed.has(name) ? { pointersShown: false } : {}),
-      options:
-        lone && decl.label === undefined ? { ...o, showTitles: false } : o,
-    } as Parameters<(typeof runtimes)[typeof entry.kind]['layout']>[0]);
+      entry,
+      m,
+      { x: origin.x, y: blockTop },
+      column.region,
+      closed.has(name),
+      lone && decl.label === undefined ? { ...o, showTitles: false } : o,
+      plugins,
+    );
     // A loop, not push(...items): spreading a large array overflows the stack.
     for (const item of block.items) items.push(item);
     blocks.push({
@@ -231,22 +387,23 @@ function layoutColumn(
  * the canvas size stays constant across every frame of a trace.
  */
 export function layoutState(
-  vis: Visualization,
-  state: VisualizationState,
-  metrics?: SceneMetrics,
+  vis: ExtendedVisualization,
+  state: ExtendedVisualizationState,
+  metrics?: ExtendedSceneMetrics,
   options: LayoutOptions = defaultLayoutOptions,
   closedBands: ReadonlySet<string> = new Set(),
   links?: LinkLayerState,
   linkMetrics?: LinkMetrics,
+  plugins?: PluginRegistry,
 ): Scene {
   const o = options;
-  const measured = metrics ?? measureState(vis, state, o.fonts);
+  const measured = metrics ?? measureState(vis, state, o.fonts, plugins);
   const activeLinks =
     links !== undefined
       ? links
       : vis.links !== undefined && vis.links.length > 0
         ? (() => {
-            const initialized = initLinks(vis.links, state);
+            const initialized = initLinks(vis.links, state, plugins);
             return initialized.ok ? initialized.value : undefined;
           })()
         : undefined;
@@ -277,6 +434,7 @@ export function layoutState(
       margins.structureGap,
       o,
       closedBands,
+      plugins,
     );
     for (const item of laid.items) items.push(item);
     for (const block of laid.blocks) blocks.set(block.name, block);
@@ -306,6 +464,7 @@ export function layoutState(
       sceneHeight,
       margins.tracks,
       o,
+      plugins,
     );
     for (const item of routed) items.push(item);
   }
@@ -322,7 +481,7 @@ export function layoutState(
  * For each structure with a pointer band, the first and last frame in
  * which it has a pointer (ADR 0031).
  */
-function pointerSpans(trace: Trace): Map<string, [number, number]> {
+function pointerSpans(trace: ExtendedTrace): Map<string, [number, number]> {
   const spans = new Map<string, [number, number]>();
   for (let i = 0; i <= trace.length; i++)
     for (const [name, entry] of Object.entries(trace.frame(i).state)) {
@@ -342,12 +501,12 @@ function pointerSpans(trace: Trace): Map<string, [number, number]> {
 
 /** Lays out the frames of a trace with metrics shared by all of them. */
 export interface TraceLayout {
-  readonly metrics: SceneMetrics;
+  readonly metrics: ExtendedSceneMetrics;
   sceneAt(index: number): Scene;
 }
 
 export function layoutTrace(
-  trace: Trace,
+  trace: ExtendedTrace,
   options: Partial<LayoutOptions> = {},
 ): TraceLayout {
   // `fonts: undefined` (e.g. from a theme without metrics) keeps the default.
@@ -380,6 +539,7 @@ export function layoutTrace(
         closedAt(index),
         frame.links,
         linksMetrics,
+        trace.plugins,
       );
     },
   };

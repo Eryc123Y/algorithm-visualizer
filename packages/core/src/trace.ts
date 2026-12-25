@@ -6,11 +6,15 @@
 import {
   err,
   formatPath,
+  isBuiltInKindName,
   ok,
   parseVisualization,
   type Diagnostic,
+  type ExtendedStep,
+  type ExtendedVisualization,
   type Result,
   type Step,
+  type UnknownCustomKindPolicy,
   type Visualization,
 } from '@algomotion/spec';
 
@@ -19,7 +23,8 @@ import {
   applyAction,
   beginStructureStep,
   initStructure,
-  type KindedState,
+  type AnyKindedState,
+  type ExtendedVisualizationState,
   type VisualizationState,
 } from './kinds/index.ts';
 import {
@@ -28,32 +33,60 @@ import {
   initLinks,
   type LinkLayerState,
 } from './links.ts';
+import {
+  resolvePluginRegistry,
+  type AnyStructureKindPlugin,
+  type PluginRegistry,
+} from './plugins.ts';
 
 /** What a player shows at one point of the timeline. */
-export interface Frame {
+export interface Frame<
+  S extends ExtendedVisualizationState = VisualizationState,
+  T extends ExtendedStep = Step,
+> {
   /** 0 is the initial state; frame `n` is the state after step `n`. */
   readonly index: number;
-  readonly state: VisualizationState;
+  readonly state: S;
   /**
    * Active cross-structure links at this frame (protocol 1.3, ADR 0049).
    * Absent when the document declares and modifies no cross-structure links.
    */
   readonly links?: LinkLayerState;
   /** The step that produced this frame, or undefined for frame 0. */
-  readonly step: Step | undefined;
+  readonly step: T | undefined;
 }
 
-export interface Trace {
-  readonly visualization: Visualization;
+export interface Trace<
+  V extends ExtendedVisualization = Visualization,
+  S extends ExtendedVisualizationState = VisualizationState,
+> {
+  readonly visualization: V;
   /** Number of steps. Frames are numbered 0 to `length` inclusive. */
   readonly length: number;
+  /** Third-party plugin registry bound to this trace, when present (ADR 0050). */
+  readonly plugins?: PluginRegistry;
+  /** Fallback policy used for unregistered custom kinds (ADR 0050). */
+  readonly unknownCustomKinds?: UnknownCustomKindPolicy;
   /** @throws RangeError if `index` is not an integer in `[0, length]`. */
-  frame(index: number): Frame;
+  frame(index: number): Frame<S, V['steps'][number]>;
 }
 
-export interface CompileOptions {
+/** A trace whose structures may include third-party custom kinds (ADR 0050). */
+export type ExtendedTrace = Trace<
+  ExtendedVisualization,
+  ExtendedVisualizationState
+>;
+
+export interface BaseCompileOptions {
   /** Cache the state every this many steps. Default 32. */
   readonly checkpointInterval?: number;
+}
+
+export interface CompileOptions extends BaseCompileOptions {
+  /** Registered third-party structure kind plugins (ADR 0050). */
+  readonly plugins?: PluginRegistry | readonly AnyStructureKindPlugin[];
+  /** Policy for unregistered namespaced custom kinds. Default `'error'`. */
+  readonly unknownCustomKinds?: UnknownCustomKindPolicy;
 }
 
 type StepFailure = {
@@ -63,22 +96,23 @@ type StepFailure = {
 };
 
 interface Snapshot {
-  readonly state: VisualizationState;
+  readonly state: ExtendedVisualizationState;
   readonly links?: LinkLayerState;
 }
 
 function applyStep(
   snapshot: Snapshot,
-  step: Step,
+  step: ExtendedStep,
   hasLinks: boolean,
+  plugins: PluginRegistry | undefined,
 ): Result<Snapshot, StepFailure> {
-  const next: Record<string, KindedState> = {};
+  const next: Record<string, AnyKindedState> = {};
   for (const [name, entry] of Object.entries(snapshot.state))
-    next[name] = beginStructureStep(entry);
+    next[name] = beginStructureStep(entry, plugins);
 
   for (const [index, action] of step.actions.entries()) {
     // The parser guarantees every target exists.
-    const result = applyAction(next[action.target]!, action);
+    const result = applyAction(next[action.target]!, action, plugins);
     if (!result.ok)
       return err({ kind: 'actions', action: index, error: result.error });
     next[action.target] = result.value;
@@ -89,7 +123,7 @@ function applyStep(
   const startLinks = beginLinkStep(
     snapshot.links ?? { links: [], highlight: [] },
   );
-  const linkResult = applyLinkStep(startLinks, step.links, next);
+  const linkResult = applyLinkStep(startLinks, step.links, next, plugins);
   if (!linkResult.ok)
     return err({
       kind: 'links',
@@ -99,11 +133,28 @@ function applyStep(
   return ok({ state: next, links: linkResult.value });
 }
 
-function initialState(vis: Visualization): VisualizationState {
-  const state: Record<string, KindedState> = {};
-  for (const [name, decl] of Object.entries(vis.structures))
-    state[name] = initStructure(decl);
-  return state;
+function initialState(
+  vis: ExtendedVisualization,
+  plugins: PluginRegistry | undefined,
+  unknownCustomKinds: UnknownCustomKindPolicy,
+): Result<ExtendedVisualizationState, EngineError> {
+  const state: Record<string, AnyKindedState> = {};
+  for (const [name, decl] of Object.entries(vis.structures)) {
+    if (
+      !isBuiltInKindName(decl.kind) &&
+      !plugins?.has(decl.kind) &&
+      unknownCustomKinds !== 'fallback'
+    ) {
+      return err({
+        code: 'INVALID_OPERATION',
+        path: formatPath(['structures', name, 'kind']),
+        message: `Custom structure kind "${decl.kind}" is not registered`,
+        hint: `Pass a plugin for "${decl.kind}" in options.plugins, or pass unknownCustomKinds: "fallback".`,
+      });
+    }
+    state[name] = initStructure(decl, plugins, unknownCustomKinds);
+  }
+  return ok(state);
 }
 
 /**
@@ -113,18 +164,31 @@ function initialState(vis: Visualization): VisualizationState {
  */
 export function compileTrace(
   vis: Visualization,
-  { checkpointInterval = 32 }: CompileOptions = {},
-): Result<Trace, readonly EngineError[]> {
+  options?: BaseCompileOptions,
+): Result<Trace, readonly EngineError[]>;
+export function compileTrace(
+  vis: ExtendedVisualization,
+  options?: CompileOptions,
+): Result<ExtendedTrace, readonly EngineError[]>;
+export function compileTrace(
+  vis: ExtendedVisualization,
+  options: CompileOptions = {},
+): Result<ExtendedTrace, readonly EngineError[]> {
+  const { checkpointInterval = 32, unknownCustomKinds = 'error' } = options;
   if (!Number.isInteger(checkpointInterval) || checkpointInterval < 1)
     throw new RangeError('checkpointInterval must be a positive integer');
 
+  const plugins = resolvePluginRegistry(options.plugins);
   const hasLinks =
     vis.links !== undefined ||
     vis.steps.some((step) => step.links !== undefined);
-  const startState = initialState(vis);
+  const startStateResult = initialState(vis, plugins, unknownCustomKinds);
+  if (!startStateResult.ok) return err([startStateResult.error]);
+  const startState = startStateResult.value;
+
   let snapshot: Snapshot;
   if (hasLinks) {
-    const initialized = initLinks(vis.links, startState);
+    const initialized = initLinks(vis.links, startState, plugins);
     if (!initialized.ok) return err([initialized.error]);
     snapshot = { state: startState, links: initialized.value };
   } else {
@@ -134,7 +198,7 @@ export function compileTrace(
   const checkpoints: Snapshot[] = [snapshot];
 
   for (const [s, step] of vis.steps.entries()) {
-    const result = applyStep(snapshot, step, hasLinks);
+    const result = applyStep(snapshot, step, hasLinks, plugins);
     if (!result.ok) {
       const { kind, action, error } = result.error;
       const path = ['steps', s, kind, action, ...(error.path ?? [])];
@@ -155,13 +219,15 @@ export function compileTrace(
   return ok({
     visualization: vis,
     length,
+    ...(plugins === undefined ? {} : { plugins }),
+    ...(unknownCustomKinds === 'error' ? {} : { unknownCustomKinds }),
     frame(index) {
       if (!Number.isInteger(index) || index < 0 || index > length)
         throw new RangeError(`Frame ${index} is outside [0, ${length}]`);
       const base = Math.floor(index / checkpointInterval);
       let current = checkpoints[base]!;
       for (let s = base * checkpointInterval; s < index; s++) {
-        const result = applyStep(current, vis.steps[s]!, hasLinks);
+        const result = applyStep(current, vis.steps[s]!, hasLinks, plugins);
         // Every step was validated by the replay above.
         if (!result.ok) throw new Error('Unreachable: replay failed');
         current = result.value;
@@ -182,8 +248,36 @@ export function compileTrace(
  */
 export function loadTrace(
   input: unknown,
+  options?: BaseCompileOptions,
+): Result<Trace, readonly Diagnostic[]>;
+export function loadTrace(
+  input: unknown,
+  options: CompileOptions,
+): Result<ExtendedTrace, readonly Diagnostic[]>;
+export function loadTrace(
+  input: unknown,
   options?: CompileOptions,
-): Result<Trace, readonly Diagnostic[]> {
-  const parsed = parseVisualization(input);
-  return parsed.ok ? compileTrace(parsed.value, options) : parsed;
+): Result<ExtendedTrace, readonly Diagnostic[]> {
+  const plugins = resolvePluginRegistry(options?.plugins);
+  const parseOpts =
+    plugins === undefined && options?.unknownCustomKinds === undefined
+      ? undefined
+      : {
+          ...(plugins === undefined ? {} : { extensions: plugins.spec }),
+          ...(options?.unknownCustomKinds === undefined
+            ? {}
+            : { unknownCustomKinds: options.unknownCustomKinds }),
+        };
+  const parsed = parseVisualization(input, parseOpts);
+  if (!parsed.ok) return parsed;
+  const compileOpts: CompileOptions = {
+    ...(options?.checkpointInterval === undefined
+      ? {}
+      : { checkpointInterval: options.checkpointInterval }),
+    ...(plugins === undefined ? {} : { plugins }),
+    ...(options?.unknownCustomKinds === undefined
+      ? {}
+      : { unknownCustomKinds: options.unknownCustomKinds }),
+  };
+  return compileTrace(parsed.value, compileOpts);
 }

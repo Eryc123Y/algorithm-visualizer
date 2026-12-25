@@ -8,7 +8,7 @@
  * only on the declarations and the layout, never on sizes, so it is the
  * same in every frame of a trace.
  */
-import type { StructureDecl } from '@algomotion/spec';
+import type { AnyStructureDecl } from '@algomotion/spec';
 
 import type { FigureLayout, Region } from './options.ts';
 
@@ -23,7 +23,7 @@ export interface FigureColumn {
  * and side structures.
  */
 export function arrangeStructures(
-  structures: Readonly<Record<string, StructureDecl>>,
+  structures: Readonly<Record<string, AnyStructureDecl>>,
   layout: FigureLayout,
 ): readonly FigureColumn[] {
   const names = Object.keys(structures);

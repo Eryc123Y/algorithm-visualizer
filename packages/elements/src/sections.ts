@@ -15,14 +15,10 @@ import {
 import {
   parseSelector,
   selectFrames,
+  type Selectable,
   type SelectorError,
 } from '@algomotion/core';
-import {
-  ok,
-  type Result,
-  type Section,
-  type Visualization,
-} from '@algomotion/spec';
+import { ok, type Result, type Section } from '@algomotion/spec';
 
 /** A frame number, or a selector such as `relax#2` (ADR 0020). */
 export type FrameSelector = number | string;
@@ -51,7 +47,7 @@ export const frameConverter = {
  * because the frame before that step still shows the step before it.
  */
 export function openingFrame(
-  doc: Visualization,
+  doc: Selectable,
   selector: FrameSelector,
 ): Result<number, SelectorError> {
   const range = selectFrames(doc, selector);

@@ -16,6 +16,8 @@ export interface LayoutWords {
   /** The front of a min- or max-priority queue. */
   readonly min: string;
   readonly max: string;
+  /** Caption when a third-party structure kind plugin is not loaded (ADR 0050). */
+  readonly pluginRequired: string;
 }
 
 export const LAYOUT_WORDS: Readonly<Record<Locale, LayoutWords>> = {
@@ -27,6 +29,7 @@ export const LAYOUT_WORDS: Readonly<Record<Locale, LayoutWords>> = {
     back: 'back',
     min: 'min',
     max: 'max',
+    pluginRequired: 'plugin not loaded',
   },
   zh: {
     empty: '（空）',
@@ -36,5 +39,6 @@ export const LAYOUT_WORDS: Readonly<Record<Locale, LayoutWords>> = {
     back: '队尾',
     min: '最小',
     max: '最大',
+    pluginRequired: '未加载插件',
   },
 };

@@ -2,6 +2,7 @@ export * from './errors.ts';
 export * from './kind.ts';
 export * from './kinds/index.ts';
 export * from './links.ts';
+export * from './plugins.ts';
 export * from './trace.ts';
 export * from './selector.ts';
 export * from './layout/index.ts';

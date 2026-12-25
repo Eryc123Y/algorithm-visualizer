@@ -1,5 +1,6 @@
 export * from './common.ts';
 export * from './errors.ts';
+export * from './extensions.ts';
 export * from './json-schema.ts';
 export * from './kinds/index.ts';
 export * from './links.ts';
