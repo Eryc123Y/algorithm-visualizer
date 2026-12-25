@@ -139,4 +139,109 @@ describe('<algo-player> third-party structure kinds (ADR 0050)', () => {
       'add (1)',
     );
   });
+
+  it('normalizes plugins=null and reports malformed plugins or PluginSafetyError via algo-error (R1-P1-6)', async () => {
+    const el = document.createElement('algo-player');
+    document.body.append(el);
+
+    // Setting plugins = null must not crash; falls back to strict UNKNOWN_KIND.
+    const nullRes = settled(el);
+    el.plugins = null as never;
+    el.visualization = doc;
+    expect(await nullRes).toBe('error');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.errors')?.textContent).toContain(
+      'UNKNOWN_KIND',
+    );
+
+    // Malformed plugins object fires algo-error with PLUGIN_ERROR instead of throwing.
+    const badRes = settled(el);
+    el.plugins = {} as never;
+    expect(await badRes).toBe('error');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.errors')?.textContent).toContain(
+      'PLUGIN_ERROR',
+    );
+
+    // Plugin violating sandboxBlock fires algo-error with KEY_PREFIX_VIOLATION.
+    const unsafePlugin = {
+      ...counterPlugin,
+      runtime: {
+        ...counterPlugin.runtime,
+        layout: () => ({
+          width: 100,
+          height: 60,
+          items: [
+            {
+              type: 'box' as const,
+              key: '$links/spoof',
+              x: 0,
+              y: 0,
+              width: 52,
+              height: 52,
+              role: 'default' as const,
+              text: 'bad',
+              fontSize: 16,
+            },
+          ],
+        }),
+      },
+    };
+    const safeRes = settled(el);
+    el.plugins = [unsafePlugin];
+    expect(await safeRes).toBe('error');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.errors')?.textContent).toContain(
+      'KEY_PREFIX_VIOLATION',
+    );
+    expect(el.length).toBe(0);
+
+    // Mid-playback sandbox violation (frame 0 valid, frame 1 invalid) stops playback and fires algo-error.
+    const lateUnsafePlugin = {
+      ...counterPlugin,
+      runtime: {
+        ...counterPlugin.runtime,
+        layout: (input: Parameters<typeof counterPlugin.runtime.layout>[0]) => {
+          if (input.state.data > 10) {
+            return {
+              width: 100,
+              height: 60,
+              items: [
+                {
+                  type: 'box' as const,
+                  key: 'other/spoof',
+                  x: 0,
+                  y: 0,
+                  width: 52,
+                  height: 52,
+                  role: 'default' as const,
+                  text: 'bad',
+                  fontSize: 16,
+                },
+              ],
+            };
+          }
+          return counterPlugin.runtime.layout(input);
+        },
+      },
+    };
+    const loadLate = settled(el);
+    el.plugins = [lateUnsafePlugin];
+    expect(await loadLate).toBe('load');
+    await el.updateComplete;
+    const lateErr = new Promise<CustomEvent<{ errors: readonly unknown[] }>>(
+      (resolve) => {
+        el.addEventListener('algo-error', (e) => resolve(e), { once: true });
+      },
+    );
+    el.play();
+    el.next();
+    await el.updateComplete;
+    const errEvent = await lateErr;
+    expect(errEvent.detail.errors).toHaveLength(1);
+    expect(el.length).toBe(0);
+    expect(el.shadowRoot!.querySelector('.errors')?.textContent).toContain(
+      'KEY_PREFIX_VIOLATION',
+    );
+  });
 });

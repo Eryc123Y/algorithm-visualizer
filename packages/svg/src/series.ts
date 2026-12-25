@@ -75,9 +75,10 @@ export interface SeriesOptions {
    */
   readonly locale?: Locale;
   /** Registered third-party structure kind plugins (ADR 0050). */
-  readonly plugins?: PluginRegistry | readonly AnyStructureKindPlugin[];
+  readonly plugins?:
+    PluginRegistry | readonly AnyStructureKindPlugin[] | undefined;
   /** Policy for unregistered namespaced custom kinds. Default `'error'`. */
-  readonly unknownCustomKinds?: UnknownCustomKindPolicy;
+  readonly unknownCustomKinds?: UnknownCustomKindPolicy | undefined;
 }
 
 /** The figure layouts, for checking a name from another language. */

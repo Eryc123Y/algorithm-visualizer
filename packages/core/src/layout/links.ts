@@ -17,6 +17,7 @@ import {
 import {
   isCustomState,
   type AnyKindedState,
+  type CustomKindState,
   type ExtendedVisualizationState,
 } from '../kinds/index.ts';
 import {
@@ -24,7 +25,7 @@ import {
   type ActiveLink,
   type LinkLayerState,
 } from '../links.ts';
-import type { PluginRegistry } from '../plugins.ts';
+import { PluginSafetyError, type PluginRegistry } from '../plugins.ts';
 import type { ExtendedTrace } from '../trace.ts';
 import { maxWidth } from './common.ts';
 import { edgeLabelBox, labelSegment, type Point } from './edge-label.ts';
@@ -212,6 +213,62 @@ function itemAnchor(item: SceneItem): Anchor | undefined {
   return undefined;
 }
 
+/** Resolves a link anchor for a registered custom kind or fallback structure. */
+function resolveCustomAnchor(
+  endpoint: LinkEndpoint,
+  entry: CustomKindState,
+  block: PlacedBlock,
+  byKey: ReadonlyMap<string, SceneItem>,
+  plugins?: PluginRegistry,
+): Anchor | undefined {
+  const name = endpoint.structure;
+  if (entry.fallback === true) {
+    const fallbackItem = fallbackKindRuntime.resolveLinkAnchor?.(
+      endpoint,
+      entry.state as Parameters<
+        NonNullable<typeof fallbackKindRuntime.resolveLinkAnchor>
+      >[1],
+      block.items,
+      name,
+    );
+    return fallbackItem === undefined ? undefined : itemAnchor(fallbackItem);
+  }
+  const plugin = plugins?.get(entry.kind);
+  if (plugin?.runtime.resolveLinkAnchor !== undefined) {
+    const customItem = plugin.runtime.resolveLinkAnchor(
+      endpoint,
+      entry.state,
+      block.items,
+      name,
+    );
+    if (customItem === undefined) return undefined;
+    // Enforce sandbox isolation: resolveLinkAnchor may only return an item
+    // that already passed `sandboxBlock` inside this structure's block.
+    if (
+      typeof customItem !== 'object' ||
+      customItem === null ||
+      typeof customItem.key !== 'string' ||
+      byKey.get(customItem.key) !== customItem
+    ) {
+      throw new PluginSafetyError(
+        'INVALID_GEOMETRY',
+        entry.kind,
+        name,
+        'resolveLinkAnchor must return a SceneItem belonging to the structure block',
+      );
+    }
+    return itemAnchor(customItem);
+  }
+  if ('id' in endpoint) {
+    const direct = byKey.get(`${name}/element/${endpoint.id}`);
+    if (direct !== undefined) return itemAnchor(direct);
+  }
+  const first = block.items.find(
+    (item) => item.type === 'box' || item.type === 'node',
+  );
+  return first === undefined ? undefined : itemAnchor(first);
+}
+
 /** Resolves a link endpoint to its rendered anchor geometry inside its block. */
 function resolveAnchor(
   endpoint: LinkEndpoint,
@@ -223,37 +280,8 @@ function resolveAnchor(
   for (const item of block.items) byKey.set(item.key, item);
   const name = endpoint.structure;
 
-  if (isCustomState(entry)) {
-    if (entry.fallback === true) {
-      const fallbackItem = fallbackKindRuntime.resolveLinkAnchor?.(
-        endpoint,
-        entry.state as Parameters<
-          NonNullable<typeof fallbackKindRuntime.resolveLinkAnchor>
-        >[1],
-        block.items,
-        name,
-      );
-      return fallbackItem === undefined ? undefined : itemAnchor(fallbackItem);
-    }
-    const plugin = plugins?.get(entry.kind);
-    if (plugin?.runtime.resolveLinkAnchor !== undefined) {
-      const customItem = plugin.runtime.resolveLinkAnchor(
-        endpoint,
-        entry.state,
-        block.items,
-        name,
-      );
-      return customItem === undefined ? undefined : itemAnchor(customItem);
-    }
-    if ('id' in endpoint) {
-      const direct = byKey.get(`${name}/element/${endpoint.id}`);
-      if (direct !== undefined) return itemAnchor(direct);
-    }
-    const first = block.items.find(
-      (item) => item.type === 'box' || item.type === 'node',
-    );
-    return first === undefined ? undefined : itemAnchor(first);
-  }
+  if (isCustomState(entry))
+    return resolveCustomAnchor(endpoint, entry, block, byKey, plugins);
 
   if ('index' in endpoint) {
     if (

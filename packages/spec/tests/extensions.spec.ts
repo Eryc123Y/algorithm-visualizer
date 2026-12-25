@@ -184,6 +184,34 @@ describe('createSpecRegistry validation', () => {
     expect(() =>
       createSpecRegistry([{ ...ringSpec, linkLocators: ['bogus' as never] }]),
     ).toThrow(/invalid linkLocator/);
+    expect(() =>
+      createSpecRegistry([
+        { ...ringSpec, linkLocators: new Set(['id']) as never },
+      ]),
+    ).toThrow(/linkLocators must be an array/);
+    expect(() =>
+      createSpecRegistry([{ ...ringSpec, decl: {} as never }]),
+    ).toThrow(/missing valid Zod schema "decl"/);
+    expect(() =>
+      parseVisualization(
+        {
+          version: '1.0',
+          structures: { a: { kind: 'array', initial: [1] } },
+          steps: [],
+        },
+        { extensions: null as never },
+      ),
+    ).toThrow(TypeError);
+    expect(() =>
+      parseVisualization(
+        {
+          version: '1.0',
+          structures: { a: { kind: 'array', initial: [1] } },
+          steps: [],
+        },
+        { extensions: {} as never },
+      ),
+    ).toThrow(TypeError);
   });
 });
 
@@ -386,6 +414,64 @@ describe('parseVisualization with third-party kinds', () => {
     );
     expect(r2.ok).toBe(false);
     if (!r2.ok) expect(r2.error[0]?.code).toBe('INVALID_ACTION');
+
+    // Regression (R1-P1-2): normalizeAction must not spoof `target` or return null.
+    const spoofTargetSpec: CustomKindSpec<RingTypes> = {
+      ...ringSpec,
+      normalizeAction: () =>
+        ({ type: 'dequeue', target: 'nonexistent' }) as never,
+    };
+    const r3 = parseVisualization(
+      {
+        version: '1.0',
+        structures: {
+          buf: { kind: 'acme:ring-buffer', capacity: 2, initial: [] },
+        },
+        steps: [{ actions: [{ target: 'buf', type: 'dequeue' }] }],
+      },
+      { extensions: [spoofTargetSpec] },
+    );
+    expect(r3.ok).toBe(false);
+    if (!r3.ok) {
+      expect(r3.error[0]).toMatchObject({
+        code: 'INVALID_ACTION',
+        path: '$.steps[0].actions[0].target',
+      });
+    }
+
+    const nullDeclSpec: CustomKindSpec<RingTypes> = {
+      ...ringSpec,
+      normalizeDecl: () => null as never,
+    };
+    const r4 = parseVisualization(
+      {
+        version: '1.0',
+        structures: {
+          buf: { kind: 'acme:ring-buffer', capacity: 2, initial: [] },
+        },
+        steps: [],
+      },
+      { extensions: [nullDeclSpec] },
+    );
+    expect(r4.ok).toBe(false);
+    if (!r4.ok) expect(r4.error[0]?.code).toBe('INVALID_STRUCTURE');
+
+    const nullActionSpec: CustomKindSpec<RingTypes> = {
+      ...ringSpec,
+      normalizeAction: () => null as never,
+    };
+    const r5 = parseVisualization(
+      {
+        version: '1.0',
+        structures: {
+          buf: { kind: 'acme:ring-buffer', capacity: 2, initial: [] },
+        },
+        steps: [{ actions: [{ target: 'buf', type: 'dequeue' }] }],
+      },
+      { extensions: [nullActionSpec] },
+    );
+    expect(r5.ok).toBe(false);
+    if (!r5.ok) expect(r5.error[0]?.code).toBe('INVALID_ACTION');
   });
 
   it('keeps registries isolated with zero global leakage', () => {
@@ -442,6 +528,34 @@ describe('fallback parsing for unregistered custom kinds', () => {
     expect(
       parseVisualization(withProto, { unknownCustomKinds: 'fallback' }).ok,
     ).toBe(false);
+
+    // Regression (R1-P1-1): top-level __proto__ on fallback decl, fallback action, and built-in decl.
+    const withTopProtoDecl = JSON.parse(
+      '{"version":"1.0","structures":{"b":{"kind":"vendor:bloom","__proto__":{"polluted":true}}},"steps":[]}',
+    );
+    const protoDeclRes = parseVisualization(withTopProtoDecl, {
+      unknownCustomKinds: 'fallback',
+    });
+    expect(protoDeclRes.ok).toBe(false);
+    if (!protoDeclRes.ok) {
+      expect(protoDeclRes.error[0]).toMatchObject({
+        code: 'INVALID_SHAPE',
+        path: '$.structures.b.__proto__',
+      });
+    }
+
+    const withTopProtoAction = JSON.parse(
+      '{"version":"1.0","structures":{"b":{"kind":"vendor:bloom"}},"steps":[{"actions":[{"target":"b","type":"set","__proto__":{"polluted":true}}]}]}',
+    );
+    expect(
+      parseVisualization(withTopProtoAction, { unknownCustomKinds: 'fallback' })
+        .ok,
+    ).toBe(false);
+
+    const withBuiltInProto = JSON.parse(
+      '{"version":"1.0","structures":{"a":{"kind":"array","initial":[1],"__proto__":{"extra":true}}},"steps":[]}',
+    );
+    expect(parseVisualization(withBuiltInProto).ok).toBe(false);
 
     const withConstructor = {
       version: '1.0',

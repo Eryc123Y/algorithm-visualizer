@@ -13,9 +13,11 @@ import {
   MAX_CUSTOM_SCENE_ITEMS,
   MAX_SCENE_COORD,
   PluginSafetyError,
+  resolvePluginRegistry,
   sandboxBlock,
   type Block,
 } from '../src/index.ts';
+import { createSpecRegistry } from '@algomotion/spec';
 import {
   ringBufferPlugin,
   type RingBufferState,
@@ -360,5 +362,183 @@ describe('layout sandbox safety boundaries (sandboxBlock)', () => {
       expect(e).toBeInstanceOf(PluginSafetyError);
       expect((e as PluginSafetyError).code).toBe('TOO_MANY_ITEMS');
     }
+  });
+
+  it('rejects malformed edge via bend points with PluginSafetyError (R1-P2-2)', () => {
+    expect(() =>
+      sandboxBlock(
+        'buf',
+        {
+          width: 100,
+          height: 100,
+          items: [
+            {
+              type: 'edge',
+              key: 'buf/e0',
+              x1: 0,
+              y1: 0,
+              x2: 10,
+              y2: 10,
+              role: 'link',
+              directed: true,
+              via: [null as never],
+              fontSize: 12,
+            },
+          ],
+        },
+        'acme:x',
+      ),
+    ).toThrow(PluginSafetyError);
+  });
+
+  it('rejects resolveLinkAnchor returning an item outside the structure block (R1-P1-3)', () => {
+    const spoofAnchorPlugin = {
+      ...ringBufferPlugin,
+      runtime: {
+        ...ringBufferPlugin.runtime,
+        resolveLinkAnchor: () => ({
+          type: 'box' as const,
+          key: 'spoof/box',
+          x: Number.NaN,
+          y: Number.POSITIVE_INFINITY,
+          width: -50,
+          height: 40,
+          role: 'default' as const,
+          text: '',
+          fontSize: 12,
+        }),
+      },
+    };
+    const loaded = loadTrace(
+      {
+        version: '1.3',
+        structures: {
+          arr: { kind: 'array', initial: [1] },
+          buf: { kind: 'acme:ring-buffer', capacity: 2, initial: [1] },
+        },
+        links: [
+          {
+            from: { structure: 'arr', index: 0 },
+            to: { structure: 'buf', id: 'r0' },
+          },
+        ],
+        steps: [],
+      },
+      { plugins: [spoofAnchorPlugin] },
+    );
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(() => layoutTrace(loaded.value).sceneAt(0)).toThrow(
+      PluginSafetyError,
+    );
+  });
+
+  it('honors spec.linkLocators when runtime.validateLinkEndpoint is omitted (R1-P1-4)', () => {
+    const indexNoValidator = {
+      ...ringBufferPlugin,
+      spec: {
+        ...ringBufferPlugin.spec,
+        linkLocators: ['id', 'index'] as const,
+      },
+      runtime: {
+        ...ringBufferPlugin.runtime,
+        validateLinkEndpoint: undefined,
+      },
+    };
+    const okIndex = loadTrace(
+      {
+        version: '1.3',
+        structures: {
+          arr: { kind: 'array', initial: [1] },
+          buf: { kind: 'acme:ring-buffer', capacity: 2, initial: [1] },
+        },
+        links: [
+          {
+            from: { structure: 'arr', index: 0 },
+            to: { structure: 'buf', index: 0 },
+          },
+        ],
+        steps: [],
+      },
+      { plugins: [indexNoValidator] },
+    );
+    expect(okIndex.ok).toBe(true);
+
+    const noLinksPlugin = {
+      ...indexNoValidator,
+      spec: { ...ringBufferPlugin.spec, linkLocators: [] as const },
+    };
+    const blocked = compileTrace(
+      {
+        version: '1.3',
+        structures: {
+          arr: { kind: 'array', initial: [{ id: 'a0', value: 1 }] },
+          buf: {
+            kind: 'acme:ring-buffer',
+            capacity: 2,
+            initial: [{ id: 'r0', value: 1 }],
+          },
+        },
+        links: [
+          {
+            id: 'l0',
+            from: { structure: 'arr', index: 0 },
+            to: { structure: 'buf', id: 'r0' },
+          },
+        ],
+        steps: [],
+      },
+      { plugins: [noLinksPlugin] },
+    );
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.error[0]?.code).toBe('INVALID_OPERATION');
+  });
+
+  it('leaves pointersShown open (undefined) for third-party plugins in layoutTrace (R1-P1-5)', () => {
+    const seen: (boolean | undefined)[] = [];
+    const spyPlugin = {
+      ...ringBufferPlugin,
+      runtime: {
+        ...ringBufferPlugin.runtime,
+        layout: (
+          input: Parameters<typeof ringBufferPlugin.runtime.layout>[0],
+        ) => {
+          seen.push(input.pointersShown);
+          return ringBufferPlugin.runtime.layout(input);
+        },
+      },
+    };
+    const loaded = loadTrace(
+      {
+        version: '1.0',
+        structures: {
+          buf: { kind: 'acme:ring-buffer', capacity: 2, initial: [1] },
+        },
+        steps: [],
+      },
+      { plugins: [spyPlugin] },
+    );
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    layoutTrace(loaded.value).sceneAt(0);
+    expect(seen).toEqual([undefined]);
+  });
+
+  it('rejects malformed registry inputs and reserved namespaces in compileTrace (R1-P1-6, R1-P2-2)', () => {
+    const specOnly = createSpecRegistry([ringBufferPlugin.spec]);
+    expect(() => resolvePluginRegistry(null as never)).toThrow(TypeError);
+    expect(() => resolvePluginRegistry({} as never)).toThrow(TypeError);
+    expect(() => resolvePluginRegistry(specOnly as never)).toThrow(TypeError);
+
+    const reserved = compileTrace(
+      {
+        version: '1.0',
+        structures: { x: { kind: 'algomotion:reserved' } },
+        steps: [],
+      },
+      { unknownCustomKinds: 'fallback' },
+    );
+    expect(reserved.ok).toBe(false);
+    if (!reserved.ok) expect(reserved.error[0]?.code).toBe('INVALID_OPERATION');
   });
 });

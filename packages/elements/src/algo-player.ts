@@ -41,6 +41,7 @@ import {
   defaultLayoutOptions,
   layoutTrace,
   loadTrace,
+  PluginSafetyError,
   sectionAt,
   stepNameAt,
   type AnyStructureKindPlugin,
@@ -560,13 +561,20 @@ export class AlgoPlayer extends LitElement {
 
     const policy: UnknownCustomKindPolicy =
       this.unknownCustomKinds === 'fallback' ? 'fallback' : 'error';
-    const result =
-      this.plugins === undefined && policy === 'error'
-        ? loadTrace(content.value)
-        : loadTrace(content.value, {
-            ...(this.plugins === undefined ? {} : { plugins: this.plugins }),
-            unknownCustomKinds: policy,
-          });
+    const plugins = this.plugins ?? undefined;
+    let result;
+    try {
+      result =
+        plugins === undefined && policy === 'error'
+          ? loadTrace(content.value)
+          : loadTrace(content.value, {
+              ...(plugins === undefined ? {} : { plugins }),
+              unknownCustomKinds: policy,
+            });
+    } catch (error) {
+      this.#fail(this.#pluginDiagnostics(error));
+      return;
+    }
     if (!result.ok) {
       this.#fail(result.error);
       return;
@@ -574,7 +582,7 @@ export class AlgoPlayer extends LitElement {
     this.errors = null;
     this.frameError = null;
     this.trace = result.value;
-    this.#relayout();
+    if (!this.#relayout()) return;
     this.#controller.reset(result.value.length);
     if (this.#requestedFrame !== 0) this.#goTo(this.#requestedFrame);
     this.#requestedFrame = 0;
@@ -582,6 +590,25 @@ export class AlgoPlayer extends LitElement {
       new CustomEvent('algo-load', { detail: { length: result.value.length } }),
     );
     if (this.autoplay || this.#isDisplay) this.#startPlayback();
+  }
+
+  #pluginDiagnostics(error: unknown): readonly Diagnostic[] {
+    if (error instanceof PluginSafetyError) {
+      return [
+        {
+          code: error.code,
+          path: `$.structures.${error.structureName}`,
+          message: error.message,
+        },
+      ];
+    }
+    return [
+      {
+        code: 'PLUGIN_ERROR',
+        path: '$',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    ];
   }
 
   #fail(errors: readonly Diagnostic[]): void {
@@ -752,12 +779,23 @@ export class AlgoPlayer extends LitElement {
   }
 
   /** Lays the trace out again, measuring text in the theme's fonts. */
-  #relayout(): void {
-    if (this.trace === null) return;
+  #relayout(): boolean {
+    if (this.trace === null) return false;
     const options = this.#layoutOptions();
-    this.#layout = layoutTrace(this.trace, options);
-    this.#layoutFonts = options.fonts;
-    this.#rendered = false;
+    try {
+      const layout = layoutTrace(this.trace, options);
+      // Verify the current frame's layout (and plugin sandbox) up front so
+      // broken plugins fail via `algo-error` instead of emitting `algo-load`
+      // followed by a render-time crash.
+      layout.sceneAt(Math.min(this.playback.index, this.trace.length));
+      this.#layout = layout;
+      this.#layoutFonts = options.fonts;
+      this.#rendered = false;
+      return true;
+    } catch (error) {
+      this.#fail(this.#pluginDiagnostics(error));
+      return false;
+    }
   }
 
   #onBeforePrint = (): void => {
@@ -816,8 +854,14 @@ export class AlgoPlayer extends LitElement {
 
   #drawScene(): void {
     if (this.#stage === null || this.#layout === null) return;
-    const scene = this.#layout.sceneAt(this.playback.index);
-    const painted = paintScene(scene, this.#sceneTheme());
+    let painted;
+    try {
+      const scene = this.#layout.sceneAt(this.playback.index);
+      painted = paintScene(scene, this.#sceneTheme());
+    } catch (error) {
+      this.#fail(this.#pluginDiagnostics(error));
+      return;
+    }
     const animate = this.#rendered && !(this.#reducedMotion?.matches ?? false);
     this.#stage.render(painted, {
       duration: animate ? Math.min(MAX_ANIMATION_MS, this.speed * 0.55) : 0,

@@ -162,15 +162,25 @@ function mergeStructure(
   b: AnyKindedMetrics,
   plugins?: PluginRegistry,
 ): AnyKindedMetrics {
+  if (a.kind !== b.kind) {
+    throw new Error(
+      `Cannot merge metrics for kind "${a.kind}" with kind "${b.kind}"`,
+    );
+  }
   if (!isCustomMetrics(a) && !isCustomMetrics(b)) {
     return {
       kind: a.kind,
       metrics: mergeOf(a.kind, a.metrics, b.metrics),
     } as KindedMetrics;
   }
-  if (!isCustomMetrics(a)) {
+  if (!isCustomMetrics(a) || !isCustomMetrics(b)) {
     throw new Error(
       `Cannot merge metrics for built-in kind "${a.kind}" with custom kind "${b.kind}"`,
+    );
+  }
+  if (Boolean(a.fallback) !== Boolean(b.fallback)) {
+    throw new Error(
+      `Cannot merge fallback and plugin metrics for custom kind "${a.kind}"`,
     );
   }
   if (a.fallback === true) {
@@ -518,14 +528,24 @@ export function layoutTrace(
   const metrics = measureTrace(trace, o.fonts);
   const linksMetrics = measureTraceLinks(trace, o.fonts);
   const spans = pointerSpans(trace);
-  // Bands below a structure open over the frames from its first pointer to
-  // its last, and close outside them (ADR 0031).
+  // Bands below a built-in pointer-bearing structure open over the frames
+  // from its first pointer to its last, and close outside them (ADR 0031).
+  // Third-party structures stay open (`pointersShown: undefined`) because
+  // `pointerSpans` only tracks built-in array/linkedList/skipList marks.
   const closedAt = (index: number): ReadonlySet<string> =>
     new Set(
-      Object.keys(trace.visualization.structures).filter((name) => {
-        const span = spans.get(name);
-        return span === undefined || index < span[0] || index > span[1];
-      }),
+      Object.entries(trace.visualization.structures)
+        .filter(
+          ([, decl]) =>
+            decl.kind === 'array' ||
+            decl.kind === 'linkedList' ||
+            decl.kind === 'skipList',
+        )
+        .map(([name]) => name)
+        .filter((name) => {
+          const span = spans.get(name);
+          return span === undefined || index < span[0] || index > span[1];
+        }),
     );
   return {
     metrics,

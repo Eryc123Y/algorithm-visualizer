@@ -7,6 +7,7 @@ import {
   err,
   formatPath,
   isBuiltInKindName,
+  isCustomKindName,
   ok,
   parseVisualization,
   type Diagnostic,
@@ -79,14 +80,19 @@ export type ExtendedTrace = Trace<
 
 export interface BaseCompileOptions {
   /** Cache the state every this many steps. Default 32. */
-  readonly checkpointInterval?: number;
+  readonly checkpointInterval?: number | undefined;
+  readonly plugins?: undefined;
+  readonly unknownCustomKinds?: 'error' | undefined;
 }
 
-export interface CompileOptions extends BaseCompileOptions {
+export interface CompileOptions {
+  /** Cache the state every this many steps. Default 32. */
+  readonly checkpointInterval?: number | undefined;
   /** Registered third-party structure kind plugins (ADR 0050). */
-  readonly plugins?: PluginRegistry | readonly AnyStructureKindPlugin[];
+  readonly plugins?:
+    PluginRegistry | readonly AnyStructureKindPlugin[] | undefined;
   /** Policy for unregistered namespaced custom kinds. Default `'error'`. */
-  readonly unknownCustomKinds?: UnknownCustomKindPolicy;
+  readonly unknownCustomKinds?: UnknownCustomKindPolicy | undefined;
 }
 
 type StepFailure = {
@@ -140,17 +146,24 @@ function initialState(
 ): Result<ExtendedVisualizationState, EngineError> {
   const state: Record<string, AnyKindedState> = {};
   for (const [name, decl] of Object.entries(vis.structures)) {
-    if (
-      !isBuiltInKindName(decl.kind) &&
-      !plugins?.has(decl.kind) &&
-      unknownCustomKinds !== 'fallback'
-    ) {
-      return err({
-        code: 'INVALID_OPERATION',
-        path: formatPath(['structures', name, 'kind']),
-        message: `Custom structure kind "${decl.kind}" is not registered`,
-        hint: `Pass a plugin for "${decl.kind}" in options.plugins, or pass unknownCustomKinds: "fallback".`,
-      });
+    const kind: string = decl.kind;
+    if (!isBuiltInKindName(kind) && !plugins?.has(kind)) {
+      if (!isCustomKindName(kind)) {
+        return err({
+          code: 'INVALID_OPERATION',
+          path: formatPath(['structures', name, 'kind']),
+          message: `Invalid structure kind "${kind}"`,
+          hint: 'Use a built-in kind or a valid non-reserved "<namespace>:<name>" custom kind.',
+        });
+      }
+      if (unknownCustomKinds !== 'fallback') {
+        return err({
+          code: 'INVALID_OPERATION',
+          path: formatPath(['structures', name, 'kind']),
+          message: `Custom structure kind "${kind}" is not registered`,
+          hint: `Pass a plugin for "${kind}" in options.plugins, or pass unknownCustomKinds: "fallback".`,
+        });
+      }
     }
     state[name] = initStructure(decl, plugins, unknownCustomKinds);
   }

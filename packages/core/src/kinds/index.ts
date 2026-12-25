@@ -5,6 +5,7 @@ import {
   err,
   isBuiltInKindName,
   isCustomDecl,
+  isCustomKindName,
   ok,
   type AnyStructureDecl,
   type AnyTargetedAction,
@@ -111,7 +112,7 @@ export function initStructure(
       kind: decl.kind,
       state: plugin.runtime.init(decl),
     };
-  if (unknownCustomKinds === 'fallback')
+  if (unknownCustomKinds === 'fallback' && isCustomKindName(decl.kind))
     return {
       kind: decl.kind,
       state: fallbackKindRuntime.init(decl),

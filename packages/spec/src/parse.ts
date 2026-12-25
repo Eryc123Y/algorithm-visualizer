@@ -126,13 +126,13 @@ function parseStructureDecl(
     if (!parsed.success)
       return err(fromZodIssues(parsed.error.issues, path, 'INVALID_SHAPE'));
     const normalized = customSpec.normalizeDecl(parsed.data);
-    if (normalized.kind !== raw.kind) {
+    if (!isRecord(normalized) || normalized['kind'] !== raw.kind) {
       return err([
         {
           code: 'INVALID_STRUCTURE',
           path: formatPath([...path, 'kind']),
-          message: `Plugin for "${raw.kind}" normalized declaration kind to "${normalized.kind}"`,
-          hint: 'Custom kind normalizeDecl must preserve the declared kind.',
+          message: `Plugin for "${raw.kind}" normalized declaration kind to ${JSON.stringify(isRecord(normalized) ? normalized['kind'] : normalized)}`,
+          hint: 'Custom kind normalizeDecl must return an object preserving the declared kind.',
         },
       ]);
     }
@@ -189,6 +189,43 @@ function parseStructureDecl(
   );
 }
 
+/** Collects per-structure declared ids and runs structural validation hooks. */
+function validateDeclaredStructures(
+  structures: Readonly<Record<string, AnyStructureDecl>>,
+  fallbackStructures: ReadonlySet<string>,
+  extensions: SpecExtensionRegistry | undefined,
+  errors: ProtocolError[],
+): Map<string, Set<string>> {
+  // Ids are unique per structure for the whole trace (ADR 0007), so an id
+  // removed earlier cannot be reused by a later action.
+  const usedIds = new Map<string, Set<string>>();
+  for (const [name, decl] of Object.entries(structures)) {
+    const ids = new Set<string>();
+    if (!fallbackStructures.has(name)) {
+      const idRefs = isCustomDecl(decl)
+        ? (extensions?.get(decl.kind)?.declIds(decl) ?? [])
+        : declIds(decl);
+      for (const { id, path } of idRefs) {
+        if (ids.has(id))
+          errors.push(duplicateId(id, name, ['structures', name, ...path]));
+        ids.add(id);
+      }
+      const issues = isCustomDecl(decl)
+        ? (extensions?.get(decl.kind)?.validateDecl?.(decl) ?? [])
+        : validateDecl(decl);
+      for (const issue of issues)
+        errors.push({
+          code: 'INVALID_STRUCTURE',
+          path: formatPath(['structures', name, ...issue.path]),
+          message: issue.message,
+          ...(issue.hint === undefined ? {} : { hint: issue.hint }),
+        });
+    }
+    usedIds.set(name, ids);
+  }
+  return usedIds;
+}
+
 /** Parses a document of the current version. */
 function parseCurrent(
   input: unknown,
@@ -222,33 +259,12 @@ function parseCurrent(
   if (structureErrors.length > 0) return err(structureErrors);
 
   const errors: ProtocolError[] = checkSources(doc.source, doc.sources);
-  // Ids are unique per structure for the whole trace (ADR 0007), so an id
-  // removed earlier cannot be reused by a later action.
-  const usedIds = new Map<string, Set<string>>();
-  for (const [name, decl] of Object.entries(structures)) {
-    const ids = new Set<string>();
-    if (!fallbackStructures.has(name)) {
-      const idRefs = isCustomDecl(decl)
-        ? (extensions?.get(decl.kind)?.declIds(decl) ?? [])
-        : declIds(decl);
-      for (const { id, path } of idRefs) {
-        if (ids.has(id))
-          errors.push(duplicateId(id, name, ['structures', name, ...path]));
-        ids.add(id);
-      }
-      const issues = isCustomDecl(decl)
-        ? (extensions?.get(decl.kind)?.validateDecl?.(decl) ?? [])
-        : validateDecl(decl);
-      for (const issue of issues)
-        errors.push({
-          code: 'INVALID_STRUCTURE',
-          path: formatPath(['structures', name, ...issue.path]),
-          message: issue.message,
-          ...(issue.hint === undefined ? {} : { hint: issue.hint }),
-        });
-    }
-    usedIds.set(name, ids);
-  }
+  const usedIds = validateDeclaredStructures(
+    structures,
+    fallbackStructures,
+    extensions,
+    errors,
+  );
 
   // Cross-structure link ids are unique across the whole trace (ADR 0007, 0049).
   // Reserve every explicitly written link id across both top-level `links` and
@@ -527,9 +543,8 @@ const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /**
- * Reports `__proto__` keys where documents use names as keys. Zod silently
- * drops such keys, which would turn a clear mistake into a confusing one
- * (or lose data), so they are rejected up front.
+ * Reports `__proto__` own-keys where documents use names as keys or where
+ * first-pass `z.looseObject` schemas would silently strip them (ADR 0050).
  */
 function checkProtoKeys(input: unknown): ProtocolError[] {
   const errors: ProtocolError[] = [];
@@ -543,7 +558,12 @@ function checkProtoKeys(input: unknown): ProtocolError[] {
       });
   };
   if (!isRecord(input)) return errors;
-  check(input['structures'], ['structures']);
+  const rawStructures = input['structures'];
+  check(rawStructures, ['structures']);
+  if (isRecord(rawStructures)) {
+    for (const [name, decl] of Object.entries(rawStructures))
+      check(decl, ['structures', name]);
+  }
   const sources = input['sources'];
   if (Array.isArray(sources))
     sources.forEach((source: unknown, k) => {
@@ -556,13 +576,24 @@ function checkProtoKeys(input: unknown): ProtocolError[] {
   const steps = input['steps'];
   if (Array.isArray(steps))
     steps.forEach((step: unknown, s) => {
-      const meta = isRecord(step) ? step['meta'] : undefined;
+      if (!isRecord(step)) return;
+      const meta = step['meta'];
       check(isRecord(meta) ? meta['vars'] : undefined, [
         'steps',
         s,
         'meta',
         'vars',
       ]);
+      const actions = step['actions'];
+      if (Array.isArray(actions))
+        actions.forEach((act: unknown, a) => {
+          check(act, ['steps', s, 'actions', a]);
+        });
+      const stepLinks = step['links'];
+      if (Array.isArray(stepLinks))
+        stepLinks.forEach((lnk: unknown, a) => {
+          check(lnk, ['steps', s, 'links', a]);
+        });
     });
   return errors;
 }
@@ -661,17 +692,37 @@ function parseCustomAction(
       return id;
     },
   });
-  if (!spec.actionTypes.includes(action.type)) {
+  if (
+    !isRecord(action) ||
+    typeof action['type'] !== 'string' ||
+    !spec.actionTypes.includes(action['type'])
+  ) {
     return fail(
       'INVALID_ACTION',
       [...path, 'type'],
-      `Plugin for "${spec.kind}" normalized action type to undeclared "${action.type}"`,
+      `Plugin for "${spec.kind}" normalized action type to undeclared ${JSON.stringify(isRecord(action) ? action['type'] : action)}`,
       `Valid actions for ${spec.kind}: ${spec.actionTypes.join(', ')}.`,
+    );
+  }
+  if (Object.hasOwn(action, 'target')) {
+    return fail(
+      'INVALID_ACTION',
+      [...path, 'target'],
+      `Plugin for "${spec.kind}" cannot redefine "target" inside a custom action payload`,
+      'Omit "target" from the custom kind action schema and normalizeAction return value.',
     );
   }
   const canonical = spec.action.safeParse(action);
   if (!canonical.success)
     return err(fromZodIssues(canonical.error.issues, path, 'INVALID_ACTION'));
+  if (Object.hasOwn(canonical.data, 'target')) {
+    return fail(
+      'INVALID_ACTION',
+      [...path, 'target'],
+      `Plugin for "${spec.kind}" cannot redefine "target" inside a canonical custom action`,
+      'Omit "target" from the custom kind canonical action schema.',
+    );
+  }
   const errors: ProtocolError[] = [];
   for (const ref of spec.introducedIds(canonical.data)) {
     if (
@@ -684,7 +735,7 @@ function parseCustomAction(
     ids.add(ref.id);
   }
   if (errors.length > 0) return err(errors);
-  return ok({ target, ...canonical.data });
+  return ok({ ...canonical.data, target });
 }
 
 function parseAction(

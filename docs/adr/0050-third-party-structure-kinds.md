@@ -58,7 +58,7 @@ This keeps built-in documents portable across every reader (web, CLI, MCP, Typst
 - `StructureKindPlugin<T, State, Metrics>` and `defineStructureKindPlugin(...)`: combines `{ kind, spec, runtime }` into one type-checked registration unit.
 - `PluginRegistry` and `createPluginRegistry(plugins)`: immutable registry wrapping `SpecExtensionRegistry` and validating `plugin.kind === plugin.spec.kind` and all required runtime methods.
 - `Trace<V, S>` keeps `Trace` (no arguments) identical to `Trace<Visualization, VisualizationState>` and adds `ExtendedTrace = Trace<ExtendedVisualization, ExtendedVisualizationState>`, attaching resolved `plugins` and `unknownCustomKinds` so `measureTrace`, `layoutTrace`, and `renderSeries` dispatch custom kinds automatically without redundant arguments.
-- `compileTrace`, `loadTrace`, `measureState`, and `layoutState` accept optional `plugins` and `unknownCustomKinds` options.
+- `compileTrace` and `loadTrace` accept optional `{ plugins, unknownCustomKinds }` options; `measureState` and `layoutState` accept an optional trailing `plugins?: PluginRegistry` argument.
 
 ### 5. Safe fallback rendering for unregistered custom kinds
 

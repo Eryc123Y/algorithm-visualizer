@@ -76,16 +76,33 @@ function validateCustomEndpointInState(
     );
   }
   const plugin = plugins?.get(entry.kind);
-  if (plugin?.runtime.validateLinkEndpoint !== undefined)
+  if (plugin === undefined) {
+    return {
+      code: 'INVALID_OPERATION',
+      path: [...path, 'structure'],
+      message: `Custom structure kind "${entry.kind}" is not registered`,
+      hint: `Pass a plugin for "${entry.kind}" in options.plugins.`,
+    };
+  }
+  const locators = plugin.spec.linkLocators ?? ['id'];
+  const used =
+    'index' in endpoint
+      ? 'index'
+      : 'cell' in endpoint
+        ? 'cell'
+        : 'bucket' in endpoint
+          ? 'bucket'
+          : 'id';
+  if (!locators.includes(used)) {
+    return {
+      code: 'INVALID_OPERATION',
+      path: [...path, used],
+      message: `${entry.kind} "${endpoint.structure}" cannot be addressed by ${used}`,
+    };
+  }
+  if (plugin.runtime.validateLinkEndpoint !== undefined)
     return plugin.runtime.validateLinkEndpoint(endpoint, entry.state, path);
-  if ('id' in endpoint) return undefined;
-  const field =
-    'index' in endpoint ? 'index' : 'cell' in endpoint ? 'cell' : 'bucket';
-  return {
-    code: 'INVALID_OPERATION',
-    path: [...path, field],
-    message: `${entry.kind} "${endpoint.structure}" cannot be addressed by ${field}`,
-  };
+  return undefined;
 }
 
 /**

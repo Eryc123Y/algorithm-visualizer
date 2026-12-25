@@ -9,6 +9,7 @@
  */
 import {
   createSpecRegistry,
+  isSpecExtensionRegistry,
   type CustomDeclBase,
   type CustomKindName,
   type CustomKindSpec,
@@ -44,22 +45,26 @@ export interface CustomKindRuntime<
    * Optional runtime check that `endpoint` resolves to a live item in `state`.
    * Return a `ReduceError` when invalid, or `undefined` when valid.
    */
-  validateLinkEndpoint?(
-    endpoint: LinkEndpoint,
-    state: State,
-    path: readonly PropertyKey[],
-  ): ReduceError | undefined;
+  readonly validateLinkEndpoint?:
+    | ((
+        endpoint: LinkEndpoint,
+        state: State,
+        path: readonly PropertyKey[],
+      ) => ReduceError | undefined)
+    | undefined;
   /**
    * Optional anchor item lookup for routing cross-structure links to/from
    * `endpoint`. When omitted, core checks `${name}/element/${endpoint.id}`
    * and otherwise anchors to the block's first box or node.
    */
-  resolveLinkAnchor?(
-    endpoint: LinkEndpoint,
-    state: State,
-    items: readonly SceneItem[],
-    name: string,
-  ): SceneItem | undefined;
+  readonly resolveLinkAnchor?:
+    | ((
+        endpoint: LinkEndpoint,
+        state: State,
+        items: readonly SceneItem[],
+        name: string,
+      ) => SceneItem | undefined)
+    | undefined;
 }
 
 /**
@@ -204,14 +209,30 @@ export function createPluginRegistry(
   };
 }
 
-/** Normalizes either an existing registry or an array of plugins. */
+/** Runtime structural check for a `PluginRegistry` instance. */
+export function isPluginRegistry(value: unknown): value is PluginRegistry {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
+  const reg = value as Partial<PluginRegistry>;
+  return (
+    isSpecExtensionRegistry(reg.spec) &&
+    reg.plugins instanceof Map &&
+    typeof reg.get === 'function' &&
+    typeof reg.has === 'function' &&
+    typeof reg.names === 'function'
+  );
+}
+
+/** Normalizes either an existing registry or an array of plugins, rejecting invalid inputs. */
 export function resolvePluginRegistry(
   input: PluginRegistry | readonly AnyStructureKindPlugin[] | undefined,
 ): PluginRegistry | undefined {
   if (input === undefined) return undefined;
-  return Array.isArray(input)
-    ? createPluginRegistry(input)
-    : (input as PluginRegistry);
+  if (Array.isArray(input)) return createPluginRegistry(input);
+  if (isPluginRegistry(input)) return input;
+  throw new TypeError(
+    'plugins must be a PluginRegistry (from createPluginRegistry) or an array of StructureKindPlugin objects',
+  );
 }
 
 /** Safety boundary violation codes raised by `sandboxBlock` (ADR 0050). */
@@ -302,8 +323,16 @@ function assertValidItemGeometry(
       )
         fail('non-finite or out-of-bounds edge geometry');
       if (item.via !== undefined) {
+        if (!Array.isArray(item.via)) fail('non-array edge via field');
+        if (item.via.length > MAX_CUSTOM_SCENE_ITEMS)
+          fail('too many edge bend points');
         for (const pt of item.via) {
-          if (!isBoundedCoord(pt.x) || !isBoundedCoord(pt.y))
+          if (
+            typeof pt !== 'object' ||
+            pt === null ||
+            !isBoundedCoord(pt.x) ||
+            !isBoundedCoord(pt.y)
+          )
             fail('non-finite or out-of-bounds edge bend point');
         }
       }

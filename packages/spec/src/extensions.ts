@@ -213,6 +213,11 @@ const DANGEROUS_KEYS: ReadonlySet<string> = new Set([
   'prototype',
 ]);
 
+const hasSafeParse = (schema: unknown): boolean =>
+  typeof schema === 'object' &&
+  schema !== null &&
+  typeof (schema as { safeParse?: unknown }).safeParse === 'function';
+
 /** Validates one `CustomKindSpec` registration entry and throws on misconfiguration. */
 function assertValidCustomSpec(spec: AnyCustomKindSpec): void {
   if (typeof spec !== 'object' || spec === null)
@@ -221,6 +226,19 @@ function assertValidCustomSpec(spec: AnyCustomKindSpec): void {
     throw new TypeError(
       `Invalid custom kind name ${JSON.stringify(spec.kind)}: expected "<namespace>:<name>" in lower-case kebab-case (each part <= ${MAX_SEGMENT_LENGTH} chars), excluding reserved namespaces (${RESERVED_KIND_NAMESPACES.join(', ')})`,
     );
+  }
+  const requiredSchemas = [
+    'decl',
+    'declInput',
+    'action',
+    'actionInput',
+  ] as const;
+  for (const field of requiredSchemas) {
+    if (!hasSafeParse(spec[field])) {
+      throw new TypeError(
+        `CustomKindSpec "${spec.kind}" is missing valid Zod schema "${field}"`,
+      );
+    }
   }
   if (!Array.isArray(spec.actionTypes))
     throw new TypeError(
@@ -241,6 +259,11 @@ function assertValidCustomSpec(spec: AnyCustomKindSpec): void {
     seenActions.add(type);
   }
   if (spec.linkLocators !== undefined) {
+    if (!Array.isArray(spec.linkLocators)) {
+      throw new TypeError(
+        `CustomKindSpec "${spec.kind}" linkLocators must be an array when provided`,
+      );
+    }
     for (const loc of spec.linkLocators) {
       if (!CUSTOM_LINK_LOCATOR_SET.has(loc)) {
         throw new TypeError(
@@ -271,6 +294,21 @@ function assertValidCustomSpec(spec: AnyCustomKindSpec): void {
     );
 }
 
+/** Runtime structural check for a `SpecExtensionRegistry` instance. */
+export function isSpecExtensionRegistry(
+  value: unknown,
+): value is SpecExtensionRegistry {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
+  const reg = value as Partial<SpecExtensionRegistry>;
+  return (
+    reg.kinds instanceof Map &&
+    typeof reg.get === 'function' &&
+    typeof reg.has === 'function' &&
+    typeof reg.names === 'function'
+  );
+}
+
 /**
  * Builds an immutable `SpecExtensionRegistry` from third-party kind specs.
  * Throws a `TypeError` on invalid kind names, reserved namespaces, duplicates,
@@ -298,14 +336,58 @@ export function createSpecRegistry(
   };
 }
 
-/** Normalizes either an existing registry or an array of specs. */
+/** Normalizes either an existing registry or an array of specs, rejecting invalid inputs. */
 export function resolveSpecRegistry(
   input: SpecExtensionRegistry | readonly AnyCustomKindSpec[] | undefined,
 ): SpecExtensionRegistry | undefined {
   if (input === undefined) return undefined;
-  return Array.isArray(input)
-    ? createSpecRegistry(input)
-    : (input as SpecExtensionRegistry);
+  if (Array.isArray(input)) return createSpecRegistry(input);
+  if (isSpecExtensionRegistry(input)) return input;
+  throw new TypeError(
+    'extensions must be a SpecExtensionRegistry (from createSpecRegistry) or an array of CustomKindSpec objects',
+  );
+}
+
+interface FallbackVisitState {
+  nodes: number;
+  readonly code: ProtocolErrorCode;
+  readonly errors: ProtocolError[];
+}
+
+/** Validates plain-object keys and recursively visits child entries. */
+function visitFallbackObject(
+  node: object,
+  path: readonly PropertyKey[],
+  depth: number,
+  state: FallbackVisitState,
+  visit: (
+    child: unknown,
+    childPath: readonly PropertyKey[],
+    childDepth: number,
+  ) => void,
+): void {
+  const proto = Object.getPrototypeOf(node);
+  if (proto !== Object.prototype && proto !== null) {
+    state.errors.push({
+      code: state.code,
+      path: formatPath(path),
+      message: 'Fallback custom payload must contain plain JSON objects',
+    });
+    return;
+  }
+  for (const key of Object.keys(node)) {
+    if (DANGEROUS_KEYS.has(key)) {
+      state.errors.push({
+        code: state.code,
+        path: formatPath([...path, key]),
+        message: `"${key}" cannot be used as a key in a custom payload`,
+        hint: 'Choose another key name.',
+      });
+      continue;
+    }
+    visit((node as Record<string, unknown>)[key], [...path, key], depth + 1);
+    if (state.nodes > FALLBACK_LIMITS.maxNodes) return;
+  }
 }
 
 /**
@@ -317,18 +399,17 @@ export function validateFallbackPayload(
   basePath: readonly PropertyKey[],
   code: ProtocolErrorCode,
 ): ProtocolError[] {
-  const errors: ProtocolError[] = [];
-  let nodes = 0;
+  const state: FallbackVisitState = { nodes: 0, code, errors: [] };
 
   const visit = (
     node: unknown,
     path: readonly PropertyKey[],
     depth: number,
   ): void => {
-    nodes += 1;
-    if (nodes > FALLBACK_LIMITS.maxNodes) {
-      if (nodes === FALLBACK_LIMITS.maxNodes + 1) {
-        errors.push({
+    state.nodes += 1;
+    if (state.nodes > FALLBACK_LIMITS.maxNodes) {
+      if (state.nodes === FALLBACK_LIMITS.maxNodes + 1) {
+        state.errors.push({
           code,
           path: formatPath(path),
           message: `Fallback custom payload exceeds ${FALLBACK_LIMITS.maxNodes} values`,
@@ -338,7 +419,7 @@ export function validateFallbackPayload(
       return;
     }
     if (depth > FALLBACK_LIMITS.maxDepth) {
-      errors.push({
+      state.errors.push({
         code,
         path: formatPath(path),
         message: `Fallback custom payload exceeds nesting depth ${FALLBACK_LIMITS.maxDepth}`,
@@ -349,7 +430,7 @@ export function validateFallbackPayload(
     if (node === null || typeof node === 'boolean') return;
     if (typeof node === 'number') {
       if (!Number.isFinite(node)) {
-        errors.push({
+        state.errors.push({
           code,
           path: formatPath(path),
           message: 'Fallback custom payload numbers must be finite',
@@ -359,7 +440,7 @@ export function validateFallbackPayload(
     }
     if (typeof node === 'string') {
       if (node.length > LIMITS.textLength) {
-        errors.push({
+        state.errors.push({
           code,
           path: formatPath(path),
           message: `Fallback custom payload string exceeds ${LIMITS.textLength} characters`,
@@ -370,40 +451,15 @@ export function validateFallbackPayload(
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
         visit(node[i], [...path, i], depth + 1);
-        if (nodes > FALLBACK_LIMITS.maxNodes) return;
+        if (state.nodes > FALLBACK_LIMITS.maxNodes) return;
       }
       return;
     }
     if (typeof node === 'object') {
-      const proto = Object.getPrototypeOf(node);
-      if (proto !== Object.prototype && proto !== null) {
-        errors.push({
-          code,
-          path: formatPath(path),
-          message: 'Fallback custom payload must contain plain JSON objects',
-        });
-        return;
-      }
-      for (const key of Object.keys(node)) {
-        if (DANGEROUS_KEYS.has(key)) {
-          errors.push({
-            code,
-            path: formatPath([...path, key]),
-            message: `"${key}" cannot be used as a key in a custom payload`,
-            hint: 'Choose another key name.',
-          });
-          continue;
-        }
-        visit(
-          (node as Record<string, unknown>)[key],
-          [...path, key],
-          depth + 1,
-        );
-        if (nodes > FALLBACK_LIMITS.maxNodes) return;
-      }
+      visitFallbackObject(node, path, depth, state, visit);
       return;
     }
-    errors.push({
+    state.errors.push({
       code,
       path: formatPath(path),
       message: `Fallback custom payload cannot contain values of type "${typeof node}"`,
@@ -412,7 +468,7 @@ export function validateFallbackPayload(
   };
 
   visit(value, basePath, 0);
-  return errors;
+  return state.errors;
 }
 
 /**
