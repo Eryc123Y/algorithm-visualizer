@@ -104,11 +104,20 @@ function parseCurrent(
   }
 
   // Cross-structure link ids are unique across the whole trace (ADR 0007, 0049).
+  // Reserve every explicitly written link id across both top-level `links` and
+  // `steps[*].links` up front so generated `l0`, `l1`, ... ids never collide.
   const usedLinkIds = new Set<string>();
+  const reservedLinkIds = collectExplicitLinkIds(doc.links, doc.steps);
   const links =
     doc.links === undefined
       ? undefined
-      : parseInitialLinks(doc.links, structures, usedLinkIds, errors);
+      : parseInitialLinks(
+          doc.links,
+          structures,
+          usedLinkIds,
+          reservedLinkIds,
+          errors,
+        );
 
   const code = codeOf(doc.source, doc.sources);
   const steps = doc.steps.map((step, s) => {
@@ -128,7 +137,13 @@ function parseCurrent(
         ? undefined
         : step.links.flatMap((raw, a): LinkAction[] => {
             const path = ['steps', s, 'links', a];
-            const result = parseLinkAction(raw, structures, usedLinkIds, path);
+            const result = parseLinkAction(
+              raw,
+              structures,
+              usedLinkIds,
+              reservedLinkIds,
+              path,
+            );
             if (!result.ok) {
               errors.push(...result.error);
               return [];
@@ -573,26 +588,45 @@ function duplicateLinkId(
 }
 
 /**
+ * Collects all explicitly written link ids from top-level `links` and
+ * step-level `link` actions so omitted ids never generate a conflicting `l<n>`.
+ */
+function collectExplicitLinkIds(
+  rawLinks: readonly LinkDeclInput[] | undefined,
+  rawSteps: readonly {
+    readonly links?:
+      readonly { readonly type: string; [key: string]: unknown }[] | undefined;
+  }[],
+): Set<string> {
+  const reserved = new Set<string>();
+  for (const item of rawLinks ?? []) {
+    if (item.id !== undefined) reserved.add(item.id);
+  }
+  for (const step of rawSteps) {
+    for (const action of step.links ?? []) {
+      if (action.type === 'link' && typeof action['id'] === 'string')
+        reserved.add(action['id']);
+    }
+  }
+  return reserved;
+}
+
+/**
  * Validates and normalizes top-level `links` declarations (ADR 0049).
- * Written ids are reserved up front so generated `l0`, `l1`, ... ids never
- * collide with explicit ids written later in the array.
  */
 function parseInitialLinks(
   rawLinks: readonly LinkDeclInput[],
   structures: Readonly<Record<string, StructureDecl>>,
   usedLinkIds: Set<string>,
+  reservedLinkIds: ReadonlySet<string>,
   errors: ProtocolError[],
 ): LinkDecl[] {
-  const reserved = new Set<string>();
-  for (const item of rawLinks) {
-    if (item.id !== undefined) reserved.add(item.id);
-  }
   const normalized: LinkDecl[] = [];
   rawLinks.forEach((item, k) => {
     const path = ['links', k];
     let id: string;
     if (item.id === undefined) {
-      id = allocateLinkId(usedLinkIds, reserved);
+      id = allocateLinkId(usedLinkIds, reservedLinkIds);
     } else {
       id = item.id;
       if (usedLinkIds.has(id))
@@ -640,6 +674,7 @@ function parseLinkAction(
   raw: { type: string; [key: string]: unknown },
   structures: Readonly<Record<string, StructureDecl>>,
   usedLinkIds: Set<string>,
+  reservedLinkIds: ReadonlySet<string>,
   path: readonly PropertyKey[],
 ): Result<LinkAction, ProtocolError[]> {
   if (!(LINK_ACTION_TYPES as readonly string[]).includes(raw.type)) {
@@ -660,7 +695,7 @@ function parseLinkAction(
   if (action.type === 'link') {
     let id: string;
     if (action.id === undefined) {
-      id = allocateLinkId(usedLinkIds);
+      id = allocateLinkId(usedLinkIds, reservedLinkIds);
     } else {
       id = action.id;
       if (usedLinkIds.has(id))

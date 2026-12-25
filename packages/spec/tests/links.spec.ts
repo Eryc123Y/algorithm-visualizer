@@ -196,6 +196,78 @@ describe('cross-structure links (ADR 0049, protocol 1.3)', () => {
       type: 'link',
       id: 'l2',
     });
+
+    // Omitted initial link id avoids explicit l0 written in step.links (R1-P1-2).
+    const crossReserved = parseVisualization({
+      version: '1.3',
+      structures: {
+        A: { kind: 'array', initial: [1] },
+        B: { kind: 'array', initial: [2] },
+      },
+      links: [
+        {
+          from: { structure: 'A', index: 0 },
+          to: { structure: 'B', index: 0 },
+        },
+      ],
+      steps: [
+        {
+          actions: [],
+          links: [
+            {
+              type: 'link',
+              from: { structure: 'B', index: 0 },
+              to: { structure: 'A', index: 0 },
+            },
+            {
+              type: 'link',
+              id: 'l0',
+              from: { structure: 'A', index: 0 },
+              to: { structure: 'B', index: 0 },
+            },
+          ],
+        },
+      ],
+    });
+    expect(crossReserved.ok).toBe(true);
+    if (crossReserved.ok) {
+      expect(crossReserved.value.links?.[0]?.id).toBe('l1');
+      expect(
+        crossReserved.value.steps[0]?.links?.map((a) =>
+          'id' in a ? a.id : '',
+        ),
+      ).toEqual(['l2', 'l0']);
+    }
+
+    // Duplicate explicit id in step.links is still rejected with DUPLICATE_ID.
+    expect(
+      errorsOf({
+        version: '1.3',
+        structures: {
+          A: { kind: 'array', initial: [1] },
+          B: { kind: 'array', initial: [2] },
+        },
+        steps: [
+          {
+            actions: [],
+            links: [
+              {
+                type: 'link',
+                id: 'l0',
+                from: { structure: 'A', index: 0 },
+                to: { structure: 'B', index: 0 },
+              },
+              {
+                type: 'link',
+                id: 'l0',
+                from: { structure: 'B', index: 0 },
+                to: { structure: 'A', index: 0 },
+              },
+            ],
+          },
+        ],
+      }),
+    ).toEqual([{ code: 'DUPLICATE_ID', path: '$.steps[0].links[1].id' }]);
   });
 
   it('rejects unknown targets, wrong kind locators, same-structure links, and empty relink', () => {

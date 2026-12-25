@@ -22,12 +22,7 @@ import {
 } from '../links.ts';
 import type { Trace } from '../trace.ts';
 import { maxWidth } from './common.ts';
-import {
-  edgeLabelBox,
-  labelSegment,
-  separateEdgeLabels,
-  type Point,
-} from './edge-label.ts';
+import { edgeLabelBox, labelSegment, type Point } from './edge-label.ts';
 import type { LayoutFonts, LayoutOptions } from './options.ts';
 import type { SceneEdge, SceneItem } from './scene.ts';
 
@@ -127,11 +122,13 @@ export function linkMargins(
     ? Math.ceil(metrics.maxLabelWidth * o.indexFontSize) + 20
     : 0;
   const labelH = metrics.hasLabels ? o.indexFontSize + 12 : 0;
+  // Reserve both the outer routing band and full label width so labels placed
+  // outward from outer vertical tracks stay strictly inside canvas margins.
   return {
     top: o.padding + band + labelH,
     bottom: o.padding + band + labelH,
-    left: o.padding + Math.max(band, Math.ceil(labelW / 2) + 8),
-    right: o.padding + Math.max(band, labelW + 8),
+    left: o.padding + band + labelW,
+    right: o.padding + band + labelW,
     columnGap: Math.max(o.columnGap, band + 16 + Math.min(labelW, 64)),
     structureGap: Math.max(o.structureGap, band + 12 + labelH),
     tracks,
@@ -434,6 +431,37 @@ function pickHorizontalFace(
 }
 
 /**
+ * Builds the exit leg from `anchor` (in `block`) to vertical corridor `laneX`,
+ * using horizontal face `face` when unobstructed or stepping out via a clear
+ * top/bottom lane otherwise. When `reverse` is true, returns the entry leg
+ * from `laneX` into `anchor`.
+ */
+function legToVerticalCorridor(
+  anchor: Anchor,
+  block: PlacedBlock,
+  face: 'left' | 'right',
+  laneX: number,
+  otherY: number,
+  trackOffset: number,
+  reverse: boolean,
+): Point[] {
+  let pts: Point[];
+  if (faceIsClear(anchor, face, block)) {
+    const p = portOf(anchor, face);
+    pts = [p, { x: laneX, y: p.y }];
+  } else {
+    const vFace = pickVerticalFace(anchor, block, otherY);
+    const laneY =
+      vFace === 'top'
+        ? block.rect.y1 - trackOffset
+        : block.rect.y2 + trackOffset;
+    const p = portOf(anchor, vFace);
+    pts = [p, { x: p.x, y: laneY }, { x: laneX, y: laneY }];
+  }
+  return reverse ? pts.reverse() : pts;
+}
+
+/**
  * Computes an orthogonal channel path from `from` (in `blockA`) to `to` (in
  * `blockB`) using lane `trackOffset` within reserved corridors.
  */
@@ -451,48 +479,35 @@ function routeOrthogonal(
     const rightCol = columns[Math.max(blockA.column, blockB.column)]!;
     const gapSpan = rightCol.x1 - leftCol.x2;
     const midX = leftCol.x2 + Math.min(trackOffset, Math.max(8, gapSpan - 8));
-
     const faceA: 'left' | 'right' =
       blockA.column < blockB.column ? 'right' : 'left';
     const faceB: 'left' | 'right' =
       blockB.column < blockA.column ? 'right' : 'left';
-
-    const startPts: Point[] = [];
-    if (faceIsClear(from, faceA, blockA)) {
-      const p = portOf(from, faceA);
-      startPts.push(p, { x: midX, y: p.y });
-    } else {
-      const vA = pickVerticalFace(from, blockA, to.cy);
-      const laneYA =
-        vA === 'top'
-          ? blockA.rect.y1 - trackOffset
-          : blockA.rect.y2 + trackOffset;
-      const p = portOf(from, vA);
-      startPts.push(p, { x: p.x, y: laneYA }, { x: midX, y: laneYA });
-    }
-
-    const endPts: Point[] = [];
-    if (faceIsClear(to, faceB, blockB)) {
-      const p = portOf(to, faceB);
-      endPts.push({ x: midX, y: p.y }, p);
-    } else {
-      const vB = pickVerticalFace(to, blockB, from.cy);
-      const laneYB =
-        vB === 'top'
-          ? blockB.rect.y1 - trackOffset
-          : blockB.rect.y2 + trackOffset;
-      const p = portOf(to, vB);
-      endPts.push({ x: midX, y: laneYB }, { x: p.x, y: laneYB }, p);
-    }
-
-    return simplifyPath([...startPts, ...endPts]);
+    return simplifyPath([
+      ...legToVerticalCorridor(
+        from,
+        blockA,
+        faceA,
+        midX,
+        to.cy,
+        trackOffset,
+        false,
+      ),
+      ...legToVerticalCorridor(
+        to,
+        blockB,
+        faceB,
+        midX,
+        from.cy,
+        trackOffset,
+        true,
+      ),
+    ]);
   }
 
   // Case 2: Same column (narrow layout, or two structures stacked in one column).
   const col = columns[blockA.column]!;
-  const adjacent = Math.abs(blockA.row - blockB.row) === 1;
-
-  if (adjacent) {
+  if (Math.abs(blockA.row - blockB.row) === 1) {
     const upper = blockA.row < blockB.row ? blockA : blockB;
     const lower = blockA.row < blockB.row ? blockB : blockA;
     const gapSpan = lower.rect.y1 - upper.rect.y2;
@@ -500,18 +515,14 @@ function routeOrthogonal(
       upper.rect.y2 + Math.min(trackOffset, Math.max(8, gapSpan - 8));
     const vA: 'top' | 'bottom' = blockA.row < blockB.row ? 'bottom' : 'top';
     const vB: 'top' | 'bottom' = blockA.row < blockB.row ? 'top' : 'bottom';
-    const clearA = faceIsClear(from, vA, blockA);
-    const clearB = faceIsClear(to, vB, blockB);
-
-    if (clearA && clearB) {
+    if (faceIsClear(from, vA, blockA) && faceIsClear(to, vB, blockB)) {
       const pA = portOf(from, vA);
       const pB = portOf(to, vB);
       return simplifyPath([pA, { x: pA.x, y: midY }, { x: pB.x, y: midY }, pB]);
     }
   }
 
-  // Non-adjacent rows in the same column, or facing vertical face blocked by
-  // sibling cells: route cleanly through the outer vertical corridor of the column.
+  // Non-adjacent rows or blocked facing ports: route via outer vertical corridor.
   const preferSide: 'left' | 'right' =
     blockA.column === 0 && columns.length > 1 ? 'left' : 'right';
   const sideA = pickHorizontalFace(from, blockA, preferSide);
@@ -519,60 +530,126 @@ function routeOrthogonal(
   const side: 'left' | 'right' = sideA === sideB ? sideA : preferSide;
   const laneX = side === 'right' ? col.x2 + trackOffset : col.x1 - trackOffset;
 
-  const startPts: Point[] = [];
-  if (faceIsClear(from, side, blockA)) {
-    const p = portOf(from, side);
-    startPts.push(p, { x: laneX, y: p.y });
-  } else {
-    const vA = pickVerticalFace(from, blockA, to.cy);
-    const laneYA =
-      vA === 'top'
-        ? blockA.rect.y1 - trackOffset
-        : blockA.rect.y2 + trackOffset;
-    const p = portOf(from, vA);
-    startPts.push(p, { x: p.x, y: laneYA }, { x: laneX, y: laneYA });
-  }
-
-  const endPts: Point[] = [];
-  if (faceIsClear(to, side, blockB)) {
-    const p = portOf(to, side);
-    endPts.push({ x: laneX, y: p.y }, p);
-  } else {
-    const vB = pickVerticalFace(to, blockB, from.cy);
-    const laneYB =
-      vB === 'top'
-        ? blockB.rect.y1 - trackOffset
-        : blockB.rect.y2 + trackOffset;
-    const p = portOf(to, vB);
-    endPts.push({ x: laneX, y: laneYB }, { x: p.x, y: laneYB }, p);
-  }
-
-  return simplifyPath([...startPts, ...endPts]);
+  return simplifyPath([
+    ...legToVerticalCorridor(
+      from,
+      blockA,
+      side,
+      laneX,
+      to.cy,
+      trackOffset,
+      false,
+    ),
+    ...legToVerticalCorridor(
+      to,
+      blockB,
+      side,
+      laneX,
+      from.cy,
+      trackOffset,
+      true,
+    ),
+  ]);
 }
 
-/** Chooses `labelSide` so an edge's label stays strictly within scene bounds. */
-function fitLabelSide(
-  edge: SceneEdge,
+const LABEL_ATS: readonly number[] = [0.5, 0.38, 0.62, 0.28, 0.72];
+
+/** Collects bounding rectangles of all boxes, nodes, and badges across blocks. */
+function allStructureObstacles(
+  blocks: ReadonlyMap<string, PlacedBlock>,
+): Rect[] {
+  const empty = new Set<string>();
+  const out: Rect[] = [];
+  for (const block of blocks.values()) {
+    for (const r of blockObstacles(block, empty)) out.push(r);
+  }
+  return out;
+}
+
+/**
+ * Minimum distance from `box` to any obstacle rect (negative when overlapping).
+ */
+function minRectClearance(box: Rect, obstacles: readonly Rect[]): number {
+  let min = Infinity;
+  for (const r of obstacles) {
+    const dx = Math.max(r.x1 - box.x2, box.x1 - r.x2);
+    const dy = Math.max(r.y1 - box.y2, box.y1 - r.y2);
+    const dist =
+      dx > 0 || dy > 0
+        ? Math.hypot(Math.max(0, dx), Math.max(0, dy))
+        : Math.max(dx, dy);
+    if (dist < min) min = dist;
+  }
+  return min;
+}
+
+/**
+ * Places each cross-structure link's optional label strictly inside canvas
+ * bounds while avoiding structure cells, nodes, badges, and earlier link labels.
+ */
+function placeCrossLinkLabels(
+  edges: readonly SceneEdge[],
+  blocks: ReadonlyMap<string, PlacedBlock>,
   sceneWidth: number,
   sceneHeight: number,
   fonts: LayoutFonts,
-): SceneEdge {
-  if (edge.label === undefined) return edge;
-  const [a, b] = labelSegment(edge);
-  const inside = (side: 'left' | 'right' | undefined) => {
-    const candidate = side === undefined ? edge : { ...edge, labelSide: side };
-    const box = edgeLabelBox(candidate, a, b, fonts.value);
-    return (
-      box.x - box.halfWidth >= 2 &&
-      box.x + box.halfWidth <= sceneWidth - 2 &&
-      box.y - box.halfHeight >= 2 &&
-      box.y + box.halfHeight <= sceneHeight - 2
-    );
-  };
-  if (inside(undefined)) return edge;
-  if (inside('left')) return { ...edge, labelSide: 'left' };
-  if (inside('right')) return { ...edge, labelSide: 'right' };
-  return edge;
+): SceneEdge[] {
+  const obstacles = allStructureObstacles(blocks);
+  const placedLabels: Rect[] = [];
+
+  return edges.map((edge) => {
+    if (edge.label === undefined) return edge;
+    const [a, b] = labelSegment(edge);
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 0.5) return edge;
+
+    const sides: readonly ('left' | 'right')[] = ['left', 'right'];
+    let best:
+      | {
+          side: 'left' | 'right';
+          at: number;
+          box: Rect;
+          inside: boolean;
+          clear: number;
+        }
+      | undefined;
+
+    for (const at of LABEL_ATS) {
+      for (const side of sides) {
+        const candidate: SceneEdge = { ...edge, labelSide: side, labelAt: at };
+        const lb = edgeLabelBox(candidate, a, b, fonts.value, at);
+        const box: Rect = {
+          x1: lb.x - lb.halfWidth - 1,
+          y1: lb.y - lb.halfHeight - 1,
+          x2: lb.x + lb.halfWidth + 1,
+          y2: lb.y + lb.halfHeight + 1,
+        };
+        const inside =
+          box.x1 >= 2 &&
+          box.x2 <= sceneWidth - 2 &&
+          box.y1 >= 2 &&
+          box.y2 <= sceneHeight - 2;
+        const clear = Math.min(
+          minRectClearance(box, obstacles),
+          minRectClearance(box, placedLabels),
+        );
+        const better =
+          best === undefined ||
+          (inside && !best.inside) ||
+          (inside === best.inside &&
+            ((clear >= 2 && best.clear < 2) ||
+              (clear >= 2 === best.clear >= 2 && clear > best.clear + 0.5)));
+        if (better) best = { side, at, box, inside, clear };
+      }
+    }
+
+    if (best === undefined) return edge;
+    placedLabels.push(best.box);
+    return {
+      ...edge,
+      labelSide: best.side,
+      ...(best.at === 0.5 ? {} : { labelAt: best.at }),
+    };
+  });
 }
 
 /**
@@ -661,10 +738,16 @@ export function layoutCrossLinks(
       description: describeLink(entry.link, options.locale),
       fontSize: options.indexFontSize,
     };
-    edges.push(fitLabelSide(rawEdge, sceneWidth, sceneHeight, options.fonts));
+    edges.push(rawEdge);
   });
 
   // Avoid unused param warning if vis is reserved for future theme/title metadata.
   void vis;
-  return separateEdgeLabels(edges, options.fonts.value);
+  return placeCrossLinkLabels(
+    edges,
+    blocks,
+    sceneWidth,
+    sceneHeight,
+    options.fonts,
+  );
 }

@@ -336,6 +336,7 @@ ${k.actions
 <h2 id="marks">标记与引用</h2>
 <p>比较、高亮、peek、表格依赖和交换标记只持续一步。访问、已确定标记、指针、分组、注释、边标记、平面的选中状态、标签和直线会一直保留，直到被改动或目标消失。图、表格和散列表有 <code>resetMarks</code>。指针目标为 null 时移除该指针。</p>
 <p>数组的模式串需要行视图，并要求文本保持不变：存在模式串时，<code>set</code>、<code>swap</code>、<code>insert</code> 和 <code>remove</code> 都会被拒绝。模式串的 <code>check</code> 与实际文本比较，所以引擎会拒绝错误的匹配声明。树的边按子节点寻址，图的边按边 id 寻址。无向边 <code>["B","A"]</code> 的 id 仍是 <code>B-A</code>。</p>
+<p>在协议 <code>"1.3"</code> 中，顶层 <code>links</code> 和步骤级 <code>links</code> 动作（<code>link</code>、<code>unlink</code>、<code>relink</code>、<code>highlight</code>）可以连接两个不同的结构，端点按结构类型使用 <code>id</code>（<code>skipList</code> 可附带 <code>level</code>）、<code>index</code>（<code>array</code>、<code>stack</code>、<code>queue</code>、<code>linkedList</code>）、<code>cell</code>（<code>table</code>）或 <code>bucket</code>（<code>hashTable</code>）。</p>
 
 <h2 id="validate">分享前校验和查看</h2>
 <p>把第一个完整示例存为 <code>stack.json</code>，然后用<a href="${root}guide/cli/">命令行</a>：</p>

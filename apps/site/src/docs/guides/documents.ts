@@ -339,6 +339,7 @@ ${k.actions
 <h2 id="marks">Marks and references</h2>
 <p>Comparisons, highlights, peeks, table dependencies and swap marks last one step. Visits, settled marks, pointers, groups, annotations, edge marks, plane selections, labels and lines persist until changed or their target disappears. Graphs, tables and hash tables have <code>resetMarks</code>. A null pointer target removes the pointer.</p>
 <p>Array patterns need the row view and keep the text fixed: <code>set</code>, <code>swap</code>, <code>insert</code> and <code>remove</code> are refused while a pattern exists. Pattern <code>check</code> compares against the actual text, so the engine rejects false matching claims. Tree edges are addressed by child node; graph edges by edge id. The undirected edge <code>["B","A"]</code> still has id <code>B-A</code>.</p>
+<p>In protocol <code>"1.3"</code>, top-level <code>links</code> and step-level <code>links</code> actions (<code>link</code>, <code>unlink</code>, <code>relink</code>, <code>highlight</code>) connect two distinct structures using <code>id</code> (with optional <code>level</code> for <code>skipList</code>), <code>index</code> (<code>array</code>, <code>stack</code>, <code>queue</code>, <code>linkedList</code>), <code>cell</code> (<code>table</code>), or <code>bucket</code> (<code>hashTable</code>).</p>
 
 <h2 id="validate">Validate and inspect before sharing</h2>
 <p>Save the first complete example as <code>stack.json</code>, then use the <a href="${root}guide/cli/">CLI</a>:</p>

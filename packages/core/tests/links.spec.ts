@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   compileTrace,
+  defaultFonts,
   defaultLayoutOptions,
+  edgeLabelBox,
+  labelSegment,
   layoutState,
   layoutTrace,
   loadTrace,
@@ -349,5 +352,63 @@ describe('cross-structure links in @algomotion/core', () => {
     );
     const traced = layoutTrace(loaded.value, defaultLayoutOptions).sceneAt(0);
     expect(traced).toEqual(direct);
+  });
+
+  it('places outer left- and right-corridor link labels outward without overlapping cells (R1-P1-3)', () => {
+    const doc = {
+      version: '1.3',
+      title: 'Outer corridor labels',
+      structures: {
+        A: { kind: 'array', initial: [10, 20] },
+        Mid: { kind: 'array', initial: [30, 40] },
+        B: { kind: 'array', initial: [50, 60] },
+        SideA: { kind: 'array', place: 'side', initial: [70] },
+        SideMid: { kind: 'array', place: 'side', initial: [80] },
+        SideB: { kind: 'array', place: 'side', initial: [90] },
+      },
+      links: [
+        {
+          id: 'leftJump',
+          from: { structure: 'A', index: 0 },
+          to: { structure: 'B', index: 0 },
+          label: 'jump',
+        },
+        {
+          id: 'rightJump',
+          from: { structure: 'SideA', index: 0 },
+          to: { structure: 'SideB', index: 0 },
+          label: 'skip',
+        },
+      ],
+      steps: [],
+    };
+    const loaded = loadTrace(doc);
+    if (!loaded.ok) throw new Error(JSON.stringify(loaded.error));
+    const scene = layoutTrace(loaded.value, { layout: 'wide' }).sceneAt(0);
+    expect(sceneProblems(scene)).toEqual([]);
+    expect(overlapProblems(scene)).toEqual([]);
+
+    const boxes = scene.items.filter((i) => i.type === 'box');
+    const linkEdges = scene.items.filter(
+      (i): i is SceneEdge =>
+        i.type === 'edge' && i.key.startsWith('$links/edge/'),
+    );
+    expect(linkEdges).toHaveLength(2);
+    for (const edge of linkEdges) {
+      const [a, b] = labelSegment(edge);
+      const lb = edgeLabelBox(edge, a, b, defaultFonts.value);
+      const lx1 = lb.x - lb.halfWidth;
+      const ly1 = lb.y - lb.halfHeight;
+      const lx2 = lb.x + lb.halfWidth;
+      const ly2 = lb.y + lb.halfHeight;
+      for (const box of boxes) {
+        const overlaps =
+          lx1 < box.x + box.width &&
+          box.x < lx2 &&
+          ly1 < box.y + box.height &&
+          box.y < ly2;
+        expect(overlaps, `${edge.key} label overlaps ${box.key}`).toBe(false);
+      }
+    }
   });
 });

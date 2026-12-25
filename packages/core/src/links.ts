@@ -13,6 +13,7 @@ import {
   LIMITS,
   ok,
   SKIP_LIST_HEAD,
+  type IdEndpoint,
   type LinkAction,
   type LinkDecl,
   type LinkEndpoint,
@@ -21,7 +22,7 @@ import {
 } from '@algomotion/spec';
 
 import type { EngineError, ReduceError } from './errors.ts';
-import type { VisualizationState } from './kinds/index.ts';
+import type { KindedState, VisualizationState } from './kinds/index.ts';
 
 /** One live directed cross-structure link in a frame. */
 export interface ActiveLink {
@@ -138,7 +139,15 @@ export function validateEndpointInState(
     return undefined;
   }
 
-  // IdEndpoint
+  return validateIdEndpointInState(endpoint, entry, path);
+}
+
+/** Validates an `id` (and optional `skipList` `level`) endpoint against `entry`. */
+function validateIdEndpointInState(
+  endpoint: IdEndpoint,
+  entry: KindedState,
+  path: readonly PropertyKey[],
+): ReduceError | undefined {
   if (endpoint.level !== undefined && entry.kind !== 'skipList') {
     return {
       code: 'INVALID_OPERATION',
@@ -325,6 +334,133 @@ export function beginLinkStep(layer: LinkLayerState): LinkLayerState {
   return layer.highlight.length === 0 ? layer : { ...layer, highlight: [] };
 }
 
+/** Applies one `link` action, returning an error or appending to `links`. */
+function applyLinkCreate(
+  links: ActiveLink[],
+  action: Extract<LinkAction, { readonly type: 'link' }>,
+  state: VisualizationState,
+): ReduceError | undefined {
+  if (links.some((l) => l.id === action.id)) {
+    return {
+      code: 'DUPLICATE_ID',
+      path: ['id'],
+      message: `Link "${action.id}" already exists`,
+    };
+  }
+  if (links.length >= LIMITS.links) {
+    return {
+      code: 'LIMIT_EXCEEDED',
+      message: `At most ${LIMITS.links} active cross-structure links are allowed`,
+    };
+  }
+  if (action.from.structure === action.to.structure) {
+    return {
+      code: 'INVALID_OPERATION',
+      path: ['to', 'structure'],
+      message: `Cross-structure link "${action.id}" cannot connect "${action.from.structure}" to itself`,
+    };
+  }
+  const fromErr = validateEndpointInState(action.from, state, ['from']);
+  if (fromErr !== undefined) return fromErr;
+  const toErr = validateEndpointInState(action.to, state, ['to']);
+  if (toErr !== undefined) return toErr;
+  links.push({
+    id: action.id,
+    from: action.from,
+    to: action.to,
+    ...(action.label === undefined ? {} : { label: action.label }),
+  });
+  return undefined;
+}
+
+/** Applies one `relink` action in place while preserving link id and order. */
+function applyLinkRelink(
+  links: ActiveLink[],
+  action: Extract<LinkAction, { readonly type: 'relink' }>,
+  state: VisualizationState,
+): ReduceError | undefined {
+  const at = links.findIndex((l) => l.id === action.id);
+  if (at < 0) {
+    return {
+      code: 'NOT_FOUND',
+      path: ['id'],
+      message: `No active link named "${action.id}"`,
+    };
+  }
+  const current = links[at]!;
+  const nextFrom = action.from ?? current.from;
+  const nextTo = action.to ?? current.to;
+  const nextLabel =
+    action.label === undefined
+      ? current.label
+      : action.label === null
+        ? undefined
+        : action.label;
+  if (nextFrom.structure === nextTo.structure) {
+    return {
+      code: 'INVALID_OPERATION',
+      path:
+        action.to !== undefined ? ['to', 'structure'] : ['from', 'structure'],
+      message: `Cross-structure link "${action.id}" cannot connect "${nextFrom.structure}" to itself`,
+    };
+  }
+  const fromErr = validateEndpointInState(
+    nextFrom,
+    state,
+    action.from !== undefined ? ['from'] : ['id'],
+  );
+  if (fromErr !== undefined) return fromErr;
+  const toErr = validateEndpointInState(
+    nextTo,
+    state,
+    action.to !== undefined ? ['to'] : ['id'],
+  );
+  if (toErr !== undefined) return toErr;
+  links[at] = {
+    id: current.id,
+    from: nextFrom,
+    to: nextTo,
+    ...(nextLabel === undefined ? {} : { label: nextLabel }),
+  };
+  return undefined;
+}
+
+/** Validates and deduplicates one `highlight` action against active links. */
+function applyLinkHighlight(
+  links: readonly ActiveLink[],
+  action: Extract<LinkAction, { readonly type: 'highlight' }>,
+  state: VisualizationState,
+): Result<string[], ReduceError> {
+  const seen = new Set<string>();
+  const nextHighlight: string[] = [];
+  for (const [k, id] of action.ids.entries()) {
+    const found = links.find((l) => l.id === id);
+    if (found === undefined) {
+      return err({
+        code: 'NOT_FOUND',
+        path: ['ids', k],
+        message: `No active link named "${id}"`,
+      });
+    }
+    if (
+      !endpointExists(found.from, state) ||
+      !endpointExists(found.to, state)
+    ) {
+      return err({
+        code: 'NOT_FOUND',
+        path: ['ids', k],
+        message: `Link "${id}" points to an element that was removed in this step`,
+        hint: 'Unlink or relink it instead of highlighting it.',
+      });
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      nextHighlight.push(id);
+    }
+  }
+  return ok(nextHighlight);
+}
+
 /**
  * Applies one step's `links` actions against the post-action `state`, then
  * prunes any link whose endpoint ceased to exist during the step's structure
@@ -341,46 +477,8 @@ export function applyLinkStep(
   for (const [index, action] of (actions ?? []).entries()) {
     switch (action.type) {
       case 'link': {
-        if (links.some((l) => l.id === action.id)) {
-          return err({
-            action: index,
-            error: {
-              code: 'DUPLICATE_ID',
-              path: ['id'],
-              message: `Link "${action.id}" already exists`,
-            },
-          });
-        }
-        if (links.length >= LIMITS.links) {
-          return err({
-            action: index,
-            error: {
-              code: 'LIMIT_EXCEEDED',
-              message: `At most ${LIMITS.links} active cross-structure links are allowed`,
-            },
-          });
-        }
-        if (action.from.structure === action.to.structure) {
-          return err({
-            action: index,
-            error: {
-              code: 'INVALID_OPERATION',
-              path: ['to', 'structure'],
-              message: `Cross-structure link "${action.id}" cannot connect "${action.from.structure}" to itself`,
-            },
-          });
-        }
-        const fromErr = validateEndpointInState(action.from, state, ['from']);
-        if (fromErr !== undefined)
-          return err({ action: index, error: fromErr });
-        const toErr = validateEndpointInState(action.to, state, ['to']);
-        if (toErr !== undefined) return err({ action: index, error: toErr });
-        links.push({
-          id: action.id,
-          from: action.from,
-          to: action.to,
-          ...(action.label === undefined ? {} : { label: action.label }),
-        });
+        const error = applyLinkCreate(links, action, state);
+        if (error !== undefined) return err({ action: index, error });
         break;
       }
       case 'unlink': {
@@ -400,95 +498,14 @@ export function applyLinkStep(
         break;
       }
       case 'relink': {
-        const at = links.findIndex((l) => l.id === action.id);
-        if (at < 0) {
-          return err({
-            action: index,
-            error: {
-              code: 'NOT_FOUND',
-              path: ['id'],
-              message: `No active link named "${action.id}"`,
-            },
-          });
-        }
-        const current = links[at]!;
-        const nextFrom = action.from ?? current.from;
-        const nextTo = action.to ?? current.to;
-        const nextLabel =
-          action.label === undefined
-            ? current.label
-            : action.label === null
-              ? undefined
-              : action.label;
-        if (nextFrom.structure === nextTo.structure) {
-          return err({
-            action: index,
-            error: {
-              code: 'INVALID_OPERATION',
-              path:
-                action.to !== undefined
-                  ? ['to', 'structure']
-                  : ['from', 'structure'],
-              message: `Cross-structure link "${action.id}" cannot connect "${nextFrom.structure}" to itself`,
-            },
-          });
-        }
-        const fromErr = validateEndpointInState(
-          nextFrom,
-          state,
-          action.from !== undefined ? ['from'] : ['id'],
-        );
-        if (fromErr !== undefined)
-          return err({ action: index, error: fromErr });
-        const toErr = validateEndpointInState(
-          nextTo,
-          state,
-          action.to !== undefined ? ['to'] : ['id'],
-        );
-        if (toErr !== undefined) return err({ action: index, error: toErr });
-        links[at] = {
-          id: current.id,
-          from: nextFrom,
-          to: nextTo,
-          ...(nextLabel === undefined ? {} : { label: nextLabel }),
-        };
+        const error = applyLinkRelink(links, action, state);
+        if (error !== undefined) return err({ action: index, error });
         break;
       }
       case 'highlight': {
-        const seen = new Set<string>();
-        const nextHighlight: string[] = [];
-        for (const [k, id] of action.ids.entries()) {
-          const found = links.find((l) => l.id === id);
-          if (found === undefined) {
-            return err({
-              action: index,
-              error: {
-                code: 'NOT_FOUND',
-                path: ['ids', k],
-                message: `No active link named "${id}"`,
-              },
-            });
-          }
-          if (
-            !endpointExists(found.from, state) ||
-            !endpointExists(found.to, state)
-          ) {
-            return err({
-              action: index,
-              error: {
-                code: 'NOT_FOUND',
-                path: ['ids', k],
-                message: `Link "${id}" points to an element that was removed in this step`,
-                hint: 'Unlink or relink it instead of highlighting it.',
-              },
-            });
-          }
-          if (!seen.has(id)) {
-            seen.add(id);
-            nextHighlight.push(id);
-          }
-        }
-        highlight = nextHighlight;
+        const result = applyLinkHighlight(links, action, state);
+        if (!result.ok) return err({ action: index, error: result.error });
+        highlight = result.value;
         break;
       }
       default: {

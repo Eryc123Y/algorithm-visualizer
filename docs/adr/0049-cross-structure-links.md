@@ -143,7 +143,7 @@ export interface LinkLayerState {
 - **`@algomotion/recipes`**: `Recorder` and `Trace` gain `declareLink`, `link`, `unlink`, `relink`, and `highlightLinks`. `StructureDef` gains optional `initialLinks(state, calls, locale)` so data-structure modules can emit frame-0 links cleanly.
 - **Showcase upgrades** (all 5 code languages `pseudocode`, `python`, `cpp`, `java`, `javascript` and both `en`/`zh` locales preserved):
   - **`lru-cache`**: declares initial cross-structure links from `map` cell `[slot, 0]` to each `cache` node `id`, highlights the traversed link on `get` hit and `put` update/insert, follows promoted nodes automatically by `id`, and unlinks on eviction.
-  - **`fibonacci-heap`**: during `CONSOLIDATE` (`extract-min` and `delete`), links array slot `A[d]` to root node `x` in `H` on `store`, highlights and unlinks when linking equal-degree roots, and unlinks slots on `rebuild`.
+  - **`fibonacci-heap`**: during `CONSOLIDATE` (`extract-min` and `delete`), links array slot `A[d]` to root node `x` in `H` on `store`, unlinks the cleared slot when linking equal-degree roots, highlights active slot links on `rebuild` (aligned with `A`'s populated cells), and unlinks them when the next operation clears `A`.
 - **`@algomotion/mcp`**: `validate.ts` counts `step.links` when checking `EMPTY_STEP`; `inspect.ts` reports active `links` and `highlightedLinks` in `FrameReport` and `formatInspect` (omitted when none exist); `guide/overview.md` documents protocol 1.3 and includes a validated cross-structure link example.
 
 ### Rejected

@@ -355,10 +355,20 @@ function paintEdge(e: SceneEdge, t: SvgTheme): PaintedItem[] {
   const length = Math.hypot(dx, dy);
   const items: PaintedItem[] = [];
 
-  if (e.via !== undefined && e.via.length > 0) {
-    // A routed edge: a polyline relative to its start, the head along the
-    // last segment, and the label beside the middle segment.
-    const points = [{ x: e.x1, y: e.y1 }, ...e.via, { x: e.x2, y: e.y2 }];
+  // Routed edges and all dashed cross-structure links (ADR 0049) use an
+  // unscaled `<path>` in 1:1 scene coordinates so `stroke-dasharray` is never
+  // stretched by `scaleX` and straight-to-bent frame transitions stay smooth.
+  if (
+    length >= 0.5 &&
+    (e.dashed === true || (e.via !== undefined && e.via.length > 0))
+  ) {
+    // A routed or dashed edge: polyline relative to its start, head along the
+    // last segment, and label beside the middle segment.
+    const points = [
+      { x: e.x1, y: e.y1 },
+      ...(e.via ?? []),
+      { x: e.x2, y: e.y2 },
+    ];
     const last = points.at(-2)!;
     const lastAngle = Math.atan2(e.y2 - last.y, e.x2 - last.x);
     const lastLength = Math.hypot(e.x2 - last.x, e.y2 - last.y);
