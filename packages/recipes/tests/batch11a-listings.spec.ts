@@ -241,7 +241,7 @@ function examples(target: Target) {
     },
   ];
   return cases.map(({ id, types, test }) => {
-    const code = algorithms.find((a) => a.id === id)!.code[target]!.code;
+    const code = algorithms.find((a) => a.id === id)!.code[target].code;
     return { id, source: types + '\n' + code + '\n', test };
   });
 }

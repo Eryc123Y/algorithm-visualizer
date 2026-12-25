@@ -143,6 +143,255 @@ export const anySegmentsIntersect = defineAlgorithm({
                   T.remove(s)  # @delete
           return False  # @done
     `,
+    cpp: `
+      // Pt holds (long long x, y) and Seg holds (int id; Pt from, to).
+      long long cross(Pt o, Pt a, Pt b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      bool onSegment(Seg s, Pt p) {
+          bool xOk = min(s.from.x, s.to.x) <= p.x && p.x <= max(s.from.x, s.to.x);
+          bool yOk = min(s.from.y, s.to.y) <= p.y && p.y <= max(s.from.y, s.to.y);
+          return xOk && yOk;
+      }
+
+      bool intersect(Seg s, Seg t) {
+          long long d1 = cross(t.from, t.to, s.from), d2 = cross(t.from, t.to, s.to);
+          long long d3 = cross(s.from, s.to, t.from), d4 = cross(s.from, s.to, t.to);
+          if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+              && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+              return true;
+          }
+          if ((d1 == 0 && onSegment(t, s.from)) || (d2 == 0 && onSegment(t, s.to))) {
+              return true;
+          }
+          return (d3 == 0 && onSegment(s, t.from)) || (d4 == 0 && onSegment(s, t.to));
+      }
+
+      pair<Pt, Pt> ends(Seg s) {
+          return (s.from.x < s.to.x) ? make_pair(s.from, s.to) : make_pair(s.to, s.from);
+      }
+
+      double yAt(Seg s, double x) {
+          auto [l, r] = ends(s);
+          return l.y + double(r.y - l.y) * (x - l.x) / double(r.x - l.x);
+      }
+
+      double slope(Seg s) {
+          auto [l, r] = ends(s);
+          return double(r.y - l.y) / double(r.x - l.x);
+      }
+
+      bool anySegmentsIntersect(const vector<Seg>& S) {
+          struct Event { long long x, y; bool left; Seg s; };
+          vector<Event> events;
+          for (Seg s : S) {
+              auto [l, r] = ends(s);
+              events.push_back({l.x, l.y, true, s});
+              events.push_back({r.x, r.y, false, s});
+          }
+          sort(events.begin(), events.end(), [](const Event& a, const Event& b) {
+              if (a.x != b.x) {
+                  return a.x < b.x;
+              }
+              if (a.left != b.left) {
+                  return a.left;
+              }
+              return a.y < b.y;
+          });
+          vector<Seg> T;
+          for (const Event& e : events) {  // @event
+              if (e.left) {
+                  int at = 0;
+                  while (at < int(T.size())) {
+                      double dy = yAt(T[at], double(e.x)) - double(e.y);
+                      if (dy < -1e-9 || (abs(dy) <= 1e-9 && slope(T[at]) < slope(e.s))) {
+                          at++;
+                      } else {
+                          break;
+                      }
+                  }
+                  T.insert(T.begin() + at, e.s);  // @insert
+                  if ((at + 1 < int(T.size()) && intersect(e.s, T[at + 1]))
+                      || (at > 0 && intersect(e.s, T[at - 1]))) {  // @test
+                      return true;  // @found
+                  }
+              } else {
+                  int at = 0;
+                  while (T[at].id != e.s.id) {
+                      at++;
+                  }
+                  if (at > 0 && at + 1 < int(T.size()) && intersect(T[at + 1], T[at - 1])) {  // @test-around
+                      return true;
+                  }
+                  T.erase(T.begin() + at);  // @delete
+              }
+          }
+          return false;  // @done
+      }
+    `,
+    java: `
+      // Pt holds (long x, y) and Seg holds (int id; Pt from, to).
+      static long cross(Pt o, Pt a, Pt b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      static boolean onSegment(Seg s, Pt p) {
+          boolean xOk = Math.min(s.from.x, s.to.x) <= p.x && p.x <= Math.max(s.from.x, s.to.x);
+          boolean yOk = Math.min(s.from.y, s.to.y) <= p.y && p.y <= Math.max(s.from.y, s.to.y);
+          return xOk && yOk;
+      }
+
+      static boolean intersect(Seg s, Seg t) {
+          long d1 = cross(t.from, t.to, s.from), d2 = cross(t.from, t.to, s.to);
+          long d3 = cross(s.from, s.to, t.from), d4 = cross(s.from, s.to, t.to);
+          if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+              && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+              return true;
+          }
+          if ((d1 == 0 && onSegment(t, s.from)) || (d2 == 0 && onSegment(t, s.to))) {
+              return true;
+          }
+          return (d3 == 0 && onSegment(s, t.from)) || (d4 == 0 && onSegment(s, t.to));
+      }
+
+      static Pt leftEnd(Seg s) {
+          return s.from.x < s.to.x ? s.from : s.to;
+      }
+
+      static Pt rightEnd(Seg s) {
+          return s.from.x < s.to.x ? s.to : s.from;
+      }
+
+      static double yAt(Seg s, double x) {
+          Pt l = leftEnd(s), r = rightEnd(s);
+          return l.y + (double) (r.y - l.y) * (x - l.x) / (double) (r.x - l.x);
+      }
+
+      static double slope(Seg s) {
+          Pt l = leftEnd(s), r = rightEnd(s);
+          return (double) (r.y - l.y) / (double) (r.x - l.x);
+      }
+
+      static boolean anySegmentsIntersect(List<Seg> S) {
+          List<Event> events = new ArrayList<>();
+          for (Seg s : S) {
+              Pt l = leftEnd(s), r = rightEnd(s);
+              events.add(new Event(l.x, l.y, true, s));
+              events.add(new Event(r.x, r.y, false, s));
+          }
+          events.sort((a, b) -> {
+              if (a.x != b.x) {
+                  return Long.compare(a.x, b.x);
+              }
+              if (a.left != b.left) {
+                  return a.left ? -1 : 1;
+              }
+              return Long.compare(a.y, b.y);
+          });
+          List<Seg> T = new ArrayList<>();
+          for (Event e : events) {  // @event
+              if (e.left) {
+                  int at = 0;
+                  while (at < T.size()) {
+                      double dy = yAt(T.get(at), e.x) - e.y;
+                      if (dy < -1e-9 || (Math.abs(dy) <= 1e-9 && slope(T.get(at)) < slope(e.s))) {
+                          at++;
+                      } else {
+                          break;
+                      }
+                  }
+                  T.add(at, e.s);  // @insert
+                  if ((at + 1 < T.size() && intersect(e.s, T.get(at + 1)))
+                      || (at > 0 && intersect(e.s, T.get(at - 1)))) {  // @test
+                      return true;  // @found
+                  }
+              } else {
+                  int at = T.indexOf(e.s);
+                  if (at > 0 && at + 1 < T.size() && intersect(T.get(at + 1), T.get(at - 1))) {  // @test-around
+                      return true;
+                  }
+                  T.remove(at);  // @delete
+              }
+          }
+          return false;  // @done
+      }
+    `,
+    javascript: `
+      // Each segment holds { from: { x, y }, to: { x, y } }.
+      function cross(o, a, b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      function onSegment(s, p) {
+          const xOk = Math.min(s.from.x, s.to.x) <= p.x && p.x <= Math.max(s.from.x, s.to.x);
+          const yOk = Math.min(s.from.y, s.to.y) <= p.y && p.y <= Math.max(s.from.y, s.to.y);
+          return xOk && yOk;
+      }
+
+      function intersect(s, t) {
+          const d1 = cross(t.from, t.to, s.from), d2 = cross(t.from, t.to, s.to);
+          const d3 = cross(s.from, s.to, t.from), d4 = cross(s.from, s.to, t.to);
+          if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+              && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+              return true;
+          }
+          if ((d1 === 0 && onSegment(t, s.from)) || (d2 === 0 && onSegment(t, s.to))) {
+              return true;
+          }
+          return (d3 === 0 && onSegment(s, t.from)) || (d4 === 0 && onSegment(s, t.to));
+      }
+
+      function ends(s) {
+          return s.from.x < s.to.x ? [s.from, s.to] : [s.to, s.from];
+      }
+
+      function yAt(s, x) {
+          const [l, r] = ends(s);
+          return l.y + ((r.y - l.y) * (x - l.x)) / (r.x - l.x);
+      }
+
+      function slope(s) {
+          const [l, r] = ends(s);
+          return (r.y - l.y) / (r.x - l.x);
+      }
+
+      function anySegmentsIntersect(S) {
+          const events = [];
+          for (const s of S) {
+              const [l, r] = ends(s);
+              events.push({ x: l.x, y: l.y, left: true, s });
+              events.push({ x: r.x, y: r.y, left: false, s });
+          }
+          events.sort((a, b) => a.x - b.x || Number(b.left) - Number(a.left) || a.y - b.y);
+          const T = [];
+          for (const e of events) {  // @event
+              if (e.left) {
+                  let at = 0;
+                  while (at < T.length) {
+                      const dy = yAt(T[at], e.x) - e.y;
+                      if (dy < -1e-9 || (Math.abs(dy) <= 1e-9 && slope(T[at]) < slope(e.s))) {
+                          at++;
+                      } else {
+                          break;
+                      }
+                  }
+                  T.splice(at, 0, e.s);  // @insert
+                  if ((at + 1 < T.length && intersect(e.s, T[at + 1]))
+                      || (at > 0 && intersect(e.s, T[at - 1]))) {  // @test
+                      return true;  // @found
+                  }
+              } else {
+                  const at = T.indexOf(e.s);
+                  if (at > 0 && at + 1 < T.length && intersect(T[at + 1], T[at - 1])) {  // @test-around
+                      return true;
+                  }
+                  T.splice(at, 1);  // @delete
+              }
+          }
+          return false;  // @done
+      }
+    `,
   },
   run({ segments: raw }, trace) {
     const { points, segments } = segmentsOf(raw);

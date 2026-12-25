@@ -65,6 +65,124 @@ export const jarvisMarch = defineAlgorithm({
               hull.append(c)  # @wrap
               p = c
     `,
+    cpp: `
+      // Pt holds (long long x, y).
+      long long cross(Pt o, Pt a, Pt b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      long long dist2(Pt a, Pt b) {
+          return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+      }
+
+      bool beats(Pt p, Pt c, Pt r) {
+          long long k = cross(p, c, r);
+          return k < 0 || (k == 0 && dist2(p, r) > dist2(p, c));
+      }
+
+      vector<Pt> jarvisMarch(const vector<Pt>& Q) {
+          Pt p0 = Q[0];  // @p0
+          for (Pt r : Q) {
+              if (r.y < p0.y || (r.y == p0.y && r.x < p0.x)) {
+                  p0 = r;
+              }
+          }
+          vector<Pt> hull = {p0};
+          Pt p = p0;
+          while (true) {
+              Pt c = (Q[0].x == p.x && Q[0].y == p.y) ? Q[1] : Q[0];  // @candidate
+              Pt first = c;
+              for (Pt r : Q) {
+                  if ((r.x != p.x || r.y != p.y)
+                      && (r.x != first.x || r.y != first.y)
+                      && beats(p, c, r)) {  // @better
+                      c = r;
+                  }
+              }
+              if (c.x == p0.x && c.y == p0.y) {
+                  return hull;  // @done
+              }
+              hull.push_back(c);  // @wrap
+              p = c;
+          }
+      }
+    `,
+    java: `
+      // Pt holds (long x, y).
+      static long cross(Pt o, Pt a, Pt b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      static long dist2(Pt a, Pt b) {
+          return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+      }
+
+      static boolean beats(Pt p, Pt c, Pt r) {
+          long k = cross(p, c, r);
+          return k < 0 || (k == 0 && dist2(p, r) > dist2(p, c));
+      }
+
+      static List<Pt> jarvisMarch(List<Pt> Q) {
+          Pt p0 = Q.get(0);  // @p0
+          for (Pt r : Q) {
+              if (r.y < p0.y || (r.y == p0.y && r.x < p0.x)) {
+                  p0 = r;
+              }
+          }
+          List<Pt> hull = new ArrayList<>();
+          hull.add(p0);
+          Pt p = p0;
+          while (true) {
+              Pt c = Q.get(0) == p ? Q.get(1) : Q.get(0);  // @candidate
+              Pt first = c;
+              for (Pt r : Q) {
+                  if (r != p && r != first && beats(p, c, r)) {  // @better
+                      c = r;
+                  }
+              }
+              if (c == p0) {
+                  return hull;  // @done
+              }
+              hull.add(c);  // @wrap
+              p = c;
+          }
+      }
+    `,
+    javascript: `
+      // Each point holds { x, y }.
+      function cross(o, a, b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      function dist2(a, b) {
+          return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+      }
+
+      function beats(p, c, r) {
+          const k = cross(p, c, r);
+          return k < 0 || (k === 0 && dist2(p, r) > dist2(p, c));
+      }
+
+      function jarvisMarch(Q) {
+          const p0 = Q.reduce((a, b) => (b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a));  // @p0
+          const hull = [p0];
+          let p = p0;
+          while (true) {
+              let c = Q.find((r) => r !== p);  // @candidate
+              const first = c;
+              for (const r of Q) {
+                  if (r !== p && r !== first && beats(p, c, r)) {  // @better
+                      c = r;
+                  }
+              }
+              if (c === p0) {
+                  return hull;  // @done
+              }
+              hull.push(c);  // @wrap
+              p = c;
+          }
+      }
+    `,
   },
   run({ points }, trace) {
     const P = trace.add(

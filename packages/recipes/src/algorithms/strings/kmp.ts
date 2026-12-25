@@ -85,6 +85,112 @@ export const kmp = defineAlgorithm({
                   q = pi[q - 1]
           return shifts  # @done
     `,
+    cpp: `
+      vector<int> prefixFunction(const string& P) {
+          int m = int(P.size()), k = 0;
+          vector<int> pi(m, 0);  // @pi-start
+          for (int q = 1; q < m; q++) {
+              while (k > 0 && P[k] != P[q]) {  // @pi-compare
+                  k = pi[k - 1];  // @pi-back
+              }
+              if (P[k] == P[q]) {
+                  k++;
+              }
+              pi[q] = k;  // @pi-set
+          }
+          return pi;
+      }
+
+      vector<int> kmpMatcher(const string& T, const string& P) {
+          int n = int(T.size()), m = int(P.size()), q = 0;
+          vector<int> pi = prefixFunction(P), shifts;
+          for (int i = 0; i < n; i++) {
+              while (q > 0 && P[q] != T[i]) {  // @compare
+                  q = pi[q - 1];  // @back
+              }
+              if (P[q] == T[i]) {
+                  q++;
+              }
+              if (q == m) {
+                  shifts.push_back(i - m + 1);  // @found
+                  q = pi[q - 1];
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    java: `
+      static int[] prefixFunction(String P) {
+          int m = P.length(), k = 0;
+          int[] pi = new int[m];  // @pi-start
+          for (int q = 1; q < m; q++) {
+              while (k > 0 && P.charAt(k) != P.charAt(q)) {  // @pi-compare
+                  k = pi[k - 1];  // @pi-back
+              }
+              if (P.charAt(k) == P.charAt(q)) {
+                  k++;
+              }
+              pi[q] = k;  // @pi-set
+          }
+          return pi;
+      }
+
+      static List<Integer> kmpMatcher(String T, String P) {
+          int n = T.length(), m = P.length(), q = 0;
+          int[] pi = prefixFunction(P);
+          List<Integer> shifts = new ArrayList<>();
+          for (int i = 0; i < n; i++) {
+              while (q > 0 && P.charAt(q) != T.charAt(i)) {  // @compare
+                  q = pi[q - 1];  // @back
+              }
+              if (P.charAt(q) == T.charAt(i)) {
+                  q++;
+              }
+              if (q == m) {
+                  shifts.add(i - m + 1);  // @found
+                  q = pi[q - 1];
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    javascript: `
+      function prefixFunction(P) {
+          const m = P.length;
+          const pi = Array(m).fill(0);  // @pi-start
+          let k = 0;
+          for (let q = 1; q < m; q++) {
+              while (k > 0 && P[k] !== P[q]) {  // @pi-compare
+                  k = pi[k - 1];  // @pi-back
+              }
+              if (P[k] === P[q]) {
+                  k++;
+              }
+              pi[q] = k;  // @pi-set
+          }
+          return pi;
+      }
+
+      function kmpMatcher(T, P) {
+          const n = T.length, m = P.length;
+          const pi = prefixFunction(P);
+          const shifts = [];
+          let q = 0;
+          for (let i = 0; i < n; i++) {
+              while (q > 0 && P[q] !== T[i]) {  // @compare
+                  q = pi[q - 1];  // @back
+              }
+              if (P[q] === T[i]) {
+                  q++;
+              }
+              if (q === m) {
+                  shifts.push(i - m + 1);  // @found
+                  q = pi[q - 1];
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
   },
   run({ text, pattern }, trace) {
     const handles = declareMatch(trace, text, pattern);

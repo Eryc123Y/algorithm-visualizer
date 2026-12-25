@@ -74,6 +74,126 @@ export const editDistance = defineAlgorithm({
               path.append((i, j))
           return path
     `,
+    cpp: `
+      int editDistance(const u32string& a, const u32string& b) {
+          int m = int(a.size()), n = int(b.size());
+          vector<vector<int>> D(m + 1, vector<int>(n + 1, 0));
+          for (int i = 0; i <= m; i++) {
+              D[i][0] = i;
+          }
+          for (int j = 0; j <= n; j++) {
+              D[0][j] = j;
+          }
+          for (int i = 1; i <= m; i++) {
+              for (int j = 1; j <= n; j++) {
+                  int cost = (a[i - 1] == b[j - 1]) ? 0 : 1;
+                  D[i][j] = min({D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + cost});  // @fill
+              }
+          }
+          return D[m][n];  // @done
+      }
+
+      vector<pair<int, int>> editPath(
+          const vector<vector<int>>& D,
+          const u32string& a,
+          const u32string& b
+      ) {
+          int i = int(a.size()), j = int(b.size());
+          vector<pair<int, int>> path;
+          while (i > 0 || j > 0) {  // @trace
+              int cost = (i > 0 && j > 0 && a[i - 1] == b[j - 1]) ? 0 : 1;
+              if (i > 0 && j > 0 && D[i][j] == D[i - 1][j - 1] + cost) {
+                  i--;
+                  j--;
+              } else if (i > 0 && D[i][j] == D[i - 1][j] + 1) {
+                  i--;
+              } else {
+                  j--;
+              }
+              path.push_back({i, j});
+          }
+          return path;
+      }
+    `,
+    java: `
+      static int editDistance(String first, String second) {
+          int[] a = first.codePoints().toArray(), b = second.codePoints().toArray();
+          int m = a.length, n = b.length;
+          int[][] D = new int[m + 1][n + 1];
+          for (int i = 0; i <= m; i++) {
+              D[i][0] = i;
+          }
+          for (int j = 0; j <= n; j++) {
+              D[0][j] = j;
+          }
+          for (int i = 1; i <= m; i++) {
+              for (int j = 1; j <= n; j++) {
+                  int cost = (a[i - 1] == b[j - 1]) ? 0 : 1;
+                  int best = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1);
+                  D[i][j] = Math.min(best, D[i - 1][j - 1] + cost);  // @fill
+              }
+          }
+          return D[m][n];  // @done
+      }
+
+      static List<int[]> editPath(int[][] D, String first, String second) {
+          int[] a = first.codePoints().toArray(), b = second.codePoints().toArray();
+          int i = a.length, j = b.length;
+          List<int[]> path = new ArrayList<>();
+          while (i > 0 || j > 0) {  // @trace
+              int cost = (i > 0 && j > 0 && a[i - 1] == b[j - 1]) ? 0 : 1;
+              if (i > 0 && j > 0 && D[i][j] == D[i - 1][j - 1] + cost) {
+                  i--;
+                  j--;
+              } else if (i > 0 && D[i][j] == D[i - 1][j] + 1) {
+                  i--;
+              } else {
+                  j--;
+              }
+              path.add(new int[]{i, j});
+          }
+          return path;
+      }
+    `,
+    javascript: `
+      function editDistance(first, second) {
+          const a = [...first], b = [...second];
+          const m = a.length, n = b.length;
+          const D = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+          for (let i = 0; i <= m; i++) {
+              D[i][0] = i;
+          }
+          for (let j = 0; j <= n; j++) {
+              D[0][j] = j;
+          }
+          for (let i = 1; i <= m; i++) {
+              for (let j = 1; j <= n; j++) {
+                  const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                  D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + cost);  // @fill
+              }
+          }
+          return D[m][n];  // @done
+      }
+
+      function editPath(D, first, second) {
+          const a = [...first], b = [...second];
+          let i = a.length, j = b.length;
+          const path = [];
+          while (i > 0 || j > 0) {  // @trace
+              const cost = i > 0 && j > 0 && a[i - 1] === b[j - 1] ? 0 : 1;
+              if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + cost) {
+                  i--;
+                  j--;
+              } else if (i > 0 && D[i][j] === D[i - 1][j] + 1) {
+                  i--;
+              } else {
+                  j--;
+              }
+              path.push([i, j]);
+          }
+          return path;
+      }
+    `,
   },
   run({ first, second }, trace) {
     // Characters, not UTF-16 code units, so that "é" or "🙂" is one cell.

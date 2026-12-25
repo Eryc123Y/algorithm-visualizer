@@ -71,6 +71,30 @@ export const euclid = defineAlgorithm({
               return a  # @base
           return euclid(b, a % b)  # @call
     `,
+    cpp: `
+      long long euclid(long long a, long long b) {
+          if (b == 0) {
+              return a;  // @base
+          }
+          return euclid(b, a % b);  // @call
+      }
+    `,
+    java: `
+      static long euclid(long a, long b) {
+          if (b == 0) {
+              return a;  // @base
+          }
+          return euclid(b, a % b);  // @call
+      }
+    `,
+    javascript: `
+      function euclid(a, b) {
+          if (b === 0) {
+              return a;  // @base
+          }
+          return euclid(b, a % b);  // @call
+      }
+    `,
   },
   run(input, trace) {
     const rows = calls(input.a, input.b);
@@ -136,6 +160,33 @@ export const extendedEuclid = defineAlgorithm({
               return a, 1, 0  # @base
           d, x1, y1 = extended_euclid(b, a % b)  # @call
           return d, y1, x1 - (a // b) * y1  # @return
+    `,
+    cpp: `
+      tuple<long long, long long, long long> extendedEuclid(long long a, long long b) {
+          if (b == 0) {
+              return {a, 1, 0};  // @base
+          }
+          auto [d, x1, y1] = extendedEuclid(b, a % b);  // @call
+          return {d, y1, x1 - (a / b) * y1};  // @return
+      }
+    `,
+    java: `
+      static long[] extendedEuclid(long a, long b) {
+          if (b == 0) {
+              return new long[]{a, 1, 0};  // @base
+          }
+          long[] next = extendedEuclid(b, a % b);  // @call
+          return new long[]{next[0], next[2], next[1] - (a / b) * next[2]};  // @return
+      }
+    `,
+    javascript: `
+      function extendedEuclid(a, b) {
+          if (b === 0) {
+              return [a, 1, 0];  // @base
+          }
+          const [d, x1, y1] = extendedEuclid(b, a % b);  // @call
+          return [d, y1, x1 - Math.floor(a / b) * y1];  // @return
+      }
     `,
   },
   run(input, trace) {

@@ -147,6 +147,164 @@ export const lup = defineAlgorithm({
               x[i] = (y[i] - sum(a[i][j] * x[j] for j in range(i + 1, n))) / a[i][i]  # @back
           return x
     `,
+    cpp: `
+      pair<vector<vector<double>>, vector<int>> lupDecomposition(vector<vector<double>> a) {
+          int n = int(a.size());
+          vector<int> pi(n);
+          for (int i = 0; i < n; i++) {
+              pi[i] = i;  // @start
+          }
+          for (int k = 0; k < n; k++) {
+              int kk = k;
+              for (int i = k; i < n; i++) {  // @pivot
+                  if (abs(a[i][k]) > abs(a[kk][k])) {
+                      kk = i;
+                  }
+              }
+              if (abs(a[kk][k]) < 1e-12) {
+                  throw invalid_argument("singular matrix");  // @singular
+              }
+              swap(pi[k], pi[kk]);  // @swap
+              swap(a[k], a[kk]);
+              for (int i = k + 1; i < n; i++) {
+                  a[i][k] /= a[k][k];  // @multipliers
+              }
+              for (int i = k + 1; i < n; i++) {
+                  for (int j = k + 1; j < n; j++) {
+                      a[i][j] -= a[i][k] * a[k][j];  // @update
+                  }
+              }
+          }
+          return {a, pi};  // @done
+      }
+
+      vector<double> lupSolve(
+          const vector<vector<double>>& a,
+          const vector<int>& pi,
+          const vector<double>& b
+      ) {
+          int n = int(a.size());
+          vector<double> y(n, 0), x(n, 0);
+          for (int i = 0; i < n; i++) {
+              double sum = 0;
+              for (int j = 0; j < i; j++) {
+                  sum += a[i][j] * y[j];
+              }
+              y[i] = b[pi[i]] - sum;  // @forward
+          }
+          for (int i = n - 1; i >= 0; i--) {
+              double sum = 0;
+              for (int j = i + 1; j < n; j++) {
+                  sum += a[i][j] * x[j];
+              }
+              x[i] = (y[i] - sum) / a[i][i];  // @back
+          }
+          return x;
+      }
+    `,
+    java: `
+      static int[] lupDecomposition(double[][] a) {
+          int n = a.length;
+          int[] pi = new int[n];
+          for (int i = 0; i < n; i++) {
+              pi[i] = i;  // @start
+          }
+          for (int k = 0; k < n; k++) {
+              int kk = k;
+              for (int i = k; i < n; i++) {  // @pivot
+                  if (Math.abs(a[i][k]) > Math.abs(a[kk][k])) {
+                      kk = i;
+                  }
+              }
+              if (Math.abs(a[kk][k]) < 1e-12) {
+                  throw new IllegalArgumentException("singular matrix");  // @singular
+              }
+              int tmpP = pi[k];  // @swap
+              pi[k] = pi[kk];
+              pi[kk] = tmpP;
+              double[] tmpR = a[k];
+              a[k] = a[kk];
+              a[kk] = tmpR;
+              for (int i = k + 1; i < n; i++) {
+                  a[i][k] /= a[k][k];  // @multipliers
+              }
+              for (int i = k + 1; i < n; i++) {
+                  for (int j = k + 1; j < n; j++) {
+                      a[i][j] -= a[i][k] * a[k][j];  // @update
+                  }
+              }
+          }
+          return pi;  // @done
+      }
+
+      static double[] lupSolve(double[][] a, int[] pi, double[] b) {
+          int n = a.length;
+          double[] y = new double[n], x = new double[n];
+          for (int i = 0; i < n; i++) {
+              double sum = 0;
+              for (int j = 0; j < i; j++) {
+                  sum += a[i][j] * y[j];
+              }
+              y[i] = b[pi[i]] - sum;  // @forward
+          }
+          for (int i = n - 1; i >= 0; i--) {
+              double sum = 0;
+              for (int j = i + 1; j < n; j++) {
+                  sum += a[i][j] * x[j];
+              }
+              x[i] = (y[i] - sum) / a[i][i];  // @back
+          }
+          return x;
+      }
+    `,
+    javascript: `
+      function lupDecomposition(a) {
+          const n = a.length;
+          const pi = Array.from({ length: n }, (_, i) => i);  // @start
+          for (let k = 0; k < n; k++) {
+              let kk = k;
+              for (let i = k; i < n; i++) {  // @pivot
+                  if (Math.abs(a[i][k]) > Math.abs(a[kk][k])) {
+                      kk = i;
+                  }
+              }
+              if (Math.abs(a[kk][k]) < 1e-12) {
+                  throw new RangeError('singular matrix');  // @singular
+              }
+              [pi[k], pi[kk]] = [pi[kk], pi[k]];  // @swap
+              [a[k], a[kk]] = [a[kk], a[k]];
+              for (let i = k + 1; i < n; i++) {
+                  a[i][k] /= a[k][k];  // @multipliers
+              }
+              for (let i = k + 1; i < n; i++) {
+                  for (let j = k + 1; j < n; j++) {
+                      a[i][j] -= a[i][k] * a[k][j];  // @update
+                  }
+              }
+          }
+          return { a, pi };  // @done
+      }
+
+      function lupSolve(a, pi, b) {
+          const n = a.length;
+          const y = Array(n).fill(0), x = Array(n).fill(0);
+          for (let i = 0; i < n; i++) {
+              let sum = 0;
+              for (let j = 0; j < i; j++) {
+                  sum += a[i][j] * y[j];
+              }
+              y[i] = b[pi[i]] - sum;  // @forward
+          }
+          for (let i = n - 1; i >= 0; i--) {
+              let sum = 0;
+              for (let j = i + 1; j < n; j++) {
+                  sum += a[i][j] * x[j];
+              }
+              x[i] = (y[i] - sum) / a[i][i];  // @back
+          }
+          return x;
+      }
+    `,
   },
   run(input, trace) {
     const n = input.a.length;

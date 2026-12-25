@@ -147,6 +147,117 @@ export const fft = defineAlgorithm({
               m *= 2
           return A  # @done
     `,
+    cpp: `
+      int reverseBits(int k, int bits) {
+          int r = 0;
+          for (int b = 0; b < bits; b++) {
+              r = (r << 1) | ((k >> b) & 1);
+          }
+          return r;
+      }
+
+      vector<complex<double>> iterativeFft(const vector<double>& a) {
+          int n = int(a.size()), bits = 0;
+          while ((1 << bits) < n) {
+              bits++;
+          }
+          vector<complex<double>> A(n);
+          for (int k = 0; k < n; k++) {
+              A[reverseBits(k, bits)] = a[k];  // @copy
+          }
+          const double pi = acos(-1.0);
+          for (int m = 2; m <= n; m *= 2) {
+              complex<double> wm = polar(1.0, 2.0 * pi / m);  // @stage
+              for (int k = 0; k < n; k += m) {
+                  complex<double> w = 1.0;
+                  for (int j = 0; j < m / 2; j++) {
+                      complex<double> t = w * A[k + j + m / 2];  // @butterfly
+                      complex<double> u = A[k + j];
+                      A[k + j] = u + t;
+                      A[k + j + m / 2] = u - t;
+                      w *= wm;
+                  }
+              }
+          }
+          return A;  // @done
+      }
+    `,
+    java: `
+      // Complex holds (double re, im) with add, sub and mul methods.
+      static int reverseBits(int k, int bits) {
+          int r = 0;
+          for (int b = 0; b < bits; b++) {
+              r = (r << 1) | ((k >> b) & 1);
+          }
+          return r;
+      }
+
+      static Complex[] iterativeFft(double[] a) {
+          int n = a.length, bits = 0;
+          while ((1 << bits) < n) {
+              bits++;
+          }
+          Complex[] A = new Complex[n];
+          for (int k = 0; k < n; k++) {
+              A[reverseBits(k, bits)] = new Complex(a[k], 0);  // @copy
+          }
+          for (int m = 2; m <= n; m *= 2) {
+              double angle = 2.0 * Math.PI / m;
+              Complex wm = new Complex(Math.cos(angle), Math.sin(angle));  // @stage
+              for (int k = 0; k < n; k += m) {
+                  Complex w = new Complex(1, 0);
+                  for (int j = 0; j < m / 2; j++) {
+                      Complex t = w.mul(A[k + j + m / 2]);  // @butterfly
+                      Complex u = A[k + j];
+                      A[k + j] = u.add(t);
+                      A[k + j + m / 2] = u.sub(t);
+                      w = w.mul(wm);
+                  }
+              }
+          }
+          return A;  // @done
+      }
+    `,
+    javascript: `
+      function reverseBits(k, bits) {
+          let r = 0;
+          for (let b = 0; b < bits; b++) {
+              r = (r << 1) | ((k >> b) & 1);
+          }
+          return r;
+      }
+
+      function mul(a, b) {
+          return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
+      }
+
+      function iterativeFft(a) {
+          const n = a.length;
+          let bits = 0;
+          while ((1 << bits) < n) {
+              bits++;
+          }
+          const A = Array(n);
+          for (let k = 0; k < n; k++) {
+              A[reverseBits(k, bits)] = { re: a[k], im: 0 };  // @copy
+          }
+          for (let m = 2; m <= n; m *= 2) {
+              const angle = (2 * Math.PI) / m;
+              const wm = { re: Math.cos(angle), im: Math.sin(angle) };  // @stage
+              for (let k = 0; k < n; k += m) {
+                  let w = { re: 1, im: 0 };
+                  for (let j = 0; j < m / 2; j++) {
+                      const t = mul(w, A[k + j + m / 2]);  // @butterfly
+                      const u = A[k + j];
+                      A[k + j] = { re: u.re + t.re, im: u.im + t.im };
+                      A[k + j + m / 2] = { re: u.re - t.re, im: u.im - t.im };
+                      w = mul(w, wm);
+                  }
+              }
+          }
+          return A;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const a = input.coefficients;

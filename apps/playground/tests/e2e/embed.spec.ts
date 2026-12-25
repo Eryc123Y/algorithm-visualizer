@@ -656,6 +656,7 @@ for (const locale of ['en', 'zh'] as const) {
     ['treap.search', '3', 'return x'],
     ['random-permutation', '9', 'return a'],
     ['linear-probing.search', '4', 'return q'],
+    ['fft', '8', 'return A'],
   ] as const) {
     const sorting = algorithm === 'bubble-sort';
     const input = algorithm.endsWith('.search') ? '' : ' input="4 2 3 1"';

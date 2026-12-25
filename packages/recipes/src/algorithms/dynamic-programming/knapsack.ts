@@ -98,6 +98,87 @@ export const knapsack = defineAlgorithm({
                   c -= w[i - 1]
           return taken
     `,
+    cpp: `
+      double knapsack(const vector<int>& w, const vector<double>& v, int W) {
+          int n = int(w.size());
+          vector<vector<double>> K(n + 1, vector<double>(W + 1, 0));
+          for (int i = 1; i <= n; i++) {
+              for (int c = 0; c <= W; c++) {
+                  K[i][c] = K[i - 1][c];  // @skip
+                  if (w[i - 1] <= c) {
+                      K[i][c] = max(K[i][c], K[i - 1][c - w[i - 1]] + v[i - 1]);  // @take
+                  }
+              }
+          }
+          return K[n][W];  // @done
+      }
+
+      vector<int> knapsackItems(const vector<vector<double>>& K, const vector<int>& w, int W) {
+          int c = W;
+          vector<int> taken;
+          for (int i = int(w.size()); i >= 1; i--) {  // @trace
+              if (K[i][c] != K[i - 1][c]) {
+                  taken.push_back(i - 1);
+                  c -= w[i - 1];
+              }
+          }
+          return taken;
+      }
+    `,
+    java: `
+      static double knapsack(int[] w, double[] v, int W) {
+          int n = w.length;
+          double[][] K = new double[n + 1][W + 1];
+          for (int i = 1; i <= n; i++) {
+              for (int c = 0; c <= W; c++) {
+                  K[i][c] = K[i - 1][c];  // @skip
+                  if (w[i - 1] <= c) {
+                      K[i][c] = Math.max(K[i][c], K[i - 1][c - w[i - 1]] + v[i - 1]);  // @take
+                  }
+              }
+          }
+          return K[n][W];  // @done
+      }
+
+      static List<Integer> knapsackItems(double[][] K, int[] w, int W) {
+          int c = W;
+          List<Integer> taken = new ArrayList<>();
+          for (int i = w.length; i >= 1; i--) {  // @trace
+              if (K[i][c] != K[i - 1][c]) {
+                  taken.add(i - 1);
+                  c -= w[i - 1];
+              }
+          }
+          return taken;
+      }
+    `,
+    javascript: `
+      function knapsack(w, v, W) {
+          const n = w.length;
+          const K = Array.from({ length: n + 1 }, () => Array(W + 1).fill(0));
+          for (let i = 1; i <= n; i++) {
+              for (let c = 0; c <= W; c++) {
+                  K[i][c] = K[i - 1][c];  // @skip
+                  if (w[i - 1] <= c) {
+                      K[i][c] = Math.max(K[i][c], K[i - 1][c - w[i - 1]] + v[i - 1]);  // @take
+                  }
+              }
+          }
+          return K[n][W];  // @done
+      }
+
+      function knapsackItems(K, w, W) {
+          let c = W;
+          const taken = [];
+          for (let i = w.length; i >= 1; i--) {  // @trace
+              if (K[i][c] !== K[i - 1][c]) {
+                  taken.push(i - 1);
+                  c -= w[i - 1];
+              }
+          }
+          return taken;
+      }
+    `,
   },
   run({ items, capacity }, trace) {
     const n = items.length;

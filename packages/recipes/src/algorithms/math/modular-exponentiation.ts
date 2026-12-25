@@ -71,6 +71,57 @@ export const modularExponentiation = defineAlgorithm({
                   c, d = c + 1, d * a % n  # @multiply
           return d  # @done
     `,
+    cpp: `
+      long long modularExponentiation(long long a, long long b, long long n) {
+          long long c = 0, d = 1;  // @start
+          int msb = 0;
+          while ((b >> msb) > 1) {
+              msb++;
+          }
+          for (int i = msb; i >= 0; i--) {
+              c *= 2;
+              d = (d * d) % n;  // @square
+              if (((b >> i) & 1) == 1) {
+                  c++;
+                  d = (d * a) % n;  // @multiply
+              }
+          }
+          return d;  // @done
+      }
+    `,
+    java: `
+      static long modularExponentiation(long a, long b, long n) {
+          long c = 0, d = 1;  // @start
+          int msb = 0;
+          while ((b >> msb) > 1) {
+              msb++;
+          }
+          for (int i = msb; i >= 0; i--) {
+              c *= 2;
+              d = (d * d) % n;  // @square
+              if (((b >> i) & 1L) == 1L) {
+                  c++;
+                  d = (d * a) % n;  // @multiply
+              }
+          }
+          return d;  // @done
+      }
+    `,
+    javascript: `
+      function modularExponentiation(a, b, n) {
+          const base = BigInt(a), mod = BigInt(n);
+          let c = 0, d = 1n;  // @start
+          for (const bit of b.toString(2)) {
+              c *= 2;
+              d = (d * d) % mod;  // @square
+              if (bit === '1') {
+                  c++;
+                  d = (d * base) % mod;  // @multiply
+              }
+          }
+          return Number(d);  // @done
+      }
+    `,
   },
   run(input, trace) {
     const { a, b, n } = input;

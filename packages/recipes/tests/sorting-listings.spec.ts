@@ -52,7 +52,7 @@ function call(id: string, n: number, target: Target) {
 it.each(sorts)('executes JavaScript for $id', ({ id, code }) => {
   for (const values of cases(id)) {
     const script = new Script(
-      code.javascript!.code +
+      code.javascript.code +
         '\n' +
         call(id, values.length, 'javascript') +
         '\na',
@@ -99,7 +99,7 @@ function program(target: 'cpp' | 'java') {
   const blocks = sorts.map(({ id, code }, i) =>
     [
       (cpp ? 'namespace' : 'static class') + ' S' + i + ' {',
-      code[target]!.code,
+      code[target].code,
       cpp ? 'void check() {' : 'static void check() {',
       ...cases(id).map((xs) => example(id, xs, target)),
       '}',

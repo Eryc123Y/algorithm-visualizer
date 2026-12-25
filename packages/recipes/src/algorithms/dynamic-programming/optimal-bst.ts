@@ -134,6 +134,140 @@ export const optimalBst = defineAlgorithm({
               construct(root, i, r - 1, r, 'left', tree)
               construct(root, r + 1, j, r, 'right', tree)
     `,
+    cpp: `
+      // p[1..n] and q[0..n]; p[0] is unused.
+      pair<vector<vector<double>>, vector<vector<int>>> optimalBst(
+          const vector<double>& p,
+          const vector<double>& q
+      ) {
+          int n = int(q.size()) - 1;
+          vector<vector<double>> e(n + 2, vector<double>(n + 1, 0));
+          vector<vector<double>> w(n + 2, vector<double>(n + 1, 0));
+          vector<vector<int>> root(n + 1, vector<int>(n + 1, 0));
+          for (int i = 1; i <= n + 1; i++) {
+              e[i][i - 1] = q[i - 1];  // @init
+              w[i][i - 1] = q[i - 1];
+          }
+          for (int l = 1; l <= n; l++) {
+              for (int i = 1; i <= n - l + 1; i++) {
+                  int j = i + l - 1, choice = i;
+                  w[i][j] = w[i][j - 1] + p[j] + q[j];  // @weight
+                  double best = numeric_limits<double>::infinity();
+                  for (int r = i; r <= j; r++) {
+                      double t = e[i][r - 1] + e[r + 1][j] + w[i][j];  // @try
+                      if (t < best - 1e-12) {
+                          best = t;
+                          choice = r;
+                      }
+                  }
+                  e[i][j] = best;  // @best
+                  root[i][j] = choice;
+              }
+          }
+          return {e, root};
+      }
+
+      void construct(
+          const vector<vector<int>>& root,
+          int i,
+          int j,
+          int parent,
+          int side,
+          vector<tuple<int, int, int>>& tree
+      ) {
+          if (i <= j) {
+              int r = root[i][j];
+              tree.push_back({r, parent, side});  // @node
+              construct(root, i, r - 1, r, -1, tree);
+              construct(root, r + 1, j, r, 1, tree);
+          }
+      }
+    `,
+    java: `
+      // p[1..n] and q[0..n]; p[0] is unused. BstTables holds (double[][] e, int[][] root).
+      static BstTables optimalBst(double[] p, double[] q) {
+          int n = q.length - 1;
+          double[][] e = new double[n + 2][n + 1];
+          double[][] w = new double[n + 2][n + 1];
+          int[][] root = new int[n + 1][n + 1];
+          for (int i = 1; i <= n + 1; i++) {
+              e[i][i - 1] = q[i - 1];  // @init
+              w[i][i - 1] = q[i - 1];
+          }
+          for (int l = 1; l <= n; l++) {
+              for (int i = 1; i <= n - l + 1; i++) {
+                  int j = i + l - 1, choice = i;
+                  w[i][j] = w[i][j - 1] + p[j] + q[j];  // @weight
+                  double best = Double.POSITIVE_INFINITY;
+                  for (int r = i; r <= j; r++) {
+                      double t = e[i][r - 1] + e[r + 1][j] + w[i][j];  // @try
+                      if (t < best - 1e-12) {
+                          best = t;
+                          choice = r;
+                      }
+                  }
+                  e[i][j] = best;  // @best
+                  root[i][j] = choice;
+              }
+          }
+          return new BstTables(e, root);
+      }
+
+      static void construct(
+          int[][] root,
+          int i,
+          int j,
+          int parent,
+          int side,
+          List<int[]> tree
+      ) {
+          if (i <= j) {
+              int r = root[i][j];
+              tree.add(new int[]{r, parent, side});  // @node
+              construct(root, i, r - 1, r, -1, tree);
+              construct(root, r + 1, j, r, 1, tree);
+          }
+      }
+    `,
+    javascript: `
+      // p[1..n] and q[0..n]; p[0] is unused.
+      function optimalBst(p, q) {
+          const n = q.length - 1;
+          const e = Array.from({ length: n + 2 }, () => Array(n + 1).fill(0));
+          const w = Array.from({ length: n + 2 }, () => Array(n + 1).fill(0));
+          const root = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0));
+          for (let i = 1; i <= n + 1; i++) {
+              e[i][i - 1] = q[i - 1];  // @init
+              w[i][i - 1] = q[i - 1];
+          }
+          for (let l = 1; l <= n; l++) {
+              for (let i = 1; i <= n - l + 1; i++) {
+                  const j = i + l - 1;
+                  w[i][j] = w[i][j - 1] + p[j] + q[j];  // @weight
+                  let best = Infinity, choice = i;
+                  for (let r = i; r <= j; r++) {
+                      const t = e[i][r - 1] + e[r + 1][j] + w[i][j];  // @try
+                      if (t < best - 1e-12) {
+                          best = t;
+                          choice = r;
+                      }
+                  }
+                  e[i][j] = best;  // @best
+                  root[i][j] = choice;
+              }
+          }
+          return { e, root };
+      }
+
+      function construct(root, i, j, parent, side, tree) {
+          if (i <= j) {
+              const r = root[i][j];
+              tree.push([r, parent, side]);  // @node
+              construct(root, i, r - 1, r, 'left', tree);
+              construct(root, r + 1, j, r, 'right', tree);
+          }
+      }
+    `,
   },
   run({ p: given, q: gaps }, trace) {
     const n = given.length;

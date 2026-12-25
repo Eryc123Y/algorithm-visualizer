@@ -4,7 +4,8 @@
  * insertion order, and the sequence `bst`, whose examples include a whole
  * life from an empty tree. Equal keys go right; deleting a node with two
  * children copies its successor (as in CLRS) or, on request, its
- * predecessor. The code is in pseudocode and Python (ADR 0017).
+ * predecessor. The code is in pseudocode, Python, C++, Java and
+ * JavaScript (ADR 0017, 0048).
  */
 import type { TreeNode } from '@algomotion/spec';
 import { z } from 'zod';
