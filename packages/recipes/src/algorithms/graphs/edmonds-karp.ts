@@ -97,6 +97,175 @@ export const edmondsKarp = defineAlgorithm({
                   else:
                       f[v, u] -= c
     `,
+    cpp: `
+      // FlowEdge holds (u, v, cap); Move holds (edge, forward, from, room).
+      vector<Move> shortestResidualPath(
+          int n,
+          const vector<FlowEdge>& edges,
+          const vector<int>& f,
+          int s,
+          int t
+      ) {
+          vector<bool> seen(n, false);
+          vector<Move> via(n);
+          queue<int> q;
+          seen[s] = true;
+          q.push(s);
+          while (!q.empty() && !seen[t]) {
+              int u = q.front(); q.pop();
+              for (int k = 0; k < int(edges.size()); k++) {
+                  const FlowEdge& e = edges[k];
+                  if (e.u == u && f[k] < e.cap && !seen[e.v]) {
+                      seen[e.v] = true;
+                      via[e.v] = {k, true, u, e.cap - f[k]};
+                      q.push(e.v);
+                  } else if (e.v == u && f[k] > 0 && !seen[e.u]) {
+                      seen[e.u] = true;
+                      via[e.u] = {k, false, u, f[k]};
+                      q.push(e.u);
+                  }
+              }
+          }
+          if (!seen[t]) {
+              return {};
+          }
+          vector<Move> path;
+          for (int v = t; v != s; v = via[v].from) {
+              path.push_back(via[v]);
+          }
+          reverse(path.begin(), path.end());
+          return path;
+      }
+
+      vector<int> edmondsKarp(int n, const vector<FlowEdge>& edges, int s, int t) {
+          vector<int> f(edges.size(), 0);  // @start
+          while (true) {
+              vector<Move> p = shortestResidualPath(n, edges, f, s, t);  // @path
+              if (p.empty()) {
+                  return f;  // @done
+              }
+              int c = p[0].room;
+              for (const Move& m : p) {
+                  c = min(c, m.room);
+              }
+              for (const Move& m : p) {  // @augment
+                  if (m.forward) {
+                      f[m.edge] += c;
+                  } else {
+                      f[m.edge] -= c;
+                  }
+              }
+          }
+      }
+    `,
+    java: `
+      // FlowEdge holds (u, v, cap); Move holds (edge, forward, from, room).
+      static List<Move> shortestResidualPath(int n, List<FlowEdge> edges, int[] f, int s, int t) {
+          boolean[] seen = new boolean[n];
+          Move[] via = new Move[n];
+          Deque<Integer> q = new ArrayDeque<>();
+          seen[s] = true;
+          q.addLast(s);
+          while (!q.isEmpty() && !seen[t]) {
+              int u = q.removeFirst();
+              for (int k = 0; k < edges.size(); k++) {
+                  FlowEdge e = edges.get(k);
+                  if (e.u == u && f[k] < e.cap && !seen[e.v]) {
+                      seen[e.v] = true;
+                      via[e.v] = new Move(k, true, u, e.cap - f[k]);
+                      q.addLast(e.v);
+                  } else if (e.v == u && f[k] > 0 && !seen[e.u]) {
+                      seen[e.u] = true;
+                      via[e.u] = new Move(k, false, u, f[k]);
+                      q.addLast(e.u);
+                  }
+              }
+          }
+          if (!seen[t]) {
+              return null;
+          }
+          List<Move> path = new ArrayList<>();
+          for (int v = t; v != s; v = via[v].from) {
+              path.add(via[v]);
+          }
+          Collections.reverse(path);
+          return path;
+      }
+
+      static int[] edmondsKarp(int n, List<FlowEdge> edges, int s, int t) {
+          int[] f = new int[edges.size()];  // @start
+          while (true) {
+              List<Move> p = shortestResidualPath(n, edges, f, s, t);  // @path
+              if (p == null) {
+                  return f;  // @done
+              }
+              int c = p.get(0).room;
+              for (Move m : p) {
+                  c = Math.min(c, m.room);
+              }
+              for (Move m : p) {  // @augment
+                  if (m.forward) {
+                      f[m.edge] += c;
+                  } else {
+                      f[m.edge] -= c;
+                  }
+              }
+          }
+      }
+    `,
+    javascript: `
+      // Each edge holds { u, v, cap }.
+      function shortestResidualPath(n, edges, f, s, t) {
+          const seen = Array(n).fill(false);
+          const via = Array(n).fill(null);
+          const q = [s];
+          seen[s] = true;
+          while (q.length > 0 && !seen[t]) {
+              const u = q.shift();
+              for (let k = 0; k < edges.length; k++) {
+                  const e = edges[k];
+                  if (e.u === u && f[k] < e.cap && !seen[e.v]) {
+                      seen[e.v] = true;
+                      via[e.v] = { edge: k, forward: true, from: u, room: e.cap - f[k] };
+                      q.push(e.v);
+                  } else if (e.v === u && f[k] > 0 && !seen[e.u]) {
+                      seen[e.u] = true;
+                      via[e.u] = { edge: k, forward: false, from: u, room: f[k] };
+                      q.push(e.u);
+                  }
+              }
+          }
+          if (!seen[t]) {
+              return null;
+          }
+          const path = [];
+          for (let v = t; v !== s; v = via[v].from) {
+              path.unshift(via[v]);
+          }
+          return path;
+      }
+
+      function edmondsKarp(n, edges, s, t) {
+          const f = Array(edges.length).fill(0);  // @start
+          while (true) {
+              const p = shortestResidualPath(n, edges, f, s, t);  // @path
+              if (p === null) {
+                  return f;  // @done
+              }
+              let c = p[0].room;
+              for (const m of p) {
+                  c = Math.min(c, m.room);
+              }
+              for (const m of p) {  // @augment
+                  if (m.forward) {
+                      f[m.edge] += c;
+                  } else {
+                      f[m.edge] -= c;
+                  }
+              }
+          }
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };

@@ -69,6 +69,76 @@ export const bfs = defineAlgorithm({
               finished.add(u)  # @finish
           return d, parent
     `,
+    cpp: `
+      pair<vector<int>, vector<int>> bfs(const vector<vector<int>>& adj, int s) {
+          int n = int(adj.size());
+          vector<int> d(n, -1), parent(n, -1), color(n, 0);
+          d[s] = 0;  // @start
+          color[s] = 1;
+          queue<int> q;
+          q.push(s);
+          while (!q.empty()) {
+              int u = q.front(); q.pop();  // @dequeue
+              for (int v : adj[u]) {
+                  if (color[v] == 0) {  // @seen
+                      d[v] = d[u] + 1;  // @discover
+                      parent[v] = u;
+                      color[v] = 1;
+                      q.push(v);
+                  }
+              }
+              color[u] = 2;  // @finish
+          }
+          return {d, parent};
+      }
+    `,
+    java: `
+      static int[][] bfs(List<List<Integer>> adj, int s) {
+          int n = adj.size();
+          int[] d = new int[n], parent = new int[n], color = new int[n];
+          Arrays.fill(d, -1);
+          Arrays.fill(parent, -1);
+          d[s] = 0;  // @start
+          color[s] = 1;
+          Deque<Integer> q = new ArrayDeque<>();
+          q.addLast(s);
+          while (!q.isEmpty()) {
+              int u = q.removeFirst();  // @dequeue
+              for (int v : adj.get(u)) {
+                  if (color[v] == 0) {  // @seen
+                      d[v] = d[u] + 1;  // @discover
+                      parent[v] = u;
+                      color[v] = 1;
+                      q.addLast(v);
+                  }
+              }
+              color[u] = 2;  // @finish
+          }
+          return new int[][]{d, parent};
+      }
+    `,
+    javascript: `
+      function bfs(adj, s) {
+          const n = adj.length;
+          const d = Array(n).fill(-1), parent = Array(n).fill(-1), color = Array(n).fill(0);
+          d[s] = 0;  // @start
+          color[s] = 1;
+          const q = [s];
+          while (q.length > 0) {
+              const u = q.shift();  // @dequeue
+              for (const v of adj[u]) {
+                  if (color[v] === 0) {  // @seen
+                      d[v] = d[u] + 1;  // @discover
+                      parent[v] = u;
+                      color[v] = 1;
+                      q.push(v);
+                  }
+              }
+              color[u] = 2;  // @finish
+          }
+          return { d, parent };
+      }
+    `,
   },
   run(input, trace) {
     const g = graphOf(input.graph);

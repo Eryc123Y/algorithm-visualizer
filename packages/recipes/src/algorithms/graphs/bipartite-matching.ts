@@ -151,6 +151,163 @@ export const bipartiteMatching = defineAlgorithm({
                   mate[a], mate[b] = b, a
           return mate  # @done
     `,
+    cpp: `
+      vector<int> alternatingPath(int u, const vector<vector<int>>& adj, const vector<int>& mate) {
+          int n = int(adj.size());
+          vector<int> from(n, -1);
+          vector<bool> seenR(n, false);
+          queue<int> q;
+          q.push(u);
+          int end = -1;
+          while (!q.empty() && end < 0) {
+              int x = q.front(); q.pop();
+              for (int y : adj[x]) {
+                  if (seenR[y] || mate[x] == y) {
+                      continue;
+                  }
+                  seenR[y] = true;
+                  from[y] = x;
+                  int z = mate[y];
+                  if (z < 0) {
+                      end = y;
+                      break;
+                  }
+                  from[z] = y;
+                  q.push(z);
+              }
+          }
+          if (end < 0) {
+              return {};
+          }
+          vector<int> path = {end};
+          for (int v = end; v != u; v = from[v]) {
+              path.push_back(from[v]);
+          }
+          reverse(path.begin(), path.end());
+          return path;
+      }
+
+      vector<int> bipartiteMatching(const vector<int>& left, const vector<vector<int>>& adj) {
+          vector<int> mate(adj.size(), -1);  // @start
+          for (int u : left) {  // @search
+              vector<int> p = alternatingPath(u, adj, mate);
+              if (p.empty()) {
+                  continue;  // @none
+              }
+              for (int k = 0; k + 1 < int(p.size()); k += 2) {  // @augment
+                  mate[p[k]] = p[k + 1];
+                  mate[p[k + 1]] = p[k];
+              }
+          }
+          return mate;  // @done
+      }
+    `,
+    java: `
+      static int[] alternatingPath(int u, List<List<Integer>> adj, int[] mate) {
+          int n = adj.size();
+          int[] from = new int[n];
+          Arrays.fill(from, -1);
+          boolean[] seenR = new boolean[n];
+          Deque<Integer> q = new ArrayDeque<>();
+          q.addLast(u);
+          int end = -1;
+          while (!q.isEmpty() && end < 0) {
+              int x = q.removeFirst();
+              for (int y : adj.get(x)) {
+                  if (seenR[y] || mate[x] == y) {
+                      continue;
+                  }
+                  seenR[y] = true;
+                  from[y] = x;
+                  int z = mate[y];
+                  if (z < 0) {
+                      end = y;
+                      break;
+                  }
+                  from[z] = y;
+                  q.addLast(z);
+              }
+          }
+          if (end < 0) {
+              return null;
+          }
+          List<Integer> rev = new ArrayList<>();
+          rev.add(end);
+          for (int v = end; v != u; v = from[v]) {
+              rev.add(from[v]);
+          }
+          int[] path = new int[rev.size()];
+          for (int i = 0; i < rev.size(); i++) {
+              path[i] = rev.get(rev.size() - 1 - i);
+          }
+          return path;
+      }
+
+      static int[] bipartiteMatching(int[] left, List<List<Integer>> adj) {
+          int[] mate = new int[adj.size()];  // @start
+          Arrays.fill(mate, -1);
+          for (int u : left) {  // @search
+              int[] p = alternatingPath(u, adj, mate);
+              if (p == null) {
+                  continue;  // @none
+              }
+              for (int k = 0; k + 1 < p.length; k += 2) {  // @augment
+                  mate[p[k]] = p[k + 1];
+                  mate[p[k + 1]] = p[k];
+              }
+          }
+          return mate;  // @done
+      }
+    `,
+    javascript: `
+      function alternatingPath(u, adj, mate) {
+          const n = adj.length;
+          const from = Array(n).fill(-1);
+          const seenR = Array(n).fill(false);
+          const q = [u];
+          let end = -1;
+          while (q.length > 0 && end < 0) {
+              const x = q.shift();
+              for (const y of adj[x]) {
+                  if (seenR[y] || mate[x] === y) {
+                      continue;
+                  }
+                  seenR[y] = true;
+                  from[y] = x;
+                  const z = mate[y];
+                  if (z < 0) {
+                      end = y;
+                      break;
+                  }
+                  from[z] = y;
+                  q.push(z);
+              }
+          }
+          if (end < 0) {
+              return null;
+          }
+          const path = [end];
+          for (let v = end; v !== u; v = from[v]) {
+              path.unshift(from[v]);
+          }
+          return path;
+      }
+
+      function bipartiteMatching(left, adj) {
+          const mate = Array(adj.length).fill(-1);  // @start
+          for (const u of left) {  // @search
+              const p = alternatingPath(u, adj, mate);
+              if (p === null) {
+                  continue;  // @none
+              }
+              for (let k = 0; k + 1 < p.length; k += 2) {  // @augment
+                  mate[p[k]] = p[k + 1];
+                  mate[p[k + 1]] = p[k];
+              }
+          }
+          return mate;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: false };

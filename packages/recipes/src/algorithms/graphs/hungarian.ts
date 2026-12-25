@@ -86,6 +86,256 @@ export const hungarian = defineAlgorithm({
                       hr[r] += d
           return mate_l  # @done
     `,
+    cpp: `
+      int growForest(
+          const vector<vector<double>>& w,
+          const vector<double>& hl,
+          const vector<double>& hr,
+          const vector<int>& mateL,
+          const vector<int>& mateR,
+          vector<bool>& inL,
+          vector<bool>& inR,
+          vector<int>& parentR
+      ) {
+          int n = int(w.size());
+          inL.assign(n, false);
+          inR.assign(n, false);
+          parentR.assign(n, -1);
+          queue<int> q;
+          for (int i = 0; i < n; i++) {
+              if (mateL[i] < 0) {
+                  inL[i] = true;
+                  q.push(i);
+              }
+          }
+          while (!q.empty()) {
+              int i = q.front(); q.pop();
+              for (int j = 0; j < n; j++) {
+                  if (inR[j] || mateL[i] == j || abs(hl[i] + hr[j] - w[i][j]) > 1e-9) {
+                      continue;
+                  }
+                  inR[j] = true;
+                  parentR[j] = i;
+                  int k = mateR[j];
+                  if (k < 0) {
+                      return j;
+                  }
+                  inL[k] = true;
+                  q.push(k);
+              }
+          }
+          return -1;
+      }
+
+      vector<int> hungarian(const vector<vector<double>>& w) {
+          int n = int(w.size());
+          vector<double> hl(n), hr(n, 0);
+          for (int i = 0; i < n; i++) {
+              hl[i] = *max_element(w[i].begin(), w[i].end());  // @start
+          }
+          vector<int> mateL(n, -1), mateR(n, -1), parentR;
+          vector<bool> inL, inR;
+          int matched = 0;
+          while (matched < n) {
+              int end = growForest(w, hl, hr, mateL, mateR, inL, inR, parentR);  // @grow
+              if (end >= 0) {
+                  for (int j = end; j >= 0; ) {  // @augment
+                      int i = parentR[j], next = mateL[i];
+                      mateL[i] = j;
+                      mateR[j] = i;
+                      j = next;
+                  }
+                  matched++;
+              } else {
+                  double d = numeric_limits<double>::infinity();
+                  for (int l = 0; l < n; l++) {
+                      if (inL[l]) {
+                          for (int r = 0; r < n; r++) {
+                              if (!inR[r]) {
+                                  d = min(d, hl[l] + hr[r] - w[l][r]);  // @relabel
+                              }
+                          }
+                      }
+                  }
+                  for (int l = 0; l < n; l++) {
+                      if (inL[l]) {
+                          hl[l] -= d;
+                      }
+                  }
+                  for (int r = 0; r < n; r++) {
+                      if (inR[r]) {
+                          hr[r] += d;
+                      }
+                  }
+              }
+          }
+          return mateL;  // @done
+      }
+    `,
+    java: `
+      static int growForest(
+          double[][] w,
+          double[] hl,
+          double[] hr,
+          int[] mateL,
+          int[] mateR,
+          boolean[] inL,
+          boolean[] inR,
+          int[] parentR
+      ) {
+          int n = w.length;
+          Arrays.fill(inL, false);
+          Arrays.fill(inR, false);
+          Arrays.fill(parentR, -1);
+          Deque<Integer> q = new ArrayDeque<>();
+          for (int i = 0; i < n; i++) {
+              if (mateL[i] < 0) {
+                  inL[i] = true;
+                  q.addLast(i);
+              }
+          }
+          while (!q.isEmpty()) {
+              int i = q.removeFirst();
+              for (int j = 0; j < n; j++) {
+                  if (inR[j] || mateL[i] == j || Math.abs(hl[i] + hr[j] - w[i][j]) > 1e-9) {
+                      continue;
+                  }
+                  inR[j] = true;
+                  parentR[j] = i;
+                  int k = mateR[j];
+                  if (k < 0) {
+                      return j;
+                  }
+                  inL[k] = true;
+                  q.addLast(k);
+              }
+          }
+          return -1;
+      }
+
+      static int[] hungarian(double[][] w) {
+          int n = w.length;
+          double[] hl = new double[n], hr = new double[n];
+          for (int i = 0; i < n; i++) {
+              hl[i] = w[i][0];  // @start
+              for (double v : w[i]) {
+                  hl[i] = Math.max(hl[i], v);
+              }
+          }
+          int[] mateL = new int[n], mateR = new int[n], parentR = new int[n];
+          Arrays.fill(mateL, -1);
+          Arrays.fill(mateR, -1);
+          boolean[] inL = new boolean[n], inR = new boolean[n];
+          int matched = 0;
+          while (matched < n) {
+              int end = growForest(w, hl, hr, mateL, mateR, inL, inR, parentR);  // @grow
+              if (end >= 0) {
+                  for (int j = end; j >= 0; ) {  // @augment
+                      int i = parentR[j], next = mateL[i];
+                      mateL[i] = j;
+                      mateR[j] = i;
+                      j = next;
+                  }
+                  matched++;
+              } else {
+                  double d = Double.POSITIVE_INFINITY;
+                  for (int l = 0; l < n; l++) {
+                      if (inL[l]) {
+                          for (int r = 0; r < n; r++) {
+                              if (!inR[r]) {
+                                  d = Math.min(d, hl[l] + hr[r] - w[l][r]);  // @relabel
+                              }
+                          }
+                      }
+                  }
+                  for (int l = 0; l < n; l++) {
+                      if (inL[l]) {
+                          hl[l] -= d;
+                      }
+                  }
+                  for (int r = 0; r < n; r++) {
+                      if (inR[r]) {
+                          hr[r] += d;
+                      }
+                  }
+              }
+          }
+          return mateL;  // @done
+      }
+    `,
+    javascript: `
+      function growForest(w, hl, hr, mateL, mateR) {
+          const n = w.length;
+          const inL = Array(n).fill(false), inR = Array(n).fill(false);
+          const parentR = Array(n).fill(-1);
+          const q = [];
+          for (let i = 0; i < n; i++) {
+              if (mateL[i] < 0) {
+                  inL[i] = true;
+                  q.push(i);
+              }
+          }
+          while (q.length > 0) {
+              const i = q.shift();
+              for (let j = 0; j < n; j++) {
+                  if (inR[j] || mateL[i] === j || Math.abs(hl[i] + hr[j] - w[i][j]) > 1e-9) {
+                      continue;
+                  }
+                  inR[j] = true;
+                  parentR[j] = i;
+                  const k = mateR[j];
+                  if (k < 0) {
+                      return { inL, inR, parentR, end: j };
+                  }
+                  inL[k] = true;
+                  q.push(k);
+              }
+          }
+          return { inL, inR, parentR, end: -1 };
+      }
+
+      function hungarian(w) {
+          const n = w.length;
+          const hl = w.map((row) => Math.max(...row));  // @start
+          const hr = Array(n).fill(0);
+          const mateL = Array(n).fill(-1), mateR = Array(n).fill(-1);
+          let matched = 0;
+          while (matched < n) {
+              const { inL, inR, parentR, end } = growForest(w, hl, hr, mateL, mateR);  // @grow
+              if (end >= 0) {
+                  for (let j = end; j >= 0; ) {  // @augment
+                      const i = parentR[j], next = mateL[i];
+                      mateL[i] = j;
+                      mateR[j] = i;
+                      j = next;
+                  }
+                  matched++;
+              } else {
+                  let d = Infinity;
+                  for (let l = 0; l < n; l++) {
+                      if (inL[l]) {
+                          for (let r = 0; r < n; r++) {
+                              if (!inR[r]) {
+                                  d = Math.min(d, hl[l] + hr[r] - w[l][r]);  // @relabel
+                              }
+                          }
+                      }
+                  }
+                  for (let l = 0; l < n; l++) {
+                      if (inL[l]) {
+                          hl[l] -= d;
+                      }
+                  }
+                  for (let r = 0; r < n; r++) {
+                      if (inR[r]) {
+                          hr[r] += d;
+                      }
+                  }
+              }
+          }
+          return mateL;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const w = input.weights;

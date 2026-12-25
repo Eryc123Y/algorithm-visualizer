@@ -77,6 +77,142 @@ export const approxTspTour = defineAlgorithm({
           tour = order + [r]  # @tour
           return tour  # @done
     `,
+    cpp: `
+      void walkTree(int v, const vector<vector<int>>& children, vector<int>& order) {
+          order.push_back(v);  // @walk
+          for (int c : children[v]) {
+              walkTree(c, children, order);
+          }
+      }
+
+      vector<int> approxTspTour(const vector<pair<double, double>>& points) {
+          int n = int(points.size());
+          int r = 0;  // @start
+          auto dist2 = [&](int a, int b) {
+              double dx = points[a].first - points[b].first;
+              double dy = points[a].second - points[b].second;
+              return dx * dx + dy * dy;
+          };
+          vector<bool> inTree(n, false);
+          inTree[r] = true;
+          vector<double> best(n);
+          vector<int> via(n, r);
+          for (int i = 0; i < n; i++) {
+              best[i] = dist2(i, r);
+          }
+          vector<vector<int>> children(n);
+          for (int step = 1; step < n; step++) {
+              int v = -1;
+              for (int i = 0; i < n; i++) {
+                  if (!inTree[i] && (v < 0 || best[i] < best[v])) {
+                      v = i;  // @grow
+                  }
+              }
+              inTree[v] = true;
+              children[via[v]].push_back(v);
+              for (int i = 0; i < n; i++) {
+                  if (!inTree[i] && dist2(i, v) < best[i]) {
+                      best[i] = dist2(i, v);
+                      via[i] = v;
+                  }
+              }
+          }
+          vector<int> tour;
+          walkTree(r, children, tour);
+          tour.push_back(r);  // @tour
+          return tour;  // @done
+      }
+    `,
+    java: `
+      static void walkTree(int v, List<List<Integer>> children, List<Integer> order) {
+          order.add(v);  // @walk
+          for (int c : children.get(v)) {
+              walkTree(c, children, order);
+          }
+      }
+
+      static double dist2(double[][] points, int a, int b) {
+          double dx = points[a][0] - points[b][0];
+          double dy = points[a][1] - points[b][1];
+          return dx * dx + dy * dy;
+      }
+
+      static List<Integer> approxTspTour(double[][] points) {
+          int n = points.length;
+          int r = 0;  // @start
+          boolean[] inTree = new boolean[n];
+          inTree[r] = true;
+          double[] best = new double[n];
+          int[] via = new int[n];
+          List<List<Integer>> children = new ArrayList<>(n);
+          for (int i = 0; i < n; i++) {
+              best[i] = dist2(points, i, r);
+              children.add(new ArrayList<>());
+          }
+          for (int step = 1; step < n; step++) {
+              int v = -1;
+              for (int i = 0; i < n; i++) {
+                  if (!inTree[i] && (v < 0 || best[i] < best[v])) {
+                      v = i;  // @grow
+                  }
+              }
+              inTree[v] = true;
+              children.get(via[v]).add(v);
+              for (int i = 0; i < n; i++) {
+                  if (!inTree[i] && dist2(points, i, v) < best[i]) {
+                      best[i] = dist2(points, i, v);
+                      via[i] = v;
+                  }
+              }
+          }
+          List<Integer> tour = new ArrayList<>();
+          walkTree(r, children, tour);
+          tour.add(r);  // @tour
+          return tour;  // @done
+      }
+    `,
+    javascript: `
+      function approxTspTour(points) {
+          const n = points.length;
+          const r = 0;  // @start
+          const dist2 = (a, b) => {
+              const dx = points[a][0] - points[b][0];
+              const dy = points[a][1] - points[b][1];
+              return dx * dx + dy * dy;
+          };
+          const inTree = Array(n).fill(false);
+          inTree[r] = true;
+          const best = Array.from({ length: n }, (_, i) => dist2(i, r));
+          const via = Array(n).fill(r);
+          const children = Array.from({ length: n }, () => []);
+          for (let step = 1; step < n; step++) {
+              let v = -1;
+              for (let i = 0; i < n; i++) {
+                  if (!inTree[i] && (v < 0 || best[i] < best[v])) {
+                      v = i;  // @grow
+                  }
+              }
+              inTree[v] = true;
+              children[via[v]].push(v);
+              for (let i = 0; i < n; i++) {
+                  if (!inTree[i] && dist2(i, v) < best[i]) {
+                      best[i] = dist2(i, v);
+                      via[i] = v;
+                  }
+              }
+          }
+          const order = [];
+          function walk(v) {
+              order.push(v);  // @walk
+              for (const c of children[v]) {
+                  walk(c);
+              }
+          }
+          walk(r);
+          const tour = [...order, r];  // @tour
+          return tour;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const ps = input.points;

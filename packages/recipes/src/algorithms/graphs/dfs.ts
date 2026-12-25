@@ -64,6 +64,90 @@ export const dfs = defineAlgorithm({
                   visit(u)
           return d, f, parent
     `,
+    cpp: `
+      void dfsVisit(
+          const vector<vector<int>>& adj,
+          int u,
+          int& time,
+          vector<int>& d,
+          vector<int>& f,
+          vector<int>& parent
+      ) {
+          d[u] = ++time;  // @discover
+          for (int v : adj[u]) {
+              if (d[v] == 0) {  // @seen
+                  parent[v] = u;  // @tree-edge
+                  dfsVisit(adj, v, time, d, f, parent);
+              }
+          }
+          f[u] = ++time;  // @finish
+      }
+
+      tuple<vector<int>, vector<int>, vector<int>> dfs(const vector<vector<int>>& adj) {
+          int n = int(adj.size()), time = 0;
+          vector<int> d(n, 0), f(n, 0), parent(n, -1);
+          for (int u = 0; u < n; u++) {
+              if (d[u] == 0) {  // @root
+                  dfsVisit(adj, u, time, d, f, parent);
+              }
+          }
+          return {d, f, parent};
+      }
+    `,
+    java: `
+      static void dfsVisit(
+          List<List<Integer>> adj,
+          int u,
+          int[] clock,
+          int[] d,
+          int[] f,
+          int[] parent
+      ) {
+          d[u] = ++clock[0];  // @discover
+          for (int v : adj.get(u)) {
+              if (d[v] == 0) {  // @seen
+                  parent[v] = u;  // @tree-edge
+                  dfsVisit(adj, v, clock, d, f, parent);
+              }
+          }
+          f[u] = ++clock[0];  // @finish
+      }
+
+      static int[][] dfs(List<List<Integer>> adj) {
+          int n = adj.size();
+          int[] d = new int[n], f = new int[n], parent = new int[n], clock = {0};
+          Arrays.fill(parent, -1);
+          for (int u = 0; u < n; u++) {
+              if (d[u] == 0) {  // @root
+                  dfsVisit(adj, u, clock, d, f, parent);
+              }
+          }
+          return new int[][]{d, f, parent};
+      }
+    `,
+    javascript: `
+      function dfs(adj) {
+          const n = adj.length;
+          const d = Array(n).fill(0), f = Array(n).fill(0), parent = Array(n).fill(-1);
+          let time = 0;
+          function visit(u) {
+              d[u] = ++time;  // @discover
+              for (const v of adj[u]) {
+                  if (d[v] === 0) {  // @seen
+                      parent[v] = u;  // @tree-edge
+                      visit(v);
+                  }
+              }
+              f[u] = ++time;  // @finish
+          }
+          for (let u = 0; u < n; u++) {
+              if (d[u] === 0) {  // @root
+                  visit(u);
+              }
+          }
+          return { d, f, parent };
+      }
+    `,
   },
   run(input, trace) {
     const g = graphOf(input.graph);

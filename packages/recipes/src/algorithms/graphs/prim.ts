@@ -68,6 +68,101 @@ export const prim = defineAlgorithm({
                       key[v] = w
           return parent
     `,
+    cpp: `
+      // Each arc has a target vertex to and weight w.
+      int extractMin(vector<bool>& inQueue, const vector<double>& key) {
+          int u = -1;
+          for (int v = 0; v < int(key.size()); v++) {
+              if (inQueue[v] && (u < 0 || key[v] < key[u])) {
+                  u = v;
+              }
+          }
+          inQueue[u] = false;
+          return u;
+      }
+
+      vector<int> prim(const vector<vector<Arc>>& adj, int r) {
+          int n = int(adj.size());
+          vector<double> key(n, numeric_limits<double>::infinity());
+          vector<int> parent(n, -1);
+          key[r] = 0;  // @start
+          vector<bool> inQueue(n, true);
+          for (int left = n; left > 0; left--) {  // @done
+              int u = extractMin(inQueue, key);  // @extract
+              for (const Arc& e : adj[u]) {
+                  if (inQueue[e.to] && e.w < key[e.to]) {  // @check
+                      parent[e.to] = u;  // @lighter
+                      key[e.to] = e.w;
+                  }
+              }
+          }
+          return parent;
+      }
+    `,
+    java: `
+      // Each arc has a target vertex to and weight w.
+      static int extractMin(boolean[] inQueue, double[] key) {
+          int u = -1;
+          for (int v = 0; v < key.length; v++) {
+              if (inQueue[v] && (u < 0 || key[v] < key[u])) {
+                  u = v;
+              }
+          }
+          inQueue[u] = false;
+          return u;
+      }
+
+      static int[] prim(List<List<Arc>> adj, int r) {
+          int n = adj.size();
+          double[] key = new double[n];
+          int[] parent = new int[n];
+          Arrays.fill(key, Double.POSITIVE_INFINITY);
+          Arrays.fill(parent, -1);
+          key[r] = 0;  // @start
+          boolean[] inQueue = new boolean[n];
+          Arrays.fill(inQueue, true);
+          for (int left = n; left > 0; left--) {  // @done
+              int u = extractMin(inQueue, key);  // @extract
+              for (Arc e : adj.get(u)) {
+                  if (inQueue[e.to] && e.w < key[e.to]) {  // @check
+                      parent[e.to] = u;  // @lighter
+                      key[e.to] = e.w;
+                  }
+              }
+          }
+          return parent;
+      }
+    `,
+    javascript: `
+      // Each arc has a target vertex to and weight w.
+      function extractMin(inQueue, key) {
+          let u = -1;
+          for (let v = 0; v < key.length; v++) {
+              if (inQueue[v] && (u < 0 || key[v] < key[u])) {
+                  u = v;
+              }
+          }
+          inQueue[u] = false;
+          return u;
+      }
+
+      function prim(adj, r) {
+          const n = adj.length;
+          const key = Array(n).fill(Infinity), parent = Array(n).fill(-1);
+          key[r] = 0;  // @start
+          const inQueue = Array(n).fill(true);
+          for (let left = n; left > 0; left--) {  // @done
+              const u = extractMin(inQueue, key);  // @extract
+              for (const { to: v, w } of adj[u]) {
+                  if (inQueue[v] && w < key[v]) {  // @check
+                      parent[v] = u;  // @lighter
+                      key[v] = w;
+                  }
+              }
+          }
+          return parent;
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: false };

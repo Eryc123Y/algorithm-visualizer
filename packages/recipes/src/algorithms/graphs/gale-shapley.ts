@@ -235,6 +235,94 @@ export const galeShapley = defineAlgorithm({
                   continue  # @reject
           return partner  # @done
     `,
+    cpp: `
+      // prefers[p] lists receivers best first; rank[r][p] is p's place on r's list.
+      vector<int> galeShapley(
+          const vector<vector<int>>& prefers,
+          const vector<vector<int>>& rank
+      ) {
+          int n = int(prefers.size());
+          vector<int> partner(n, -1), asked(n, 0);  // @start
+          vector<bool> engaged(n, false);
+          int matched = 0;
+          while (matched < n) {
+              int p = 0;
+              while (engaged[p]) {
+                  p++;
+              }
+              int r = prefers[p][asked[p]++];  // @propose
+              int q = partner[r];
+              if (q < 0) {
+                  partner[r] = p;  // @accept
+                  engaged[p] = true;
+                  matched++;
+              } else if (rank[r][p] < rank[r][q]) {
+                  partner[r] = p;  // @trade
+                  engaged[p] = true;
+                  engaged[q] = false;
+              } else {
+                  continue;  // @reject
+              }
+          }
+          return partner;  // @done
+      }
+    `,
+    java: `
+      // prefers[p] lists receivers best first; rank[r][p] is p's place on r's list.
+      static int[] galeShapley(int[][] prefers, int[][] rank) {
+          int n = prefers.length;
+          int[] partner = new int[n], asked = new int[n];  // @start
+          Arrays.fill(partner, -1);
+          boolean[] engaged = new boolean[n];
+          int matched = 0;
+          while (matched < n) {
+              int p = 0;
+              while (engaged[p]) {
+                  p++;
+              }
+              int r = prefers[p][asked[p]++];  // @propose
+              int q = partner[r];
+              if (q < 0) {
+                  partner[r] = p;  // @accept
+                  engaged[p] = true;
+                  matched++;
+              } else if (rank[r][p] < rank[r][q]) {
+                  partner[r] = p;  // @trade
+                  engaged[p] = true;
+                  engaged[q] = false;
+              } else {
+                  continue;  // @reject
+              }
+          }
+          return partner;  // @done
+      }
+    `,
+    javascript: `
+      // prefers[p] lists receivers best first; rank[r][p] is p's place on r's list.
+      function galeShapley(prefers, rank) {
+          const n = prefers.length;
+          const partner = Array(n).fill(-1), asked = Array(n).fill(0);  // @start
+          const engaged = Array(n).fill(false);
+          let matched = 0;
+          while (matched < n) {
+              const p = engaged.indexOf(false);
+              const r = prefers[p][asked[p]++];  // @propose
+              const q = partner[r];
+              if (q < 0) {
+                  partner[r] = p;  // @accept
+                  engaged[p] = true;
+                  matched++;
+              } else if (rank[r][p] < rank[r][q]) {
+                  partner[r] = p;  // @trade
+                  engaged[p] = true;
+                  engaged[q] = false;
+              } else {
+                  continue;  // @reject
+              }
+          }
+          return partner;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const { proposers, receivers } = input;

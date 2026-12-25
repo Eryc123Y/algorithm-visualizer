@@ -140,6 +140,152 @@ export const stronglyConnectedComponents = defineAlgorithm({
               if v not in comp:  # @reverse
                   assign(g, v, root, comp)
     `,
+    cpp: `
+      void visit(
+          const vector<vector<int>>& adj,
+          int u,
+          vector<bool>& seen,
+          deque<int>& order
+      ) {
+          seen[u] = true;  // @discover
+          for (int v : adj[u]) {
+              if (!seen[v]) {  // @edge
+                  visit(adj, v, seen, order);
+              }
+          }
+          order.push_front(u);  // @finish
+      }
+
+      void assign(const vector<vector<int>>& rev, int u, int root, vector<int>& comp) {
+          comp[u] = root;  // @assign
+          for (int v : rev[u]) {
+              if (comp[v] == -1) {  // @reverse
+                  assign(rev, v, root, comp);
+              }
+          }
+      }
+
+      vector<int> stronglyConnectedComponents(const vector<vector<int>>& adj) {
+          int n = int(adj.size());
+          vector<bool> seen(n, false);
+          deque<int> order;
+          for (int u = 0; u < n; u++) {
+              if (!seen[u]) {  // @root
+                  visit(adj, u, seen, order);
+              }
+          }
+          vector<vector<int>> rev(n);
+          for (int u = 0; u < n; u++) {
+              for (int v : adj[u]) {
+                  rev[v].push_back(u);
+              }
+          }
+          vector<int> comp(n, -1);
+          for (int u : order) {
+              if (comp[u] == -1) {  // @component
+                  assign(rev, u, u, comp);
+              }
+          }
+          return comp;  // @done
+      }
+    `,
+    java: `
+      static void visit(
+          List<List<Integer>> adj,
+          int u,
+          boolean[] seen,
+          Deque<Integer> order
+      ) {
+          seen[u] = true;  // @discover
+          for (int v : adj.get(u)) {
+              if (!seen[v]) {  // @edge
+                  visit(adj, v, seen, order);
+              }
+          }
+          order.addFirst(u);  // @finish
+      }
+
+      static void assign(List<List<Integer>> rev, int u, int root, int[] comp) {
+          comp[u] = root;  // @assign
+          for (int v : rev.get(u)) {
+              if (comp[v] == -1) {  // @reverse
+                  assign(rev, v, root, comp);
+              }
+          }
+      }
+
+      static int[] stronglyConnectedComponents(List<List<Integer>> adj) {
+          int n = adj.size();
+          boolean[] seen = new boolean[n];
+          Deque<Integer> order = new ArrayDeque<>();
+          for (int u = 0; u < n; u++) {
+              if (!seen[u]) {  // @root
+                  visit(adj, u, seen, order);
+              }
+          }
+          List<List<Integer>> rev = new ArrayList<>(n);
+          for (int u = 0; u < n; u++) {
+              rev.add(new ArrayList<>());
+          }
+          for (int u = 0; u < n; u++) {
+              for (int v : adj.get(u)) {
+                  rev.get(v).add(u);
+              }
+          }
+          int[] comp = new int[n];
+          Arrays.fill(comp, -1);
+          for (int u : order) {
+              if (comp[u] == -1) {  // @component
+                  assign(rev, u, u, comp);
+              }
+          }
+          return comp;  // @done
+      }
+    `,
+    javascript: `
+      function visit(adj, u, seen, order) {
+          seen[u] = true;  // @discover
+          for (const v of adj[u]) {
+              if (!seen[v]) {  // @edge
+                  visit(adj, v, seen, order);
+              }
+          }
+          order.unshift(u);  // @finish
+      }
+
+      function assign(rev, u, root, comp) {
+          comp[u] = root;  // @assign
+          for (const v of rev[u]) {
+              if (comp[v] === -1) {  // @reverse
+                  assign(rev, v, root, comp);
+              }
+          }
+      }
+
+      function stronglyConnectedComponents(adj) {
+          const n = adj.length;
+          const seen = Array(n).fill(false);
+          const order = [];
+          for (let u = 0; u < n; u++) {
+              if (!seen[u]) {  // @root
+                  visit(adj, u, seen, order);
+              }
+          }
+          const rev = Array.from({ length: n }, () => []);
+          for (let u = 0; u < n; u++) {
+              for (const v of adj[u]) {
+                  rev[v].push(u);
+              }
+          }
+          const comp = Array(n).fill(-1);
+          for (const u of order) {
+              if (comp[u] === -1) {  // @component
+                  assign(rev, u, u, comp);
+              }
+          }
+          return comp;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };

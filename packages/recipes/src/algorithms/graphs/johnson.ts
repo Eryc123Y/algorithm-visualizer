@@ -98,6 +98,205 @@ export const johnson = defineAlgorithm({
                   D[u, v] = d[v] + h[v] - h[u]  # @row
           return D  # @done
     `,
+    cpp: `
+      // Edge holds (u, v, w) and Arc holds (to, w).
+      bool bellmanFord(int n, const vector<Edge>& edges, int s, vector<double>& d) {
+          d.assign(n, numeric_limits<double>::infinity());
+          d[s] = 0;
+          for (int i = 1; i < n; i++) {
+              for (const Edge& e : edges) {
+                  if (d[e.u] + e.w < d[e.v]) {
+                      d[e.v] = d[e.u] + e.w;
+                  }
+              }
+          }
+          for (const Edge& e : edges) {
+              if (d[e.u] + e.w < d[e.v]) {
+                  return false;
+              }
+          }
+          return true;
+      }
+
+      vector<double> dijkstra(int n, const vector<vector<Arc>>& adj, int s) {
+          vector<double> d(n, numeric_limits<double>::infinity());
+          vector<bool> done(n, false);
+          d[s] = 0;
+          for (int step = 0; step < n; step++) {
+              int u = -1;
+              for (int v = 0; v < n; v++) {
+                  if (!done[v] && (u < 0 || d[v] < d[u])) {
+                      u = v;
+                  }
+              }
+              done[u] = true;
+              for (const Arc& e : adj[u]) {
+                  if (d[u] + e.w < d[e.to]) {
+                      d[e.to] = d[u] + e.w;
+                  }
+              }
+          }
+          return d;
+      }
+
+      optional<vector<vector<double>>> johnson(int n, const vector<Edge>& edges) {
+          int s = n;  // @extend
+          vector<Edge> ext = edges;
+          for (int v = 0; v < n; v++) {
+              ext.push_back({s, v, 0});
+          }
+          vector<double> h;
+          if (!bellmanFord(n + 1, ext, s, h)) {  // @potential
+              return nullopt;  // @cycle
+          }
+          vector<vector<Arc>> adj(n);
+          for (const Edge& e : edges) {
+              adj[e.u].push_back({e.v, max(0.0, e.w + h[e.u] - h[e.v])});  // @reweight
+          }
+          vector<vector<double>> D(n, vector<double>(n));
+          for (int u = 0; u < n; u++) {  // @source
+              vector<double> d = dijkstra(n, adj, u);  // @settle
+              for (int v = 0; v < n; v++) {
+                  D[u][v] = d[v] + h[v] - h[u];  // @row
+              }
+          }
+          return D;  // @done
+      }
+    `,
+    java: `
+      // Edge holds (u, v, w) and Arc holds (to, w).
+      static boolean bellmanFord(int n, List<Edge> edges, int s, double[] d) {
+          Arrays.fill(d, Double.POSITIVE_INFINITY);
+          d[s] = 0;
+          for (int i = 1; i < n; i++) {
+              for (Edge e : edges) {
+                  if (d[e.u] + e.w < d[e.v]) {
+                      d[e.v] = d[e.u] + e.w;
+                  }
+              }
+          }
+          for (Edge e : edges) {
+              if (d[e.u] + e.w < d[e.v]) {
+                  return false;
+              }
+          }
+          return true;
+      }
+
+      static double[] dijkstra(int n, List<List<Arc>> adj, int s) {
+          double[] d = new double[n];
+          Arrays.fill(d, Double.POSITIVE_INFINITY);
+          boolean[] done = new boolean[n];
+          d[s] = 0;
+          for (int step = 0; step < n; step++) {
+              int u = -1;
+              for (int v = 0; v < n; v++) {
+                  if (!done[v] && (u < 0 || d[v] < d[u])) {
+                      u = v;
+                  }
+              }
+              done[u] = true;
+              for (Arc e : adj.get(u)) {
+                  if (d[u] + e.w < d[e.to]) {
+                      d[e.to] = d[u] + e.w;
+                  }
+              }
+          }
+          return d;
+      }
+
+      static double[][] johnson(int n, List<Edge> edges) {
+          int s = n;  // @extend
+          List<Edge> ext = new ArrayList<>(edges);
+          for (int v = 0; v < n; v++) {
+              ext.add(new Edge(s, v, 0));
+          }
+          double[] h = new double[n + 1];
+          if (!bellmanFord(n + 1, ext, s, h)) {  // @potential
+              return null;  // @cycle
+          }
+          List<List<Arc>> adj = new ArrayList<>(n);
+          for (int u = 0; u < n; u++) {
+              adj.add(new ArrayList<>());
+          }
+          for (Edge e : edges) {
+              adj.get(e.u).add(new Arc(e.v, Math.max(0.0, e.w + h[e.u] - h[e.v])));  // @reweight
+          }
+          double[][] D = new double[n][n];
+          for (int u = 0; u < n; u++) {  // @source
+              double[] d = dijkstra(n, adj, u);  // @settle
+              for (int v = 0; v < n; v++) {
+                  D[u][v] = d[v] + h[v] - h[u];  // @row
+              }
+          }
+          return D;  // @done
+      }
+    `,
+    javascript: `
+      // Edge holds { u, v, w } and Arc holds { to, w }.
+      function bellmanFord(n, edges, s) {
+          const d = Array(n).fill(Infinity);
+          d[s] = 0;
+          for (let i = 1; i < n; i++) {
+              for (const { u, v, w } of edges) {
+                  if (d[u] + w < d[v]) {
+                      d[v] = d[u] + w;
+                  }
+              }
+          }
+          for (const { u, v, w } of edges) {
+              if (d[u] + w < d[v]) {
+                  return null;
+              }
+          }
+          return d;
+      }
+
+      function dijkstra(n, adj, s) {
+          const d = Array(n).fill(Infinity);
+          const done = Array(n).fill(false);
+          d[s] = 0;
+          for (let step = 0; step < n; step++) {
+              let u = -1;
+              for (let v = 0; v < n; v++) {
+                  if (!done[v] && (u < 0 || d[v] < d[u])) {
+                      u = v;
+                  }
+              }
+              done[u] = true;
+              for (const { to: v, w } of adj[u]) {
+                  if (d[u] + w < d[v]) {
+                      d[v] = d[u] + w;
+                  }
+              }
+          }
+          return d;
+      }
+
+      function johnson(n, edges) {
+          const s = n;  // @extend
+          const ext = [...edges];
+          for (let v = 0; v < n; v++) {
+              ext.push({ u: s, v, w: 0 });
+          }
+          const h = bellmanFord(n + 1, ext, s);  // @potential
+          if (h === null) {
+              return null;  // @cycle
+          }
+          const adj = Array.from({ length: n }, () => []);
+          for (const { u, v, w } of edges) {
+              adj[u].push({ to: v, w: Math.max(0, w + h[u] - h[v]) });  // @reweight
+          }
+          const D = Array.from({ length: n }, () => Array(n).fill(Infinity));
+          for (let u = 0; u < n; u++) {  // @source
+              const d = dijkstra(n, adj, u);  // @settle
+              for (let v = 0; v < n; v++) {
+                  D[u][v] = d[v] + h[v] - h[u];  // @row
+              }
+          }
+          return D;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };

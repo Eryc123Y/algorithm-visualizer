@@ -83,6 +83,80 @@ export const bellmanFord = defineAlgorithm({
                   return False  # @cycle
           return True  # @done
     `,
+    cpp: `
+      // Each edge has endpoints u, v and weight w.
+      bool bellmanFord(
+          int n,
+          const vector<Edge>& edges,
+          int s,
+          vector<double>& d,
+          vector<int>& parent
+      ) {
+          d.assign(n, numeric_limits<double>::infinity());
+          parent.assign(n, -1);
+          d[s] = 0;  // @start
+          for (int i = 1; i < n; i++) {  // @round
+              for (const Edge& e : edges) {
+                  if (d[e.u] + e.w < d[e.v]) {
+                      d[e.v] = d[e.u] + e.w;  // @improve
+                      parent[e.v] = e.u;
+                  }
+              }
+          }
+          for (const Edge& e : edges) {  // @check
+              if (d[e.u] + e.w < d[e.v]) {
+                  return false;  // @cycle
+              }
+          }
+          return true;  // @done
+      }
+    `,
+    java: `
+      // Each edge has endpoints u, v and weight w.
+      static boolean bellmanFord(int n, List<Edge> edges, int s, double[] d, int[] parent) {
+          Arrays.fill(d, Double.POSITIVE_INFINITY);
+          Arrays.fill(parent, -1);
+          d[s] = 0;  // @start
+          for (int i = 1; i < n; i++) {  // @round
+              for (Edge e : edges) {
+                  if (d[e.u] + e.w < d[e.v]) {
+                      d[e.v] = d[e.u] + e.w;  // @improve
+                      parent[e.v] = e.u;
+                  }
+              }
+          }
+          for (Edge e : edges) {  // @check
+              if (d[e.u] + e.w < d[e.v]) {
+                  return false;  // @cycle
+              }
+          }
+          return true;  // @done
+      }
+    `,
+    javascript: `
+      // Each edge has endpoints u, v and weight w.
+      function bellmanFord(n, edges, s, d = [], parent = []) {
+          d.length = n;
+          d.fill(Infinity);
+          parent.length = n;
+          parent.fill(-1);
+          d[s] = 0;  // @start
+          for (let i = 1; i < n; i++) {  // @round
+              for (const { u, v, w } of edges) {
+                  if (d[u] + w < d[v]) {
+                      d[v] = d[u] + w;  // @improve
+                      parent[v] = u;
+                  }
+              }
+          }
+          for (const { u, v, w } of edges) {  // @check
+              if (d[u] + w < d[v]) {
+                  return false;  // @cycle
+              }
+          }
+          return true;  // @done
+      }
+    `,
   },
   run(input, trace) {
     const g: GraphInput = { ...graphOf(input.graph), directed: true };

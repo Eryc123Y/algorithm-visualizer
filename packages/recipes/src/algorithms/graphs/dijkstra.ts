@@ -69,6 +69,101 @@ export const dijkstra = defineAlgorithm({
                       parent[v] = u
           return d, parent
     `,
+    cpp: `
+      // Each arc has a target vertex to and a non-negative weight w.
+      int extractMin(vector<bool>& inQueue, const vector<double>& d) {
+          int u = -1;
+          for (int v = 0; v < int(d.size()); v++) {
+              if (inQueue[v] && (u < 0 || d[v] < d[u])) {
+                  u = v;
+              }
+          }
+          inQueue[u] = false;
+          return u;
+      }
+
+      pair<vector<double>, vector<int>> dijkstra(const vector<vector<Arc>>& adj, int s) {
+          int n = int(adj.size());
+          vector<double> d(n, numeric_limits<double>::infinity());
+          vector<int> parent(n, -1);
+          d[s] = 0;  // @start
+          vector<bool> inQueue(n, true);
+          for (int left = n; left > 0; left--) {  // @done
+              int u = extractMin(inQueue, d);  // @extract
+              for (const Arc& e : adj[u]) {
+                  if (d[u] + e.w < d[e.to]) {  // @relax
+                      d[e.to] = d[u] + e.w;  // @improve
+                      parent[e.to] = u;
+                  }
+              }
+          }
+          return {d, parent};
+      }
+    `,
+    java: `
+      // Each arc has a target vertex to and a non-negative weight w.
+      static int extractMin(boolean[] inQueue, double[] d) {
+          int u = -1;
+          for (int v = 0; v < d.length; v++) {
+              if (inQueue[v] && (u < 0 || d[v] < d[u])) {
+                  u = v;
+              }
+          }
+          inQueue[u] = false;
+          return u;
+      }
+
+      static Paths dijkstra(List<List<Arc>> adj, int s) {
+          int n = adj.size();
+          double[] d = new double[n];
+          int[] parent = new int[n];
+          Arrays.fill(d, Double.POSITIVE_INFINITY);
+          Arrays.fill(parent, -1);
+          d[s] = 0;  // @start
+          boolean[] inQueue = new boolean[n];
+          Arrays.fill(inQueue, true);
+          for (int left = n; left > 0; left--) {  // @done
+              int u = extractMin(inQueue, d);  // @extract
+              for (Arc e : adj.get(u)) {
+                  if (d[u] + e.w < d[e.to]) {  // @relax
+                      d[e.to] = d[u] + e.w;  // @improve
+                      parent[e.to] = u;
+                  }
+              }
+          }
+          return new Paths(d, parent);
+      }
+    `,
+    javascript: `
+      // Each arc has a target vertex to and a non-negative weight w.
+      function extractMin(inQueue, d) {
+          let u = -1;
+          for (let v = 0; v < d.length; v++) {
+              if (inQueue[v] && (u < 0 || d[v] < d[u])) {
+                  u = v;
+              }
+          }
+          inQueue[u] = false;
+          return u;
+      }
+
+      function dijkstra(adj, s) {
+          const n = adj.length;
+          const d = Array(n).fill(Infinity), parent = Array(n).fill(-1);
+          d[s] = 0;  // @start
+          const inQueue = Array(n).fill(true);
+          for (let left = n; left > 0; left--) {  // @done
+              const u = extractMin(inQueue, d);  // @extract
+              for (const { to: v, w } of adj[u]) {
+                  if (d[u] + w < d[v]) {  // @relax
+                      d[v] = d[u] + w;  // @improve
+                      parent[v] = u;
+                  }
+              }
+          }
+          return { d, parent };
+      }
+    `,
   },
   run(input, trace) {
     const g = graphOf(input.graph);

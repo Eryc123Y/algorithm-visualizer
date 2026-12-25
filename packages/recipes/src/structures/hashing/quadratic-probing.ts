@@ -41,6 +41,9 @@ export const quadraticProbing = openAddressing({
   code: probingCode({
     pseudocode: 'q = (k + i(i + 1)/2) mod m',
     python: 'q = (k + i * (i + 1) // 2) % m',
+    cpp: 'int q = (h1 + i * (i + 1) / 2) % m;',
+    java: 'int q = (h1 + i * (i + 1) / 2) % m;',
+    javascript: 'const q = (h1 + (i * (i + 1)) / 2) % m;',
   }),
   sample: { size: 8, keys: [15, 11, 27, 8, 22] },
   run: [
