@@ -93,6 +93,102 @@ export const matrixChain = defineAlgorithm({
           k = s[i][j]  # @split
           return f'({optimal_parens(s, i, k)}{optimal_parens(s, k + 1, j)})'
     `,
+    cpp: `
+      pair<vector<vector<long long>>, vector<vector<int>>> matrixChainOrder(
+          const vector<long long>& p
+      ) {
+          int n = int(p.size()) - 1;
+          vector<vector<long long>> m(n + 1, vector<long long>(n + 1, 0));
+          vector<vector<int>> s(n + 1, vector<int>(n + 1, 0));
+          for (int l = 2; l <= n; l++) {
+              for (int i = 1; i <= n - l + 1; i++) {
+                  int j = i + l - 1, split = i;
+                  long long best = numeric_limits<long long>::max();
+                  for (int k = i; k < j; k++) {
+                      long long q = m[i][k] + m[k + 1][j] + p[i - 1] * p[k] * p[j];  // @try
+                      if (q < best) {
+                          best = q;
+                          split = k;
+                      }
+                  }
+                  m[i][j] = best;  // @best
+                  s[i][j] = split;
+              }
+          }
+          return {m, s};
+      }
+
+      string optimalParens(const vector<vector<int>>& s, int i, int j) {
+          if (i == j) {
+              return "A" + to_string(i);
+          }
+          int k = s[i][j];  // @split
+          return "(" + optimalParens(s, i, k) + optimalParens(s, k + 1, j) + ")";
+      }
+    `,
+    java: `
+      // ChainTables holds (long[][] m, int[][] s).
+      static ChainTables matrixChainOrder(long[] p) {
+          int n = p.length - 1;
+          long[][] m = new long[n + 1][n + 1];
+          int[][] s = new int[n + 1][n + 1];
+          for (int l = 2; l <= n; l++) {
+              for (int i = 1; i <= n - l + 1; i++) {
+                  int j = i + l - 1, split = i;
+                  long best = Long.MAX_VALUE;
+                  for (int k = i; k < j; k++) {
+                      long q = m[i][k] + m[k + 1][j] + p[i - 1] * p[k] * p[j];  // @try
+                      if (q < best) {
+                          best = q;
+                          split = k;
+                      }
+                  }
+                  m[i][j] = best;  // @best
+                  s[i][j] = split;
+              }
+          }
+          return new ChainTables(m, s);
+      }
+
+      static String optimalParens(int[][] s, int i, int j) {
+          if (i == j) {
+              return "A" + i;
+          }
+          int k = s[i][j];  // @split
+          return "(" + optimalParens(s, i, k) + optimalParens(s, k + 1, j) + ")";
+      }
+    `,
+    javascript: `
+      function matrixChainOrder(p) {
+          const n = p.length - 1;
+          const m = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0));
+          const s = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0));
+          for (let l = 2; l <= n; l++) {
+              for (let i = 1; i <= n - l + 1; i++) {
+                  const j = i + l - 1;
+                  let best = Infinity, split = i;
+                  for (let k = i; k < j; k++) {
+                      const q = m[i][k] + m[k + 1][j] + p[i - 1] * p[k] * p[j];  // @try
+                      if (q < best) {
+                          best = q;
+                          split = k;
+                      }
+                  }
+                  m[i][j] = best;  // @best
+                  s[i][j] = split;
+              }
+          }
+          return { m, s };
+      }
+
+      function optimalParens(s, i, j) {
+          if (i === j) {
+              return 'A' + i;
+          }
+          const k = s[i][j];  // @split
+          return '(' + optimalParens(s, i, k) + optimalParens(s, k + 1, j) + ')';
+      }
+    `,
   },
   run({ dims }, trace) {
     const p = dims;

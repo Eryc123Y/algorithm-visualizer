@@ -96,6 +96,135 @@ export const grahamScan = defineAlgorithm({
               S.append(p)  # @push
           return S  # @done
     `,
+    cpp: `
+      // Pt holds (long long x, y).
+      long long cross(Pt o, Pt a, Pt b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      long long dist2(Pt a, Pt b) {
+          return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+      }
+
+      vector<Pt> byPolarAngle(Pt p0, vector<Pt> others) {
+          sort(others.begin(), others.end(), [&](Pt a, Pt b) {
+              long long c = cross(p0, a, b);
+              return c != 0 ? c > 0 : dist2(p0, a) < dist2(p0, b);
+          });
+          vector<Pt> kept;
+          for (int k = 0; k < int(others.size()); k++) {
+              if (k + 1 == int(others.size()) || cross(p0, others[k], others[k + 1]) != 0) {
+                  kept.push_back(others[k]);
+              }
+          }
+          return kept;
+      }
+
+      vector<Pt> grahamScan(const vector<Pt>& Q) {
+          Pt p0 = Q[0];  // @p0
+          for (Pt p : Q) {
+              if (p.y < p0.y || (p.y == p0.y && p.x < p0.x)) {
+                  p0 = p;
+              }
+          }
+          vector<Pt> others;
+          for (Pt p : Q) {
+              if (p.x != p0.x || p.y != p0.y) {
+                  others.push_back(p);
+              }
+          }
+          vector<Pt> rest = byPolarAngle(p0, others);  // @sort
+          vector<Pt> S = {p0, rest[0], rest[1]};  // @start
+          for (int i = 2; i < int(rest.size()); i++) {
+              while (cross(S[S.size() - 2], S.back(), rest[i]) <= 0) {  // @turn
+                  S.pop_back();  // @pop
+              }
+              S.push_back(rest[i]);  // @push
+          }
+          return S;  // @done
+      }
+    `,
+    java: `
+      // Pt holds (long x, y).
+      static long cross(Pt o, Pt a, Pt b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      static long dist2(Pt a, Pt b) {
+          return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+      }
+
+      static List<Pt> byPolarAngle(Pt p0, List<Pt> others) {
+          others.sort((a, b) -> {
+              long c = cross(p0, a, b);
+              return c != 0 ? Long.compare(0, c) : Long.compare(dist2(p0, a), dist2(p0, b));
+          });
+          List<Pt> kept = new ArrayList<>();
+          for (int k = 0; k < others.size(); k++) {
+              if (k + 1 == others.size() || cross(p0, others.get(k), others.get(k + 1)) != 0) {
+                  kept.add(others.get(k));
+              }
+          }
+          return kept;
+      }
+
+      static List<Pt> grahamScan(List<Pt> Q) {
+          Pt p0 = Q.get(0);  // @p0
+          for (Pt p : Q) {
+              if (p.y < p0.y || (p.y == p0.y && p.x < p0.x)) {
+                  p0 = p;
+              }
+          }
+          List<Pt> others = new ArrayList<>();
+          for (Pt p : Q) {
+              if (p.x != p0.x || p.y != p0.y) {
+                  others.add(p);
+              }
+          }
+          List<Pt> rest = byPolarAngle(p0, others);  // @sort
+          List<Pt> S = new ArrayList<>(List.of(p0, rest.get(0), rest.get(1)));  // @start
+          for (int i = 2; i < rest.size(); i++) {
+              while (cross(S.get(S.size() - 2), S.get(S.size() - 1), rest.get(i)) <= 0) {  // @turn
+                  S.remove(S.size() - 1);  // @pop
+              }
+              S.add(rest.get(i));  // @push
+          }
+          return S;  // @done
+      }
+    `,
+    javascript: `
+      // Each point holds { x, y }.
+      function cross(o, a, b) {
+          return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      }
+
+      function dist2(a, b) {
+          return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+      }
+
+      function byPolarAngle(p0, others) {
+          const sorted = [...others].sort((a, b) => {
+              const c = cross(p0, a, b);
+              return c !== 0 ? -c : dist2(p0, a) - dist2(p0, b);
+          });
+          return sorted.filter(
+              (p, k) => k + 1 === sorted.length || cross(p0, p, sorted[k + 1]) !== 0
+          );
+      }
+
+      function grahamScan(Q) {
+          const p0 = Q.reduce((a, b) => (b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a));  // @p0
+          const rest = byPolarAngle(p0, Q.filter((p) => p !== p0));  // @sort
+          const S = [p0, rest[0], rest[1]];  // @start
+          for (const p of rest.slice(2)) {
+              while (cross(S[S.length - 2], S[S.length - 1], p) <= 0) {  // @turn
+                  S.pop();  // @pop
+              }
+              S.push(p);  // @push
+          }
+          return S;  // @done
+      }
+    `,
   },
   run({ points }, trace) {
     const P = trace.add(

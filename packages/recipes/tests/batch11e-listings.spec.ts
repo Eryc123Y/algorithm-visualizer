@@ -25,7 +25,7 @@ function examples(target: Target) {
     'Infinity',
   );
   const code = (id: string) =>
-    algorithms.find((a) => a.id === id)!.code[target]!.code;
+    algorithms.find((a) => a.id === id)!.code[target].code;
   const joinedHash = (id: string, size: number) =>
     runOk(id, {
       from: { size, keys: [] },

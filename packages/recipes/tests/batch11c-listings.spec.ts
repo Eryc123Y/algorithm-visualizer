@@ -16,7 +16,7 @@ function examples(target: Target) {
   const nil = cpp ? 'nullptr' : 'null';
   const p = cpp ? '->' : '.';
   const code = (id: string) =>
-    algorithms.find((a) => a.id === id)!.code[target]!.code;
+    algorithms.find((a) => a.id === id)!.code[target].code;
   const node = choose('Node*', 'Node', 'let');
   const cases: { id: string; source: string; test: string }[] = [];
   function add(id: string, test: string, types = '', listing = code(id)) {

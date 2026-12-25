@@ -107,6 +107,135 @@ export const suffixArray = defineAlgorithm({
                       h -= 1
           return sa, lcp  # @done
     `,
+    cpp: `
+      pair<vector<int>, vector<int>> suffixArray(const string& t) {
+          int n = int(t.size());
+          string chars = t;
+          sort(chars.begin(), chars.end());
+          chars.erase(unique(chars.begin(), chars.end()), chars.end());
+          vector<int> r(n);
+          for (int i = 0; i < n; i++) {
+              r[i] = int(chars.find(t[i])) + 1;  // @start
+          }
+          for (int k = 1; int(set<int>(r.begin(), r.end()).size()) < n; k *= 2) {
+              vector<pair<int, int>> p(n);
+              for (int i = 0; i < n; i++) {
+                  p[i] = {r[i], i + k < n ? r[i + k] : 0};  // @pairs
+              }
+              vector<pair<int, int>> distinct = p;
+              sort(distinct.begin(), distinct.end());
+              distinct.erase(unique(distinct.begin(), distinct.end()), distinct.end());
+              for (int i = 0; i < n; i++) {
+                  auto it = lower_bound(distinct.begin(), distinct.end(), p[i]);
+                  r[i] = int(it - distinct.begin()) + 1;  // @sort
+              }
+          }
+          vector<int> sa(n), lcp(n, 0);
+          for (int i = 0; i < n; i++) {
+              sa[r[i] - 1] = i;  // @order
+          }
+          int h = 0;
+          for (int i = 0; i < n; i++) {  // @lcp
+              if (r[i] > 1) {
+                  int j = sa[r[i] - 2];
+                  while (i + h < n && j + h < n && t[i + h] == t[j + h]) {
+                      h++;
+                  }
+                  lcp[r[i] - 1] = h;
+                  if (h > 0) {
+                      h--;
+                  }
+              }
+          }
+          return {sa, lcp};  // @done
+      }
+    `,
+    java: `
+      static int[][] suffixArray(String t) {
+          int n = t.length();
+          TreeSet<Character> chars = new TreeSet<>();
+          for (int i = 0; i < n; i++) {
+              chars.add(t.charAt(i));
+          }
+          List<Character> alpha = new ArrayList<>(chars);
+          int[] r = new int[n];
+          for (int i = 0; i < n; i++) {
+              r[i] = alpha.indexOf(t.charAt(i)) + 1;  // @start
+          }
+          for (int k = 1; ; k *= 2) {
+              Set<Integer> seen = new HashSet<>();
+              for (int x : r) {
+                  seen.add(x);
+              }
+              if (seen.size() == n) {
+                  break;
+              }
+              long[] p = new long[n];
+              TreeSet<Long> unique = new TreeSet<>();
+              for (int i = 0; i < n; i++) {
+                  int second = i + k < n ? r[i + k] : 0;
+                  p[i] = ((long) r[i] << 32) | second;  // @pairs
+                  unique.add(p[i]);
+              }
+              List<Long> sorted = new ArrayList<>(unique);
+              for (int i = 0; i < n; i++) {
+                  r[i] = Collections.binarySearch(sorted, p[i]) + 1;  // @sort
+              }
+          }
+          int[] sa = new int[n], lcp = new int[n];
+          for (int i = 0; i < n; i++) {
+              sa[r[i] - 1] = i;  // @order
+          }
+          int h = 0;
+          for (int i = 0; i < n; i++) {  // @lcp
+              if (r[i] > 1) {
+                  int j = sa[r[i] - 2];
+                  while (i + h < n && j + h < n && t.charAt(i + h) == t.charAt(j + h)) {
+                      h++;
+                  }
+                  lcp[r[i] - 1] = h;
+                  if (h > 0) {
+                      h--;
+                  }
+              }
+          }
+          return new int[][]{sa, lcp};  // @done
+      }
+    `,
+    javascript: `
+      function suffixArray(t) {
+          const n = t.length;
+          const chars = [...new Set(t)].sort();
+          let r = Array.from({ length: n }, (_, i) => chars.indexOf(t[i]) + 1);  // @start
+          for (let k = 1; new Set(r).size < n; k *= 2) {
+              const p = Array.from({ length: n }, (_, i) => [r[i], i + k < n ? r[i + k] : 0]);  // @pairs
+              const unique = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]).filter(
+                  (x, idx, arr) => idx === 0 || x[0] !== arr[idx - 1][0] || x[1] !== arr[idx - 1][1]
+              );
+              r = p.map(
+                  (x) => unique.findIndex((u) => u[0] === x[0] && u[1] === x[1]) + 1
+              );  // @sort
+          }
+          const sa = Array(n).fill(0), lcp = Array(n).fill(0);
+          for (let i = 0; i < n; i++) {
+              sa[r[i] - 1] = i;  // @order
+          }
+          let h = 0;
+          for (let i = 0; i < n; i++) {  // @lcp
+              if (r[i] > 1) {
+                  const j = sa[r[i] - 2];
+                  while (i + h < n && j + h < n && t[i + h] === t[j + h]) {
+                      h++;
+                  }
+                  lcp[r[i] - 1] = h;
+                  if (h > 0) {
+                      h--;
+                  }
+              }
+          }
+          return { sa, lcp };  // @done
+      }
+    `,
   },
   run(input, trace) {
     const t = input.text;

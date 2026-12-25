@@ -101,6 +101,104 @@ export const finiteAutomatonMatcher = defineAlgorithm({
                   shifts.append(i - m + 1)  # @found
           return shifts  # @done
     `,
+    cpp: `
+      map<pair<int, char>, int> transitionFunction(const string& P, const string& sigma) {
+          int m = int(P.size());
+          map<pair<int, char>, int> delta;
+          for (int q = 0; q <= m; q++) {
+              for (char a : sigma) {
+                  string read = P.substr(0, q) + a;
+                  int k = min(m, q + 1);
+                  while (read.compare(int(read.size()) - k, k, P, 0, k) != 0) {
+                      k--;
+                  }
+                  delta[{q, a}] = k;  // @delta
+              }
+          }
+          return delta;
+      }
+
+      vector<int> automatonMatcher(
+          const string& T,
+          const map<pair<int, char>, int>& delta,
+          int m
+      ) {
+          vector<int> shifts;
+          int q = 0;
+          for (int i = 0; i < int(T.size()); i++) {
+              q = delta.at({q, T[i]});  // @read
+              if (q == m) {
+                  shifts.push_back(i - m + 1);  // @found
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    java: `
+      static List<Map<Character, Integer>> transitionFunction(String P, String sigma) {
+          int m = P.length();
+          List<Map<Character, Integer>> delta = new ArrayList<>(m + 1);
+          for (int q = 0; q <= m; q++) {
+              Map<Character, Integer> row = new HashMap<>();
+              for (int idx = 0; idx < sigma.length(); idx++) {
+                  char a = sigma.charAt(idx);
+                  String read = P.substring(0, q) + a;
+                  int k = Math.min(m, q + 1);
+                  while (!read.endsWith(P.substring(0, k))) {
+                      k--;
+                  }
+                  row.put(a, k);  // @delta
+              }
+              delta.add(row);
+          }
+          return delta;
+      }
+
+      static List<Integer> automatonMatcher(
+          String T,
+          List<Map<Character, Integer>> delta,
+          int m
+      ) {
+          List<Integer> shifts = new ArrayList<>();
+          int q = 0;
+          for (int i = 0; i < T.length(); i++) {
+              q = delta.get(q).get(T.charAt(i));  // @read
+              if (q == m) {
+                  shifts.add(i - m + 1);  // @found
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    javascript: `
+      function transitionFunction(P, sigma) {
+          const m = P.length;
+          const delta = Array.from({ length: m + 1 }, () => new Map());
+          for (let q = 0; q <= m; q++) {
+              for (const a of sigma) {
+                  const read = P.slice(0, q) + a;
+                  let k = Math.min(m, q + 1);
+                  while (!read.endsWith(P.slice(0, k))) {
+                      k--;
+                  }
+                  delta[q].set(a, k);  // @delta
+              }
+          }
+          return delta;
+      }
+
+      function automatonMatcher(T, delta, m) {
+          const shifts = [];
+          let q = 0;
+          for (let i = 0; i < T.length; i++) {
+              q = delta[q].get(T[i]);  // @read
+              if (q === m) {
+                  shifts.push(i - m + 1);  // @found
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
   },
   run({ text, pattern }, trace) {
     const handles = declareMatch(trace, text, pattern);

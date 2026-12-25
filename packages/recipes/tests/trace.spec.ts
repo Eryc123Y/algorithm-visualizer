@@ -150,7 +150,7 @@ describe('runModule', () => {
     expect(() =>
       defineAlgorithm({
         ...swap,
-        code: { pseudocode: 'SWAP(a)', python: code.python },
+        code: { ...code, pseudocode: 'SWAP(a)' },
         run: () => undefined,
       }),
     ).toThrow(/@swap/);

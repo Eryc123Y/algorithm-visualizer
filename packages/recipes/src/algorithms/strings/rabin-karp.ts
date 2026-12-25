@@ -119,6 +119,97 @@ export const rabinKarp = defineAlgorithm({
                   t = (d * (t - T[s] * h) + T[s + m]) % q  # @roll
           return shifts  # @done
     `,
+    cpp: `
+      vector<int> rabinKarp(const string& text, const string& pattern, int d, int q) {
+          auto digit = [d](char c) {
+              return d == 10 ? c - '0' : c - 'a';
+          };
+          int n = int(text.size()), m = int(pattern.size());
+          int h = 1 % q, p = 0, t = 0, spurious = 0;
+          for (int i = 1; i < m; i++) {
+              h = (h * d) % q;
+          }
+          for (int i = 0; i < m; i++) {
+              p = (d * p + digit(pattern[i])) % q;
+              t = (d * t + digit(text[i])) % q;  // @hash
+          }
+          vector<int> shifts;
+          for (int s = 0; s <= n - m; s++) {
+              if (p == t) {  // @window
+                  if (text.compare(s, m, pattern) == 0) {  // @verify
+                      shifts.push_back(s);  // @found
+                  } else {
+                      spurious++;  // @spurious
+                  }
+              }
+              if (s < n - m) {
+                  int next = d * (t - digit(text[s]) * h) + digit(text[s + m]);
+                  t = ((next % q) + q) % q;  // @roll
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    java: `
+      static List<Integer> rabinKarp(String text, String pattern, int d, int q) {
+          int n = text.length(), m = pattern.length();
+          int h = 1 % q, p = 0, t = 0, spurious = 0;
+          for (int i = 1; i < m; i++) {
+              h = (h * d) % q;
+          }
+          for (int i = 0; i < m; i++) {
+              int pd = d == 10 ? pattern.charAt(i) - '0' : pattern.charAt(i) - 'a';
+              int td = d == 10 ? text.charAt(i) - '0' : text.charAt(i) - 'a';
+              p = (d * p + pd) % q;
+              t = (d * t + td) % q;  // @hash
+          }
+          List<Integer> shifts = new ArrayList<>();
+          for (int s = 0; s <= n - m; s++) {
+              if (p == t) {  // @window
+                  if (text.regionMatches(s, pattern, 0, m)) {  // @verify
+                      shifts.add(s);  // @found
+                  } else {
+                      spurious++;  // @spurious
+                  }
+              }
+              if (s < n - m) {
+                  int drop = d == 10 ? text.charAt(s) - '0' : text.charAt(s) - 'a';
+                  int add = d == 10 ? text.charAt(s + m) - '0' : text.charAt(s + m) - 'a';
+                  t = Math.floorMod(d * (t - drop * h) + add, q);  // @roll
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    javascript: `
+      function rabinKarp(text, pattern, d, q) {
+          const digit = (c) => (d === 10 ? Number(c) : c.charCodeAt(0) - 97);
+          const n = text.length, m = pattern.length;
+          let h = 1 % q, p = 0, t = 0, spurious = 0;
+          for (let i = 1; i < m; i++) {
+              h = (h * d) % q;
+          }
+          for (let i = 0; i < m; i++) {
+              p = (d * p + digit(pattern[i])) % q;
+              t = (d * t + digit(text[i])) % q;  // @hash
+          }
+          const shifts = [];
+          for (let s = 0; s <= n - m; s++) {
+              if (p === t) {  // @window
+                  if (text.slice(s, s + m) === pattern) {  // @verify
+                      shifts.push(s);  // @found
+                  } else {
+                      spurious++;  // @spurious
+                  }
+              }
+              if (s < n - m) {
+                  const next = d * (t - digit(text[s]) * h) + digit(text[s + m]);
+                  t = ((next % q) + q) % q;  // @roll
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
   },
   run({ text, pattern, q }, trace) {
     const handles = declareMatch(trace, text, pattern);

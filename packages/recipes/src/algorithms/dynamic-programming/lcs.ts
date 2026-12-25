@@ -75,6 +75,108 @@ export const lcs = defineAlgorithm({
                   j -= 1
           return s
     `,
+    cpp: `
+      vector<vector<int>> lcsLength(const u32string& a, const u32string& b) {
+          int m = int(a.size()), n = int(b.size());
+          vector<vector<int>> c(m + 1, vector<int>(n + 1, 0));
+          for (int i = 1; i <= m; i++) {
+              for (int j = 1; j <= n; j++) {
+                  if (a[i - 1] == b[j - 1]) {
+                      c[i][j] = c[i - 1][j - 1] + 1;  // @match
+                  } else {
+                      c[i][j] = max(c[i - 1][j], c[i][j - 1]);  // @best
+                  }
+              }
+          }
+          return c;  // @done
+      }
+
+      u32string lcsRead(const vector<vector<int>>& c, const u32string& a, const u32string& b) {
+          u32string s;
+          int i = int(a.size()), j = int(b.size());
+          while (i > 0 && j > 0) {  // @trace
+              if (a[i - 1] == b[j - 1]) {
+                  s.insert(s.begin(), a[i - 1]);
+                  i--;
+                  j--;
+              } else if (c[i - 1][j] >= c[i][j - 1]) {
+                  i--;
+              } else {
+                  j--;
+              }
+          }
+          return s;
+      }
+    `,
+    java: `
+      static int[][] lcsLength(String first, String second) {
+          int[] a = first.codePoints().toArray(), b = second.codePoints().toArray();
+          int m = a.length, n = b.length;
+          int[][] c = new int[m + 1][n + 1];
+          for (int i = 1; i <= m; i++) {
+              for (int j = 1; j <= n; j++) {
+                  if (a[i - 1] == b[j - 1]) {
+                      c[i][j] = c[i - 1][j - 1] + 1;  // @match
+                  } else {
+                      c[i][j] = Math.max(c[i - 1][j], c[i][j - 1]);  // @best
+                  }
+              }
+          }
+          return c;  // @done
+      }
+
+      static String lcsRead(int[][] c, String first, String second) {
+          int[] a = first.codePoints().toArray(), b = second.codePoints().toArray();
+          StringBuilder out = new StringBuilder();
+          int i = a.length, j = b.length;
+          while (i > 0 && j > 0) {  // @trace
+              if (a[i - 1] == b[j - 1]) {
+                  out.insert(0, new String(new int[]{a[i - 1]}, 0, 1));
+                  i--;
+                  j--;
+              } else if (c[i - 1][j] >= c[i][j - 1]) {
+                  i--;
+              } else {
+                  j--;
+              }
+          }
+          return out.toString();
+      }
+    `,
+    javascript: `
+      function lcsLength(first, second) {
+          const a = [...first], b = [...second];
+          const m = a.length, n = b.length;
+          const c = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+          for (let i = 1; i <= m; i++) {
+              for (let j = 1; j <= n; j++) {
+                  if (a[i - 1] === b[j - 1]) {
+                      c[i][j] = c[i - 1][j - 1] + 1;  // @match
+                  } else {
+                      c[i][j] = Math.max(c[i - 1][j], c[i][j - 1]);  // @best
+                  }
+              }
+          }
+          return c;  // @done
+      }
+
+      function lcsRead(c, first, second) {
+          const a = [...first], b = [...second];
+          let s = '', i = a.length, j = b.length;
+          while (i > 0 && j > 0) {  // @trace
+              if (a[i - 1] === b[j - 1]) {
+                  s = a[i - 1] + s;
+                  i--;
+                  j--;
+              } else if (c[i - 1][j] >= c[i][j - 1]) {
+                  i--;
+              } else {
+                  j--;
+              }
+          }
+          return s;
+      }
+    `,
   },
   run({ first, second }, trace) {
     // Characters, not UTF-16 code units, so that "é" or "🙂" is one cell.

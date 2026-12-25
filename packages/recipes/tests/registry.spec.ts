@@ -25,7 +25,6 @@ import {
   type Algorithm,
   type AlgorithmRun,
 } from '../src/index.ts';
-import { PENDING_LANG } from './lang-pending.ts';
 import { CODE_SYNTAX, sourceProblems } from './code-checks.ts';
 
 /** Lower-case kebab-case, with a dotted operation for data structures. */
@@ -45,10 +44,8 @@ function run(
   return result.value;
 }
 
-function checkSources(id: string, sources: readonly AnchoredSource[]) {
-  expect(sources.map((s) => s.language)).toEqual(
-    PENDING_LANG.includes(id) ? ['pseudocode', 'python'] : LANGUAGES,
-  );
+function checkSources(sources: readonly AnchoredSource[]) {
+  expect(sources.map((s) => s.language)).toEqual(LANGUAGES);
   const keys = Object.keys(sources[0]!.anchors).sort();
   return sources.map((source) => {
     expect(Object.keys(source.anchors).sort()).toEqual(keys);
@@ -59,10 +56,6 @@ function checkSources(id: string, sources: readonly AnchoredSource[]) {
 }
 
 describe('the registry', () => {
-  it('keeps only known, distinct pending ids', () => {
-    expect(new Set(PENDING_LANG).size).toBe(PENDING_LANG.length);
-    for (const id of PENDING_LANG) expect(findAlgorithm(id)).toBeDefined();
-  });
   it('has unique, well-formed ids', () => {
     const ids = algorithms.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -125,7 +118,7 @@ describe.each(algorithms.map((a) => [a.id, a] as const))(
     });
 
     it('shows its code in every language, with the same anchors', () => {
-      checkSources(algorithm.id, sourcesOf(algorithm.code));
+      checkSources(sourcesOf(algorithm.code));
     });
 
     it.each(
@@ -143,7 +136,7 @@ describe.each(algorithms.map((a) => [a.id, a] as const))(
         expect(document.steps.length).toBeGreaterThan(0);
         // The code in every language, pseudocode first (ADR 0017).
         expect(document.source).toBeUndefined();
-        const sources = checkSources(algorithm.id, document.sources!);
+        const sources = checkSources(document.sources!);
         for (const [k, step] of document.steps.entries()) {
           const where = `step ${k + 1}`;
           const meta = step.meta ?? {};

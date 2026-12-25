@@ -83,6 +83,87 @@ export const rodCutting = defineAlgorithm({
               n -= s[n]
           return pieces
     `,
+    cpp: `
+      // p[1..n] holds the price of length 1..n (p[0] is unused).
+      pair<vector<int>, vector<int>> extendedBottomUpCutRod(const vector<int>& p, int n) {
+          vector<int> r(n + 1, 0), s(n + 1, 0);
+          for (int j = 1; j <= n; j++) {
+              int q = numeric_limits<int>::min();
+              for (int i = 1; i <= j; i++) {
+                  if (q < p[i] + r[j - i]) {  // @try
+                      q = p[i] + r[j - i];
+                      s[j] = i;
+                  }
+              }
+              r[j] = q;  // @best
+          }
+          return {r, s};
+      }
+
+      vector<int> cutRodSolution(const vector<int>& p, int n) {
+          vector<int> s = extendedBottomUpCutRod(p, n).second;
+          vector<int> pieces;
+          while (n > 0) {
+              pieces.push_back(s[n]);  // @cut
+              n -= s[n];
+          }
+          return pieces;
+      }
+    `,
+    java: `
+      // p[1..n] holds the price of length 1..n (p[0] is unused).
+      static int[][] extendedBottomUpCutRod(int[] p, int n) {
+          int[] r = new int[n + 1], s = new int[n + 1];
+          for (int j = 1; j <= n; j++) {
+              int q = Integer.MIN_VALUE;
+              for (int i = 1; i <= j; i++) {
+                  if (q < p[i] + r[j - i]) {  // @try
+                      q = p[i] + r[j - i];
+                      s[j] = i;
+                  }
+              }
+              r[j] = q;  // @best
+          }
+          return new int[][]{r, s};
+      }
+
+      static List<Integer> cutRodSolution(int[] p, int n) {
+          int[] s = extendedBottomUpCutRod(p, n)[1];
+          List<Integer> pieces = new ArrayList<>();
+          while (n > 0) {
+              pieces.add(s[n]);  // @cut
+              n -= s[n];
+          }
+          return pieces;
+      }
+    `,
+    javascript: `
+      // p[1..n] holds the price of length 1..n (p[0] is unused).
+      function extendedBottomUpCutRod(p, n) {
+          const r = Array(n + 1).fill(0), s = Array(n + 1).fill(0);
+          for (let j = 1; j <= n; j++) {
+              let q = -Infinity;
+              for (let i = 1; i <= j; i++) {
+                  if (q < p[i] + r[j - i]) {  // @try
+                      q = p[i] + r[j - i];
+                      s[j] = i;
+                  }
+              }
+              r[j] = q;  // @best
+          }
+          return { r, s };
+      }
+
+      function cutRodSolution(p, n) {
+          const { s } = extendedBottomUpCutRod(p, n);
+          const pieces = [];
+          while (n > 0) {
+              pieces.push(s[n]);  // @cut
+              n -= s[n];
+          }
+          return pieces;
+      }
+    `,
   },
   run({ prices }, trace) {
     const n = prices.length;

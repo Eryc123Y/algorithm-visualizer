@@ -51,6 +51,54 @@ export const naiveStringMatcher = defineAlgorithm({
                   shifts.append(s)  # @found
           return shifts  # @done
     `,
+    cpp: `
+      vector<int> naiveMatcher(const string& T, const string& P) {
+          int n = int(T.size()), m = int(P.size());
+          vector<int> shifts;
+          for (int s = 0; s <= n - m; s++) {  // @shift
+              int j = 0;
+              while (j < m && P[j] == T[s + j]) {  // @compare
+                  j++;
+              }
+              if (j == m) {
+                  shifts.push_back(s);  // @found
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    java: `
+      static List<Integer> naiveMatcher(String T, String P) {
+          int n = T.length(), m = P.length();
+          List<Integer> shifts = new ArrayList<>();
+          for (int s = 0; s <= n - m; s++) {  // @shift
+              int j = 0;
+              while (j < m && P.charAt(j) == T.charAt(s + j)) {  // @compare
+                  j++;
+              }
+              if (j == m) {
+                  shifts.add(s);  // @found
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
+    javascript: `
+      function naiveMatcher(T, P) {
+          const n = T.length, m = P.length;
+          const shifts = [];
+          for (let s = 0; s <= n - m; s++) {  // @shift
+              let j = 0;
+              while (j < m && P[j] === T[s + j]) {  // @compare
+                  j++;
+              }
+              if (j === m) {
+                  shifts.push(s);  // @found
+              }
+          }
+          return shifts;  // @done
+      }
+    `,
   },
   run({ text, pattern }, trace) {
     const handles = declareMatch(trace, text, pattern);

@@ -16,7 +16,7 @@ function examples(target: Target) {
   const nil = cpp ? 'nullptr' : 'null';
   const p = cpp ? '->' : '.';
   const code = (id: string) =>
-    algorithms.find((a) => a.id === id)!.code[target]!.code;
+    algorithms.find((a) => a.id === id)!.code[target].code;
   const node = choose('Node*', 'Node', 'let');
   const tree = choose('Tree T;', 'Tree T=new Tree();', 'const T=new Tree();');
   const int = js ? 'let' : 'int';

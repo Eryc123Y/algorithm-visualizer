@@ -63,16 +63,18 @@ describe('snippet', () => {
 });
 
 describe('listing', () => {
+  const one = {
+    javascript: 'return 1; // @one',
+    java: 'return 1; // @one',
+    cpp: 'return 1; // @one',
+    pseudocode: 'F()\n    return 1 // @one',
+    python: 'def f():\n    return 1  # @one',
+  };
+
   it('holds the code in every language', () => {
-    const l = listing('f', {
-      javascript: 'return 1; // @one',
-      java: 'return 1; // @one',
-      cpp: 'return 1; // @one',
-      pseudocode: 'F()\n    return 1 // @one',
-      python: 'def f():\n    return 1  # @one',
-    });
+    const l = listing('f', one);
     expect(l.name).toBe('f');
-    expect(LANGUAGES.map((language) => l.code[language]?.language)).toEqual(
+    expect(LANGUAGES.map((language) => l.code[language].language)).toEqual(
       LANGUAGES,
     );
   });
@@ -80,21 +82,20 @@ describe('listing', () => {
   it('rejects an anchor missing from a language', () => {
     expect(() =>
       listing('f', {
+        ...one,
         pseudocode: 'F()\n    return 1',
-        python: 'def f():\n    return 1  # @one',
       }),
     ).toThrow(/@one.*pseudocode/);
     expect(() =>
       listing('f', {
+        ...one,
         pseudocode: 'F()\n    return 1 // @one\n    return 2 // @two',
-        python: 'def f():\n    return 1  # @one',
       }),
     ).toThrow(/@two.*python/);
   });
 
   it('rejects a name that cannot prefix an anchor', () => {
-    const code = { pseudocode: 'F()', python: 'def f(): pass' };
-    expect(() => listing('Delete', code)).toThrow(/kebab-case/);
+    expect(() => listing('Delete', one)).toThrow(/kebab-case/);
   });
 });
 
@@ -117,10 +118,16 @@ describe('joinListings', () => {
   const a = listing('a', {
     pseudocode: 'A()\n    skip // @p',
     python: 'def a():\n    pass  # @p',
+    cpp: 'return; // @p',
+    java: 'return; // @p',
+    javascript: 'return; // @p',
   });
   const b = listing('b', {
     pseudocode: 'B()\n    x = 1\n    return // @r',
     python: 'def b():\n    return  # @r',
+    cpp: 'int x = 1;\nreturn; // @r',
+    java: 'int x = 1;\nreturn; // @r',
+    javascript: 'const x = 1;\nreturn; // @r',
   });
 
   it('keeps marker names when there is one listing', () => {
@@ -128,6 +135,9 @@ describe('joinListings', () => {
     expect(joined.sources).toEqual([
       { language: 'pseudocode', code: 'A()\n    skip', anchors: { p: 2 } },
       { language: 'python', code: 'def a():\n    pass', anchors: { p: 2 } },
+      { language: 'cpp', code: 'return;', anchors: { p: 1 } },
+      { language: 'java', code: 'return;', anchors: { p: 1 } },
+      { language: 'javascript', code: 'return;', anchors: { p: 1 } },
     ]);
     expect(joined.anchor(a, 'p')).toBe('p');
   });
@@ -145,6 +155,21 @@ describe('joinListings', () => {
         code: 'def a():\n    pass\n\ndef b():\n    return',
         anchors: { 'a-p': 2, 'b-r': 5 },
       },
+      {
+        language: 'cpp',
+        code: 'return;\n\nint x = 1;\nreturn;',
+        anchors: { 'a-p': 1, 'b-r': 4 },
+      },
+      {
+        language: 'java',
+        code: 'return;\n\nint x = 1;\nreturn;',
+        anchors: { 'a-p': 1, 'b-r': 4 },
+      },
+      {
+        language: 'javascript',
+        code: 'return;\n\nconst x = 1;\nreturn;',
+        anchors: { 'a-p': 1, 'b-r': 4 },
+      },
     ]);
     expect(joined.anchor(a, 'p')).toBe('a-p');
     expect(joined.anchor(b, 'r')).toBe('b-r');
@@ -157,6 +182,9 @@ describe('joinListings', () => {
     const other = listing('a', {
       pseudocode: 'C() // @p',
       python: 'def c(): pass  # @p',
+      cpp: 'c(); // @p',
+      java: 'c(); // @p',
+      javascript: 'c(); // @p',
     });
     expect(() => joinListings([a, other])).toThrow(/"a"/);
   });
@@ -178,38 +206,39 @@ describe('badIndents', () => {
   });
 });
 
-const pair = { pseudocode: 'F() // @go', python: 'f() # @go' };
 const full = {
-  ...pair,
   javascript: 'f(); // @go',
-  cpp: 'f(); // @go',
+  pseudocode: 'F() // @go',
   java: 'f(); // @go',
+  python: 'f() # @go',
+  cpp: 'f(); // @go',
 };
 
-it('orders optional languages and rejects invalid keys and missing bases', () => {
-  expect(Object.keys(listing('f', { ...pair, java: full.java }).code)).toEqual([
-    'pseudocode',
-    'python',
-    'java',
-  ]);
+it('orders languages canonically and rejects invalid or missing keys', () => {
+  expect(Object.keys(listing('f', full).code)).toEqual(LANGUAGES);
+  for (const language of LANGUAGES) {
+    const missing = Object.fromEntries(
+      Object.entries(full).filter(([k]) => k !== language),
+    );
+    expect(() => listing('f', missing as typeof full)).toThrow(
+      new RegExp(`Missing language: ${language}`),
+    );
+  }
   for (const invalid of [
-    { python: pair.python },
-    { pseudocode: pair.pseudocode },
-    { ...pair, js: 'f()' },
-    { ...pair, cpp: undefined },
+    { ...full, js: 'f();' },
+    { ...full, cpp: undefined },
   ]) {
-    expect(() => listing('f', invalid as typeof pair)).toThrow();
+    expect(() => listing('f', invalid as unknown as typeof full)).toThrow(
+      /Invalid language or code/,
+    );
   }
 });
-it('joins five listings in canonical order and rejects mixed families', () => {
+it('joins five listings in canonical order', () => {
   const a = listing('a', full),
-    b = listing('b', full),
-    c = listing('c', pair);
+    b = listing('b', full);
   const sources = joinListings([a, b, a]).sources;
   expect(sources.map((s) => s.language)).toEqual(LANGUAGES);
   for (const s of sources) expect(s.anchors).toEqual({ 'a-go': 1, 'b-go': 3 });
-  expect(() => joinListings([a, c])).toThrow(/c.*cpp/);
-  expect(() => joinListings([c, a])).toThrow(/a.*cpp/);
 });
 describe.each(['cpp', 'java', 'javascript'] as const)(
   '%s recipe style',

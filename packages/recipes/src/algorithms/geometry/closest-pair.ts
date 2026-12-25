@@ -80,6 +80,143 @@ export const closestPair = defineAlgorithm({
                       d = dist(p, q)
           return d  # @done
     `,
+    cpp: `
+      // Pt holds (double x, y); X is sorted by (x, y) and Y by (y, x).
+      double dist(Pt a, Pt b) {
+          return hypot(a.x - b.x, a.y - b.y);
+      }
+
+      double closestPair(const vector<Pt>& X, const vector<Pt>& Y) {
+          int n = int(X.size());
+          if (n <= 3) {
+              double best = numeric_limits<double>::infinity();
+              for (int i = 0; i < n; i++) {
+                  for (int j = i + 1; j < n; j++) {
+                      best = min(best, dist(X[i], X[j]));  // @brute
+                  }
+              }
+              return best;
+          }
+          int mid = (n + 1) / 2;
+          Pt split = X[mid - 1];
+          double l = split.x;  // @divide
+          vector<Pt> XL(X.begin(), X.begin() + mid), XR(X.begin() + mid, X.end());
+          vector<Pt> YL, YR;
+          for (Pt p : Y) {
+              if (p.x < split.x || (p.x == split.x && p.y <= split.y)) {
+                  YL.push_back(p);
+              } else {
+                  YR.push_back(p);
+              }
+          }
+          double d = min(closestPair(XL, YL), closestPair(XR, YR));
+          vector<Pt> strip;
+          for (Pt p : Y) {
+              if (abs(p.x - l) < d) {
+                  strip.push_back(p);  // @strip
+              }
+          }
+          for (int i = 0; i < int(strip.size()); i++) {
+              for (int j = i + 1; j < int(strip.size()) && j <= i + 7; j++) {
+                  if (strip[j].y - strip[i].y >= d) {
+                      break;
+                  }
+                  if (dist(strip[i], strip[j]) < d) {  // @compare
+                      d = dist(strip[i], strip[j]);
+                  }
+              }
+          }
+          return d;  // @done
+      }
+    `,
+    java: `
+      // Pt holds (double x, y); X is sorted by (x, y) and Y by (y, x).
+      static double dist(Pt a, Pt b) {
+          return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      static double closestPair(List<Pt> X, List<Pt> Y) {
+          int n = X.size();
+          if (n <= 3) {
+              double best = Double.POSITIVE_INFINITY;
+              for (int i = 0; i < n; i++) {
+                  for (int j = i + 1; j < n; j++) {
+                      best = Math.min(best, dist(X.get(i), X.get(j)));  // @brute
+                  }
+              }
+              return best;
+          }
+          int mid = (n + 1) / 2;
+          Pt split = X.get(mid - 1);
+          double l = split.x;  // @divide
+          List<Pt> XL = X.subList(0, mid), XR = X.subList(mid, n);
+          Set<Pt> left = new HashSet<>(XL);
+          List<Pt> YL = new ArrayList<>(), YR = new ArrayList<>();
+          for (Pt p : Y) {
+              if (left.contains(p)) {
+                  YL.add(p);
+              } else {
+                  YR.add(p);
+              }
+          }
+          double d = Math.min(closestPair(XL, YL), closestPair(XR, YR));
+          List<Pt> strip = new ArrayList<>();
+          for (Pt p : Y) {
+              if (Math.abs(p.x - l) < d) {
+                  strip.add(p);  // @strip
+              }
+          }
+          for (int i = 0; i < strip.size(); i++) {
+              for (int j = i + 1; j < strip.size() && j <= i + 7; j++) {
+                  if (strip.get(j).y - strip.get(i).y >= d) {
+                      break;
+                  }
+                  if (dist(strip.get(i), strip.get(j)) < d) {  // @compare
+                      d = dist(strip.get(i), strip.get(j));
+                  }
+              }
+          }
+          return d;  // @done
+      }
+    `,
+    javascript: `
+      // Each point holds { x, y }; X is sorted by (x, y) and Y by (y, x).
+      function dist(a, b) {
+          return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      function closestPair(X, Y) {
+          const n = X.length;
+          if (n <= 3) {
+              let best = Infinity;
+              for (let i = 0; i < n; i++) {
+                  for (let j = i + 1; j < n; j++) {
+                      best = Math.min(best, dist(X[i], X[j]));  // @brute
+                  }
+              }
+              return best;
+          }
+          const mid = Math.floor((n + 1) / 2);
+          const l = X[mid - 1].x;  // @divide
+          const XL = X.slice(0, mid), XR = X.slice(mid);
+          const left = new Set(XL);
+          const YL = Y.filter((p) => left.has(p));
+          const YR = Y.filter((p) => !left.has(p));
+          let d = Math.min(closestPair(XL, YL), closestPair(XR, YR));
+          const strip = Y.filter((p) => Math.abs(p.x - l) < d);  // @strip
+          for (let i = 0; i < strip.length; i++) {
+              for (let j = i + 1; j < strip.length && j <= i + 7; j++) {
+                  if (strip[j].y - strip[i].y >= d) {
+                      break;
+                  }
+                  if (dist(strip[i], strip[j]) < d) {  // @compare
+                      d = dist(strip[i], strip[j]);
+                  }
+              }
+          }
+          return d;  // @done
+      }
+    `,
   },
   run({ points }, trace) {
     const P = trace.add(

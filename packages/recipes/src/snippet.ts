@@ -1,7 +1,7 @@
 /**
- * The code of operations in every language (ADR 0017), with marker
+ * The code of operations in every language (ADR 0017, 0048), with marker
  * comments on the lines that steps refer to: `# @swap` in Python and
- * `// @swap` in pseudocode. Markers are stripped from the shown code and
+ * `// @swap` elsewhere. Markers are stripped from the shown code and
  * become anchors, so line numbers are never written by hand.
  */
 import { highlightCode, hasCode } from '@algomotion/core';
@@ -19,15 +19,10 @@ export const LANGUAGES = [
 ] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-type Base = 'pseudocode' | 'python';
-type Extra = Exclude<Language, Base>;
-export type Code<T> = Readonly<Record<Base, T> & Partial<Record<Extra, T>>>;
+export type Code<T> = Readonly<Record<Language, T>>;
 
 export function entriesOf<T>(code: Code<T>) {
-  return LANGUAGES.flatMap((language) => {
-    const value = code[language];
-    return value === undefined ? [] : [[language, value] as const];
-  });
+  return LANGUAGES.map((language) => [language, code[language]] as const);
 }
 
 // Markers name steps too, so they are step names: lower-case kebab-case.
@@ -137,16 +132,16 @@ export function listing(name: string, code: Code<string>): Listing {
     )
       throw new Error('Invalid language or code: ' + key);
   }
-  for (const base of ['pseudocode', 'python'])
-    if (!Object.hasOwn(code, base))
-      throw new Error('Missing language: ' + base);
-  const snippets: Record<Base, Snippet> & Partial<Record<Extra, Snippet>> = {
+  for (const language of LANGUAGES)
+    if (!Object.hasOwn(code, language))
+      throw new Error('Missing language: ' + language);
+  const snippets: Code<Snippet> = {
     pseudocode: snippet('pseudocode', code.pseudocode),
     python: snippet('python', code.python),
+    cpp: snippet('cpp', code.cpp),
+    java: snippet('java', code.java),
+    javascript: snippet('javascript', code.javascript),
   };
-  for (const [language, text] of entriesOf(code))
-    if (language !== 'python' && language !== 'pseudocode')
-      snippets[language] = snippet(language, text);
   const entries = entriesOf(snippets);
   for (const [from, source] of entries)
     for (const marker of source.anchors.keys())
@@ -181,18 +176,11 @@ export function joinListings(listings: readonly Listing[]): JoinedCode {
   }
   const anchorOf = (l: Listing, marker: string) =>
     distinct.length === 1 ? marker : `${l.name}-${marker}`;
-  const languages = LANGUAGES.filter(
-    (language) => distinct[0]?.code[language] !== undefined,
-  );
-  for (const l of distinct)
-    for (const language of LANGUAGES)
-      if (languages.includes(language) !== (l.code[language] !== undefined))
-        throw new Error('Inconsistent language in ' + l.name + ': ' + language);
-  const sources = languages.map((language): AnchoredSource => {
+  const sources = LANGUAGES.map((language): AnchoredSource => {
     const anchors: Record<string, number> = {};
     let offset = 0;
     for (const l of distinct) {
-      const s = l.code[language]!;
+      const s = l.code[language];
       for (const [marker, line] of s.anchors) {
         const anchor = anchorOf(l, marker);
         if (
@@ -204,7 +192,7 @@ export function joinListings(listings: readonly Listing[]): JoinedCode {
       }
       offset += s.code.split('\n').length + 1;
     }
-    const code = distinct.map((l) => l.code[language]!.code).join('\n\n');
+    const code = distinct.map((l) => l.code[language].code).join('\n\n');
     return { language, code, anchors };
   });
   return {

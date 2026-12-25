@@ -279,14 +279,24 @@ function runCalls<S, From, K extends StructureKindName>(
 
 /** The joined code of `listings` as snippets, one per language. */
 function joinedCode(listings: readonly Listing[]): Code<Snippet> {
-  const snippets: Partial<Record<Language, Snippet>> = {};
-  for (const source of joinListings(listings).sources) {
-    const s = snippetOf(source);
-    snippets[s.language] = s;
-  }
-  const { pseudocode, python } = snippets;
-  if (!pseudocode || !python) throw new Error('Missing base languages');
-  return { ...snippets, pseudocode, python };
+  const byLanguage = new Map(
+    joinListings(listings).sources.map((source) => {
+      const s = snippetOf(source);
+      return [s.language, s] as const;
+    }),
+  );
+  const get = (language: Language): Snippet => {
+    const s = byLanguage.get(language);
+    if (!s) throw new Error('Missing language: ' + language);
+    return s;
+  };
+  return {
+    pseudocode: get('pseudocode'),
+    python: get('python'),
+    cpp: get('cpp'),
+    java: get('java'),
+    javascript: get('javascript'),
+  };
 }
 
 /** The modules of a structure: one per operation, and the sequence. */
