@@ -174,7 +174,7 @@ export const suffixArray = defineAlgorithm({
               TreeSet<Long> unique = new TreeSet<>();
               for (int i = 0; i < n; i++) {
                   int second = i + k < n ? r[i + k] : 0;
-                  p[i] = ((long) r[i] << 20) | second;  // @pairs
+                  p[i] = ((long) r[i] << 32) | second;  // @pairs
                   unique.add(p[i]);
               }
               List<Long> sorted = new ArrayList<>(unique);

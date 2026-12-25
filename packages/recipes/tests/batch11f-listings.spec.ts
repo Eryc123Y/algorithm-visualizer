@@ -150,13 +150,20 @@ function examples(target: Target) {
     choose(
       `auto [m, s] = matrixChainOrder({30, 35, 15, 5, 10, 20, 25});
        check(m[1][6] == 15125);
-       check(optimalParens(s, 1, 6) == "((A1(A2A3))((A4A5)A6))");`,
+       check(optimalParens(s, 1, 6) == "((A1(A2A3))((A4A5)A6))");
+       auto [bigM, bigS] = matrixChainOrder({1000, 1000, 1000, 1000, 1000});
+       (void)bigS;
+       check(bigM[1][4] == 3000000000LL);`,
       `ChainTables ct = matrixChainOrder(new long[]{30, 35, 15, 5, 10, 20, 25});
        check(ct.m[1][6] == 15125L);
-       check(optimalParens(ct.s, 1, 6).equals("((A1(A2A3))((A4A5)A6))"));`,
+       check(optimalParens(ct.s, 1, 6).equals("((A1(A2A3))((A4A5)A6))"));
+       ChainTables big = matrixChainOrder(new long[]{1000, 1000, 1000, 1000, 1000});
+       check(big.m[1][4] == 3000000000L);`,
       `const { m, s } = matrixChainOrder([30, 35, 15, 5, 10, 20, 25]);
        check(m[1][6] === 15125);
-       check(optimalParens(s, 1, 6) === '((A1(A2A3))((A4A5)A6))');`,
+       check(optimalParens(s, 1, 6) === '((A1(A2A3))((A4A5)A6))');
+       const big = matrixChainOrder([1000, 1000, 1000, 1000, 1000]);
+       check(big.m[1][4] === 3000000000);`,
     ),
     choose(
       '',
