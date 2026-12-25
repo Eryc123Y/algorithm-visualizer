@@ -47,7 +47,11 @@ function examples(target: Target) {
       `{ let failed=false; try { ${call}; } catch (e) { failed=e instanceof RangeError; } check(failed); }`,
     );
 
-  const big = js ? '9007199254740991' : '9007199254740991L';
+  const big = choose(
+    '9007199254740991LL',
+    '9007199254740991L',
+    '9007199254740991',
+  );
 
   add(
     'hash-chaining',
@@ -406,6 +410,18 @@ function examples(target: Target) {
       [4, 5, 4],
     ])}, 0, 5);
     check(f[0] + f[1] == 23 && f[6] + f[8] == 23);
+    ${choose('auto cancel', 'int[] cancel', 'const cancel')} = edmondsKarp(6, ${flowEdges(
+      [
+        [0, 1, 1],
+        [1, 2, 1],
+        [2, 3, 1],
+        [0, 4, 1],
+        [4, 2, 1],
+        [1, 5, 1],
+        [5, 3, 1],
+      ],
+    )}, 0, 3);
+    check(cancel[0] + cancel[3] == 2 && cancel[1] == 0);
   `,
     flowTypes,
   );

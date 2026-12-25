@@ -236,6 +236,7 @@ export const galeShapley = defineAlgorithm({
           return partner  # @done
     `,
     cpp: `
+      // prefers[p] lists receivers best first; rank[r][p] is p's place on r's list.
       vector<int> galeShapley(
           const vector<vector<int>>& prefers,
           const vector<vector<int>>& rank
@@ -267,6 +268,7 @@ export const galeShapley = defineAlgorithm({
       }
     `,
     java: `
+      // prefers[p] lists receivers best first; rank[r][p] is p's place on r's list.
       static int[] galeShapley(int[][] prefers, int[][] rank) {
           int n = prefers.length;
           int[] partner = new int[n], asked = new int[n];  // @start
@@ -296,6 +298,7 @@ export const galeShapley = defineAlgorithm({
       }
     `,
     javascript: `
+      // prefers[p] lists receivers best first; rank[r][p] is p's place on r's list.
       function galeShapley(prefers, rank) {
           const n = prefers.length;
           const partner = Array(n).fill(-1), asked = Array(n).fill(0);  // @start
