@@ -31,14 +31,14 @@
 
 讲解和播放器界面有英文和简体中文两种：网页上的播放器跟随页面的 `lang`，Typst 包跟随文档的 `text.lang`，LaTeX 包用 `lang=zh`，命令行用 `--lang zh`，MCP 工具用 `locale`。
 
-## 现状：1.0
+## 现状：1.1
 
-`1.0.0` 是第一个正式版本。协议在 1.0 冻结，1.1 在其上新增了 B+ 树（[ADR 0046](docs/adr/0046-b-plus-tree.md)），1.2 新增了跳表（[ADR 0047](docs/adr/0047-skip-list-kind.md)），1.3 新增了跨结构链接（[ADR 0049](docs/adr/0049-cross-structure-links.md)）；十二种数据结构和 170 个算法及数据结构操作都已完整可用，支持英文和简体中文。文档写能覆盖所用功能的最老版本：用到跨结构链接的文档写 `1.3`，跳表文档写 `1.2`，B+ 树文档写 `1.1`，其余都写 `1.0`。
+`1.1.0` 是当前正式版本。协议在 1.0 冻结，1.1 在其上新增了 B+ 树（[ADR 0046](docs/adr/0046-b-plus-tree.md)），1.2 新增了跳表（[ADR 0047](docs/adr/0047-skip-list-kind.md)），1.3 新增了跨结构链接（[ADR 0049](docs/adr/0049-cross-structure-links.md)）；十二种数据结构（另支持第三方结构插件 [ADR 0050](docs/adr/0050-third-party-structure-kinds.md)）、170 个算法及数据结构操作（五种代码语言）和 `@algomotion/a2ui` 适配器（[ADR 0051](docs/adr/0051-a2ui-adapter.md)）都已完整可用，支持英文和简体中文。文档写能覆盖所用功能的最老版本：用到跨结构链接的文档写 `1.3`，跳表文档写 `1.2`，B+ 树文档写 `1.1`，其余都写 `1.0`。
 
-- **npm**：所有包都以 `1.0.0` 发布。
-- **GitHub Release**：[v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) 里有 macOS、Linux 和 Windows 的独立 `algomotion` 命令，以及 Typst 包、LaTeX 包和播放器文件。
+- **npm**：全部九个包以 `1.1.0` 发布。
+- **GitHub Release**：[v1.1.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.1.0) 里有 macOS、Linux 和 Windows 的独立 `algomotion` 命令，以及 Typst 包、LaTeX 包和播放器文件。
 - **CTAN**：LaTeX 包以 `algomotion` 的名字发布到 CTAN，TeX Live 和 MiKTeX 会从那里收录。在 CTAN 收录之前，可以从 GitHub Release 安装，方法见 [LaTeX 指南](https://algomotion.turing2234.com/zh/guide/latex/)。
-- **Typst Universe**：暂未发布。在那之前，可以从 GitHub Release 在本地安装 Typst 包，方法见 [Typst 指南](https://algomotion.turing2234.com/zh/guide/typst/)。
+- **Typst Universe**：已提交 `algomotion:1.1.0`。收录之前，可以从 GitHub Release 在本地安装 Typst 包，方法见 [Typst 指南](https://algomotion.turing2234.com/zh/guide/typst/)。
 - **AI 助手**：托管的 MCP 服务器 `https://algomotion-mcp.turing2234.com/mcp` 现在就能用。
 
 ## 快速上手
@@ -78,7 +78,7 @@ claude mcp add --transport http algomotion https://algomotion-mcp.turing2234.com
 在 Typst 里（先按 [Typst 指南](https://algomotion.turing2234.com/zh/guide/typst/)在本地安装）：
 
 ```typ
-#import "@local/algomotion:1.0.0": algomotion
+#import "@local/algomotion:1.1.0": algomotion
 #set text(lang: "zh")
 #algomotion("dijkstra", "A-B 4, B-C 1, A-C 7, C-D 2", step: "improve#3")
 ```

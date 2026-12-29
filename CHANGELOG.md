@@ -4,9 +4,22 @@ All notable changes to algomotion, newest first. The format follows [Keep a Chan
 
 ## Unreleased
 
+## 1.1.0 (2026-12-30)
+
+The `1.1.0` release expands the registry to 170 modules in five code languages, extends the protocol through `1.3` with B+ trees, skip lists and cross-structure links, adds a plugin contract for third-party structure kinds, and ships `@algomotion/a2ui` as the ninth library package. All nine npm packages, the Typst package, the LaTeX package and the GitHub release share version `1.1.0`.
+
+### Added
+
+- **Five code languages across all 170 modules** ([ADR 0048](docs/adr/0048-more-languages.md), #188, #189, #190, #191, #192, #193, #194, #195): C++, Java and JavaScript listings alongside pseudocode and Python, with per-step line anchors verified across every language.
+- **More data structures and operations:** treap and splay tree (#180), binomial and pairing heaps (#181), segment tree and Fenwick tree (#182), LRU cache (#183), B+ tree in protocol `1.1` ([ADR 0046](docs/adr/0046-b-plus-tree.md), #184, #185), and skip list (`skipList` kind) in protocol `1.2` ([ADR 0047](docs/adr/0047-skip-list-kind.md), #186, #187).
+- **Cross-structure links** in protocol `1.3` ([ADR 0049](docs/adr/0049-cross-structure-links.md), #197): a `links` layer with obstacle-aware routing and dashed visual/accessible encoding across SVG, TikZ, `<algo-player>`, Typst and MCP, used by `lru-cache` and `fibonacci-heap`.
+- **Third-party structure kinds** ([ADR 0050](docs/adr/0050-third-party-structure-kinds.md), #198): namespaced `CustomKindSpec`, `StructureKindPlugin` and `createPluginRegistry` with sandboxed scene validation, safe fallback rendering, and integration across `<algo-player>`, SVG and TikZ.
+- **`@algomotion/a2ui` adapter** ([ADR 0051](docs/adr/0051-a2ui-adapter.md), #199): pure ES2022 adapter bridging documents, registry runs and step selectors to deterministic A2UI v1.0 Basic and `AlgoMotionPlayer` catalogs with pure action dispatch and canonical JSONL serialization.
+
 ### Changed
 
-- **LaTeX:** the package's README and manual say where to get the `algomotion` program: the standalone executable from the GitHub releases, with the file for each platform, or npm. The CTAN team asked for it. They also say what the Linux executables need (glibc 2.35), how to write a path in `command=`, what macOS asks of an unsigned download, and what to do when the program and the package are of different releases (#178).
+- **LaTeX:** the package's README and manual say where to get the `algomotion` program: the standalone executable from the GitHub releases, with the file for each platform, or npm. The CTAN team asked for it. They also say what the Linux executables need (glibc 2.35), how to write a path in `command=`, what macOS asks of an unsigned download, and what to do when the program and the package are of different releases (#177, #178, #196).
+- **Typst manifest:** sets `authors = ["EY2234 <@Eryc123Y>"]` and moves the website link into `README.md` so Typst Universe's automated checker passes without hitting Cloudflare bot protection on the homepage URL.
 
 ## 1.0.0 (2026-11-23)
 

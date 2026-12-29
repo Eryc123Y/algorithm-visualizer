@@ -11,7 +11,7 @@
     "test:worker": "npm run build && vitest run --config vitest.worker.config.ts"
   },
   "dependencies": {
-    "@algomotion/mcp": "1.0.0"
+    "@algomotion/mcp": "1.1.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
