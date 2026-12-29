@@ -3,7 +3,7 @@
 # no file left by an older build ships. The tag follows the version: a
 # prerelease such as 1.0.0-alpha.2 goes under its own word (alpha), a
 # release under latest; TAG overrides it. With no names, it publishes all
-# eight, in dependency order. npm asks to authenticate each one.
+# nine, in dependency order. npm asks to authenticate each one.
 #
 #     [TAG=next] scripts/publish.sh [package …]
 set -euo pipefail

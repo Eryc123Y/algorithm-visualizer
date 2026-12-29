@@ -1,6 +1,6 @@
 {
   "name": "@algomotion/fonts",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Metrics and glyph outlines of the fonts algomotion bundles, and text measurement. No DOM or Node.js APIs.",
   "keywords": [
     "algorithms",

@@ -33,14 +33,14 @@ You name an algorithm and give it an input, written the way you would write it o
 
 The same run becomes any of these, drawn by one engine in nine themes, and told in English or Simplified Chinese. A model can also write a visualization of its own through the MCP server, check it step by step, and show it in the conversation.
 
-## Status: 1.0
+## Status: 1.1
 
-`1.0.0` is the first stable release. The protocol was frozen at 1.0, 1.1 adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), 1.2 adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)), and 1.3 adds cross-structure links ([ADR 0049](docs/adr/0049-cross-structure-links.md)); twelve structure kinds and 170 algorithms and data structure operations work end to end, in English and Simplified Chinese.
+`1.1.0` is the current stable release. The protocol was frozen at 1.0, 1.1 adds B+ trees ([ADR 0046](docs/adr/0046-b-plus-tree.md)), 1.2 adds skip lists ([ADR 0047](docs/adr/0047-skip-list-kind.md)), and 1.3 adds cross-structure links ([ADR 0049](docs/adr/0049-cross-structure-links.md)); twelve structure kinds (plus a plugin contract for third-party kinds in [ADR 0050](docs/adr/0050-third-party-structure-kinds.md)), 170 algorithms and data structure operations in five code languages, and `@algomotion/a2ui` ([ADR 0051](docs/adr/0051-a2ui-adapter.md)) work end to end, in English and Simplified Chinese.
 
-- **npm:** every package is published as `1.0.0`.
-- **GitHub release:** [v1.0.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0) carries the standalone `algomotion` command for macOS, Linux and Windows, the Typst and LaTeX packages, and the player's files.
+- **npm:** all nine packages are released as `1.1.0`.
+- **GitHub release:** [v1.1.0](https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.1.0) carries the standalone `algomotion` command for macOS, Linux and Windows, the Typst and LaTeX packages, and the player's files.
 - **CTAN:** the LaTeX package goes to CTAN as `algomotion`, and TeX Live and MiKTeX take it from there. Until CTAN has it, install it from the GitHub release, as the [LaTeX guide](https://algomotion.turing2234.com/guide/latex/) shows.
-- **Typst Universe:** not yet. Until then, install the Typst package locally from the GitHub release, as the [Typst guide](https://algomotion.turing2234.com/guide/typst/) shows.
+- **Typst Universe:** submitted as `algomotion:1.1.0`. Until the submission merges, install the Typst package locally from the GitHub release, as the [Typst guide](https://algomotion.turing2234.com/guide/typst/) shows.
 - **AI assistants:** the hosted MCP server at `https://algomotion-mcp.turing2234.com/mcp` works today.
 
 ## Quick start
@@ -77,7 +77,7 @@ claude mcp add --transport http algomotion https://algomotion-mcp.turing2234.com
 In Typst, after installing the package locally (see the [Typst guide](https://algomotion.turing2234.com/guide/typst/)):
 
 ```typ
-#import "@local/algomotion:1.0.0": algomotion
+#import "@local/algomotion:1.1.0": algomotion
 #algomotion("dijkstra", "A-B 4, B-C 1, A-C 7, C-D 2", step: "improve#3")
 ```
 
@@ -231,7 +231,7 @@ A figure draws the structures an algorithm keeps besides its main one, such as D
 In Typst, [the algomotion package](packages/typst/package/README.md) draws the same figures from inside a document, with the engine running in a WebAssembly plugin, so students need nothing but Typst ([ADR 0026](docs/adr/0026-typst-package.md)):
 
 ```typ
-#import "@local/algomotion:1.0.0": algomotion, algomotion-series
+#import "@local/algomotion:1.1.0": algomotion, algomotion-series
 
 #algomotion("dijkstra", "A-B 4, B-C 1, A-C 7, C-D 2", step: "relax#3")
 #grid(columns: 3, ..algomotion-series("bst.delete", (from: "8 3 10 1 6", key: 3)))
@@ -282,7 +282,7 @@ Build the standalone bundle with `npm run build -w @algomotion/elements`, then n
 
 `algorithm` is any id of the registry ([Recipes](#recipes)), and `input` takes JSON, an object without its outer braces, or a notation ([Inputs](#inputs)). Without `input`, the algorithm runs on its first example. With `algorithm`, `src` or an inline `<script type="application/json">` may hold the input instead, and the `input` property takes any value, such as an object. An input that does not fit shows in the player, with the token where it went wrong, and fires `algo-error`.
 
-The registry is a second file of the bundle, `algomotion-recipes.js`, which the player loads from next to itself the first time a player has `algorithm`: 396 kB, 120 kB gzipped, on top of the player's 348 kB (106 kB) ([sizes](docs/sizes.md)). Keep the two files together under these names. A page that shows only documents never loads it:
+The registry is a second file of the bundle, `algomotion-recipes.js`, which the player loads from next to itself the first time a player has `algorithm`: 1.02 MB, 255 kB gzipped, on top of the player's 413 kB (125 kB) ([sizes](docs/sizes.md)). Keep the two files together under these names. A page that shows only documents never loads it:
 
 ```html
 <algo-player theme="auto">

@@ -55,6 +55,6 @@ ${code('claude mcp add --transport http algomotion https://algomotion-mcp.turing
   <dd>一次运行的 JSON 记录，包含数据结构和步骤。算法会替你生成文档；目录里没有的内容，你或者模型也可以手写一份。见<a href="${root}guide/documents/">文档格式</a>。</dd>
 </dl>
 
-${note(`<p>algomotion 1.0 已发布到 npm，<a href="https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.0.0">GitHub Release</a> 里有 Typst 包、LaTeX 包，以及 macOS、Linux 和 Windows 的独立命令。LaTeX 包会发布到 CTAN；Typst 包还没有发布到 Typst Universe，所以 Typst 指南会说明如何在本地安装。</p>`)}
+${note(`<p>algomotion 1.1 已发布到 npm，<a href="https://github.com/Eryc123Y/algorithm-visualizer/releases/tag/v1.1.0">GitHub Release</a> 里有 Typst 包、LaTeX 包，以及 macOS、Linux 和 Windows 的独立命令。LaTeX 包提交至 CTAN，Typst 包提交至 Typst Universe；在收录完成之前，Typst 和 LaTeX 指南说明了如何从 GitHub Release 安装。</p>`)}
 `,
 };
